@@ -2,55 +2,38 @@
   box-sizing: border-box;
 }
 
-html,
-body,
-#root {
-  height: 100%;
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   background: #16361a;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
+/* normal document flow — the page grows with the image and scrolls */
 .page {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+  width: 100%;
+  min-height: 100svh;
+  margin: 0;
   background: #16361a;
 }
 
-/* the exact image, uncropped and centred; it takes the full height and is
-   capped by width, so it stays sharp on both tall and wide screens */
+/* full width, natural height: the poster keeps its aspect ratio and the
+   remaining part is simply scrolled into view */
 .page__poster {
-  position: relative;
-  z-index: 1;
   display: block;
-  width: auto;
+  width: 100%;
   height: auto;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+  margin: 0 auto;
 }
 
-/* fills the leftover space with the poster's own colours, never bars */
-.page__backdrop {
-  position: absolute;
-  inset: -10%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(38px) saturate(1.25) brightness(0.78);
-  transform: scale(1.12);
-}
-
-/* very wide screens: let the poster grow past viewport height so it reads as
-   a full page rather than a small card floating in the middle */
-@media (min-aspect-ratio: 1/1) {
+/* on very wide screens cap the width so the artwork does not stretch to an
+   unreadable size and stays centred */
+@media (min-width: 1025px) {
   .page__poster {
-    height: 108%;
-    max-height: none;
+    max-width: 1024px;
   }
 }
