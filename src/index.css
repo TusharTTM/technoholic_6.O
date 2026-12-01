@@ -7,6 +7,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 76px;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -44,7 +45,13 @@ body {
  */
 .page__poster-wrap {
   position: relative;
+  /*
+   * `isolation` makes this a stacking context so the banner can blend against
+   * the artwork. The z-index makes that context outrank the sections below it,
+   * which is what lets the pinned nav float over them later.
+   */
   isolation: isolate;
+  z-index: 2;
   width: 100%;
   max-width: 1024px;
   margin-inline: auto;
@@ -175,6 +182,104 @@ body {
   /* the type scales with the column, not the bar */
   font-size: clamp(9px, 1.62vw, 16.5px);
   padding-inline: 4.6%;
+}
+
+/*
+ * A 1px marker sitting exactly on the band's top edge (row 132 of 1536). It is
+ * invisible and untouchable; the script only watches whether it has scrolled
+ * above the viewport yet.
+ */
+.nav__sentinel {
+  position: absolute;
+  top: 8.594%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/*
+ * Pinned: the nav leaves the band and rides the top of the screen, so it stops
+ * scrolling away while you read the sections below.
+ *
+ * Height is 60px rather than a percentage, because `position: fixed` takes the
+ * nav out of the poster box and a percentage would resolve against the
+ * viewport's height. The artwork's band is 64px at full size, so the pinned bar
+ * is deliberately 4px shorter — it reads as the same bar, just docked.
+ */
+.nav--pinned {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  /*
+   * 72px, not 60px: the tallest oval is 35.5px at full size, so the pinned bar
+   * keeps a clear 18px above and below it instead of the cramped 12px a
+   * 60px bar would leave. On a phone the 9px type gives 26px of clearance.
+   */
+  height: 72px;
+  /*
+   * Match the gutter the nav has inside the poster exactly: the poster is
+   * centred and capped at 1024px, so the offset is half the leftover space plus
+   * 4.6% of the poster — not 4.6% of the whole viewport, which would drift
+   * 19px off on a 1440px screen.
+   */
+  padding-inline: calc((100% - min(100%, 1024px)) / 2 + min(4.6%, 47.1px));
+  /*
+   * Docked over the sections, the bar needs a surface of its own — there is no
+   * artwork band behind it any more. It uses the band's own fill at 0.9 with a
+   * blur, so it reads as the band passing over the page rather than as a new
+   * slab of chrome.
+   */
+  background:
+    linear-gradient(180deg, rgba(8, 100, 13, 0.94) 0%, rgba(1, 91, 5, 0.92) 45%, rgba(3, 76, 0, 0.94) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  backdrop-filter: blur(10px) saturate(1.1);
+  /* WebKit needs something to blur against — without this the filter is
+     dropped and the bar goes flat */
+  transform: translateZ(0);
+  /*
+   * Only the artwork's own silhouette comes back: the chamfer on both bottom
+   * corners it uses on its band. No box-shadow — `clip-path` clips it away, so
+   * separation comes from the lime rim in ::before instead.
+   */
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 96.2% 100%, 3.8% 100%, 0 72%);
+  animation: navDrop 220ms ease-out both;
+}
+
+.nav--pinned::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #b6f04a 0%, #7fd63a 6%, #62c62e 94%, #b6f04a 100%);
+  opacity: 0.55;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 96.2% 100%, 3.8% 100%, 0 72%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  padding: 1px;
+}
+
+@keyframes navDrop {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav--pinned {
+    animation: none;
+  }
 }
 
 /* --- brand ---------------------------------------------------------- */
@@ -339,6 +444,13 @@ body {
 
   .nav__logo {
     height: 1.75em;
+  }
+
+  .nav--pinned {
+    height: 56px;
+    /* the poster is full width here, so 5.2% of the viewport is the poster's
+       own gutter */
+    padding-inline: 5.2%;
   }
 
   .nav__title {
