@@ -1,78 +1,164 @@
 /* ==========================================================================
-   Technoholic 6.0 — poster page
+   Technoholic 6.0 — four screens, snapped
+   --------------------------------------------------------------------------
+   The artwork ships as four slices cut on empty rows. Every slice is scaled by
+   one shared factor, so the sections line up exactly as they did inside the
+   single poster — only now each one lands on its own screen and the page snaps
+   from section to section.
+
+   The factor is 100vw / 1024, i.e. "as wide as the column allows". Each
+   section is exactly as tall as its scaled slice, so a taller screen simply
+   shows more background around the artwork rather than a different crop.
    ========================================================================== */
 * {
   box-sizing: border-box;
 }
 
 html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 76px;
   -webkit-text-size-adjust: 100%;
+  /*
+   * Snapping. `y mandatory` makes every scroll gesture land on a section edge,
+   * so a section always arrives fully framed instead of half-visible.
+   * Chrome and Safari want the prefixed pair; Firefox reads the plain one.
+   */
+  scroll-snap-type: y mandatory;
+  -webkit-scroll-snap-type: y mandatory;
+  /*
+   * The pinned nav is 72px tall and would otherwise sit on top of the first
+   * rows of whichever section you land on.
+   */
+  scroll-padding-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-snap-type: none;
+    -webkit-scroll-snap-type: none;
+  }
 }
 
 /*
- * The poster's side borders average #125d11 and its bottom edge #045011, both
- * dark green. A light page background would therefore put a bright halo around
- * the artwork on wide screens, so the page uses the darker of the two and the
- * poster appears to run edge to edge.
+ * The artwork is deep green at every cut, so the page background is the mid
+ * tone of those cuts. Where a screen has leftover height the background reads
+ * as the same field the slices are painted on, and the section joins do not
+ * flash.
  */
 body {
   margin: 0;
-  background: #0e4d10;
+  background: #145f1a;
   overflow-x: hidden;
   overflow-y: auto;
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
 }
 
-/*
- * The page itself is full width: only the poster is capped at its native
- * 1024px, so the sections below it can paint edge to edge on a wide screen
- * instead of ending in a narrow column.
- */
 .page {
-  width: 100%;
-  min-height: 100svh;
   margin: 0;
-  background: transparent;
+  width: 100%;
+}
+
+/* ==========================================================================
+   A screen per section
+   ========================================================================== */
+.screen {
+  position: relative;
+  width: 100%;
+  /* a section never exceeds the screen; taller artwork is handled by the
+     shared scale factor below rather than by cropping */
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  /*
+   * Snap targets. `always` stops the browser from deliberately skipping a
+   * short section when you flick quickly.
+   */
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  /*
+   * Each screen paints its own background, sampled from its own top and bottom
+   * rows, so the seam between two sections has no visible edge.
+   */
+  background: #145f1a;
+  overflow: hidden;
+}
+
+.screen--home {
+  background: linear-gradient(180deg, #f4f8ef 0%, #2f8a3a 42%, #17681f 100%);
+}
+
+.screen--events {
+  background: linear-gradient(180deg, #206116 0%, #1c6119 55%, #195f1f 100%);
+}
+
+.screen--about {
+  background: linear-gradient(180deg, #246a27 0%, #4f8f43 55%, #acd584 100%);
+}
+
+.screen--sponsors {
+  background: linear-gradient(180deg, #b7da90 0%, #6fae4d 45%, #1f5c17 78%, #013a0f 100%);
+}
+
+/* the slice, sized by the shares below */
+.screen__stage {
+  position: relative;
+  width: 100%;
+  line-height: 0;
 }
 
 /*
- * The poster defines the box the banner is positioned against.
+ * Each slice is scaled by `min(column width, screen-height share)` and keeps its
+ * own proportions, so it fills the screen edge to edge without ever being
+ * cropped. The `--art` custom property is the rendered artwork width; the
+ * banner and everything else hangs off it.
  *
- * `isolation: isolate` makes this element a blending group, so the banner's
- * mix-blend-mode composites against the poster artwork rather than against
- * itself. This single line is what makes the blend work at all.
+ * The share is what makes four screens of very different heights all read as
+ * "one screen": the 596-row first slice gets the largest share, the 233-row
+ * about slice the smallest. Heights come out proportional to each other, as
+ * they were inside the single poster.
  */
-.page__poster-wrap {
-  position: relative;
-  /*
-   * `isolation` makes this a stacking context so the banner can blend against
-   * the artwork. The z-index makes that context outrank the sections below it,
-   * which is what lets the pinned nav float over them later.
-   */
-  isolation: isolate;
-  z-index: 2;
-  width: 100%;
-  max-width: 1024px;
+.screen__stage {
+  --art: min(100%, 1024px, calc(100svh / var(--fit)));
+  width: var(--art);
   margin-inline: auto;
-  line-height: 0;
-  background: #0e4d10;
 }
 
-.page__poster {
+.screen--home .screen__stage {
+  --fit: 0.582;
+}
+
+.screen--events .screen__stage {
+  --fit: 0.3;
+}
+
+.screen--about .screen__stage {
+  --fit: 0.255;
+}
+
+.screen--sponsors .screen__stage {
+  --fit: 0.42;
+}
+
+.screen__art {
   display: block;
   width: 100%;
   height: auto;
   margin: 0;
-  animation: posterIn 400ms ease-out both;
+  animation: artIn 380ms ease-out both;
 }
 
-@keyframes posterIn {
+@keyframes artIn {
   from {
     opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen__art {
+    animation: none;
   }
 }
 
@@ -81,15 +167,15 @@ body {
    --------------------------------------------------------------------------
    Measured from the artwork: the dark band starts at y=132 of 1536, so the
    strip is the top 8.59% OF THE POSTER'S HEIGHT. Percentage heights resolve
-   against the wrap, whose height equals the poster's height.
+   against the stage, whose height equals the slice's height.
    ========================================================================== */
-.page__banner-ink {
+.screen__banner-ink {
   position: absolute;
   z-index: 2;
   /*
    * The largest the banner can be while staying inside the sky strip and
-   * keeping every letter: 61.5% of the column, filling the strip's full
-   * 132px height, anchored flush to the top.
+   * keeping every letter: 61.5% of the column, filling the strip's full height,
+   * anchored flush to the top.
    *
    * The strip is 132px tall (the dark band starts at y=132 of 1536), so the
    * widest box that fits is 132 x 4.774 = 630px. That box aspect equals the
@@ -100,7 +186,7 @@ body {
   top: 0;
   left: 50%;
   width: 61.5%;
-  height: 8.59%;
+  height: calc(132 / 596 * 100%);
   transform: translateX(-50%);
   margin: 0;
   display: block;
@@ -111,14 +197,6 @@ body {
   object-fit: cover;
   object-position: center 66.7%;
   pointer-events: none;
-
-  /*
-   * The banner's own white sits above the city silhouette, which `darken`
-   * would snap to white and paint over the skyline. A whisper of opacity
-   * restores the sky and grass behind it while leaving the ink, which is
-   * already near-black by comparison, effectively solid.
-   */
-  opacity: 0.94;
 
   /*
    * `darken` is the blend that satisfies both requirements at once, and it was
@@ -135,63 +213,62 @@ body {
    * through untouched — the college's colours are not altered.
    */
   mix-blend-mode: darken;
-  opacity: 1;
 }
 
 /* ==========================================================================
-   Accessibility
-   ========================================================================== */
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .page__poster {
-    animation: none;
-  }
-}
-
-/* ==========================================================================
-   Nav sitting on the poster's dark green band
+   Nav
    --------------------------------------------------------------------------
-   The band occupies rows 132..196 of the poster's 1536px height, so it spans
-   8.59% to 12.76%. The nav box is exactly that rectangle, but it paints
-   nothing: the band in the artwork is the bar. Its contents scale with the
-   COLUMN WIDTH rather than the band height — the band is only 62px tall at
-   full size and would leave 7px text on a phone if sized off its height.
+   Rests on the first section's dark green band (rows 132..196 of the 596-row
+   slice, i.e. 22.15% to 32.89%), painting nothing so the artwork's band shows
+   through untouched. Its contents scale with the COLUMN WIDTH rather than the
+   band height, because the band is only 62px tall at full size.
    ========================================================================== */
+:root {
+  /*
+   * The first section's stage is 1024x596 units and is `--home-art` wide, so
+   * a poster row maps to `--home-art` / 1024 px. The nav is a sibling of the
+   * sections rather than a child of one, so it gets that width explicitly and
+   * uses it to sit exactly on the artwork's band at every screen size.
+   */
+  --home-fit: 0.582;
+  /*
+   * Capped at 1024px: the artwork's own width. Enlarging it beyond that only
+   * magnifies JPEG softness, so on a big screen the section is centred at
+   * native size instead of being blown up.
+   */
+  --home-art: min(100vw, 1024px, calc(100svh / var(--home-fit)));
+}
+
 .nav {
   position: absolute;
-  /* exactly the band: rows 132..196 of the poster's 1536px height */
-  top: 8.594%;
+  top: calc(132 / 1024 * var(--home-art));
   left: 0;
-  z-index: 3;
+  z-index: 40;
+  /*
+   * The nav spans the screen but its contents are inset to the artwork, so the
+   * ovals line up with the band's own edges whether the artwork is full width
+   * (wide, short screens) or narrower than the screen (tall screens).
+   */
   width: 100%;
-  height: 4.167%;
+  height: calc(64 / 1024 * var(--home-art));
+  padding-inline: calc((100% - var(--home-art)) / 2 + 4.6% * var(--home-art) / 100);
   display: flex;
   align-items: center;
   gap: 1.1%;
-  /*
-   * No background and no rim of its own. The nav is a transparent row of
-   * controls laid straight onto the artwork's dark green band, so the band's
-   * real gradient, its chamfered bottom corners and its lime rim show through
-   * untouched. Only the items themselves are painted.
-   */
+  /* No background and no rim of its own: the band in the artwork is the bar. */
   background: none;
   border: 0;
-  /* the type scales with the column, not the bar */
   font-size: clamp(9px, 1.62vw, 16.5px);
-  padding-inline: 4.6%;
 }
 
 /*
- * A 1px marker sitting exactly on the band's top edge (row 132 of 1536). It is
- * invisible and untouchable; the script only watches whether it has scrolled
- * above the viewport yet.
+ * A 1px marker sitting exactly on the band's top edge. It is invisible and
+ * untouchable; the script only watches whether it has scrolled above the
+ * viewport yet.
  */
 .nav__sentinel {
   position: absolute;
-  top: 8.594%;
+  top: calc(132 / 1024 * var(--home-art));
   left: 0;
   width: 100%;
   height: 1px;
@@ -199,50 +276,39 @@ body {
   opacity: 0;
 }
 
-/*
- * Pinned: the nav leaves the band and rides the top of the screen, so it stops
- * scrolling away while you read the sections below.
- *
- * Height is 60px rather than a percentage, because `position: fixed` takes the
- * nav out of the poster box and a percentage would resolve against the
- * viewport's height. The artwork's band is 64px at full size, so the pinned bar
- * is deliberately 4px shorter — it reads as the same bar, just docked.
- */
+/* ==========================================================================
+   Pinned nav
+   --------------------------------------------------------------------------
+   Once the first section has left the viewport the nav rides the top of the
+   screen, so it stops scrolling away while you read the other sections.
+   ========================================================================== */
 .nav--pinned {
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
-  /*
-   * 72px, not 60px: the tallest oval is 35.5px at full size, so the pinned bar
-   * keeps a clear 18px above and below it instead of the cramped 12px a
-   * 60px bar would leave. On a phone the 9px type gives 26px of clearance.
-   */
   height: 72px;
   /*
-   * Match the gutter the nav has inside the poster exactly: the poster is
+   * Match the gutter the nav has inside the section exactly: the artwork is
    * centred and capped at 1024px, so the offset is half the leftover space plus
-   * 4.6% of the poster — not 4.6% of the whole viewport, which would drift
+   * 4.6% of the artwork — not 4.6% of the whole viewport, which would drift
    * 19px off on a 1440px screen.
    */
   padding-inline: calc((100% - min(100%, 1024px)) / 2 + min(4.6%, 47.1px));
   /*
    * Docked over the sections, the bar needs a surface of its own — there is no
    * artwork band behind it any more. It uses the band's own fill at 0.9 with a
-   * blur, so it reads as the band passing over the page rather than as a new
-   * slab of chrome.
+   * blur, so it reads as the band passing over the page.
    */
   background:
     linear-gradient(180deg, rgba(8, 100, 13, 0.94) 0%, rgba(1, 91, 5, 0.92) 45%, rgba(3, 76, 0, 0.94) 100%);
   -webkit-backdrop-filter: blur(10px) saturate(1.1);
   backdrop-filter: blur(10px) saturate(1.1);
-  /* WebKit needs something to blur against — without this the filter is
-     dropped and the bar goes flat */
   transform: translateZ(0);
   /*
    * Only the artwork's own silhouette comes back: the chamfer on both bottom
-   * corners it uses on its band. No box-shadow — `clip-path` clips it away, so
-   * separation comes from the lime rim in ::before instead.
+   * corners. No box-shadow — `clip-path` clips it away, so separation comes
+   * from the lime rim in ::before instead.
    */
   clip-path: polygon(0 0, 100% 0, 100% 72%, 96.2% 100%, 3.8% 100%, 0 72%);
   animation: navDrop 220ms ease-out both;
@@ -346,8 +412,7 @@ body {
 /*
  * Every item in the bar is an oval pill of identical geometry: same font size,
  * same line-height, same vertical padding. That is what makes the Home pill and
- * the Register button line up on both their top and bottom edges instead of
- * drifting apart.
+ * the Register button line up on both their top and bottom edges.
  */
 .nav__link,
 .nav__cta {
@@ -358,7 +423,6 @@ body {
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   font-size: 0.96em;
   line-height: 1;
-  /* identical vertical padding => identical pill height */
   padding: 0.62em 1.05em;
   border-radius: 999px;
   text-decoration: none;
@@ -434,8 +498,6 @@ body {
     font-size: clamp(8.4px, 2.0vw, 12px);
   }
 
-  /* the bar is only ~24px tall here, so the ovals need tighter padding to
-     keep a clear margin above and below them */
   .nav__link,
   .nav__cta {
     padding: 0.34em 0.72em;
@@ -448,8 +510,6 @@ body {
 
   .nav--pinned {
     height: 56px;
-    /* the poster is full width here, so 5.2% of the viewport is the poster's
-       own gutter */
     padding-inline: 5.2%;
   }
 
