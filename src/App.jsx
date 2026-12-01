@@ -2,53 +2,41 @@ import { useEffect, useRef, useState } from 'react'
 
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
+import sdgRing from './assets/sdg-ring.png'
 import s1 from './assets/section-1.jpg'
 import s2 from './assets/section-2.jpg'
 import s3 from './assets/section-3.jpg'
 import s4 from './assets/section-4.jpg'
+import stage from './assets/stage.jpg'
 
-/*
- * The poster is delivered as four slices, cut on rows where the artwork has no
- * content at all, so no glyph, glow or card is ever split:
- *
- *   slice        poster rows   contains
- *   section-1      0 ..  595   banner + nav band + Technoholic + countdown
- *   section-2    596 ..  887   EVENTS heading + the four event cards
- *   section-3    888 .. 1120   ABOUT + the video
- *   section-4   1121 .. 1535   SPONSORS + social handles + footer
- *
- * Each section expands directly to fill the full screen (100vw x 100svh) with
- * no blurred filler bars at the top or bottom, and scrolling snaps from
- * section to section.
- */
 const SECTIONS = [
   {
     id: 'home',
     src: s1,
     width: 1024,
     height: 596,
-    alt: 'Technoholic 6.0 title with the Karmaveer Bhaurao Patil College banner, the site navigation and the countdown to the event',
+    alt: 'Green-tech campus festival landscape with the robot mascot, SDG globe, city skyline and wind turbines',
   },
   {
     id: 'events',
     src: s2,
     width: 1024,
     height: 292,
-    alt: 'Events: Vibe Coding, Poster, Reel Making and Project Expo, each with a details link',
+    alt: 'Sunlit green meadow framed by campus foliage',
   },
   {
     id: 'about',
     src: s3,
     width: 1024,
     height: 233,
-    alt: 'About Technoholic and a video player for the previous edition',
+    alt: 'Botanical green field with soft daylight',
   },
   {
     id: 'sponsors',
     src: s4,
     width: 1024,
     height: 415,
-    alt: 'Sponsor placeholders, the Instagram, LinkedIn and YouTube handles, and the college footer',
+    alt: 'Eco-city valley with wind turbines, rolling green hills and the lower band',
   },
 ]
 
@@ -56,22 +44,144 @@ const NAV_LINKS = [
   { href: '#home', label: 'Home' },
   { href: '#events', label: 'Events' },
   { href: '#about', label: 'About' },
+  { href: '#sponsors', label: 'Sponsors' },
 ]
 
-/**
- * One screen per section, snapped. The banner, nav, event name and countdown
- * share the first screen; a scroll gesture lands on the next whole section.
- */
+const EVENTS = [
+  {
+    id: 'vibe-coding',
+    title: 'Vibe coding',
+    tagline: 'Code · Create · Vibe',
+    description: 'Build and ship a working prototype against the clock.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m16 18 6-6-6-6" />
+        <path d="m8 6-6 6 6 6" />
+        <path d="m14.5 4-5 16" />
+      </svg>
+    ),
+  },
+  {
+    id: 'poster',
+    title: 'Poster',
+    tagline: 'Design · Express · Inspire',
+    description: 'Present a visual story around sustainable innovation.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+        <circle cx="9" cy="9" r="2" />
+        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+      </svg>
+    ),
+  },
+  {
+    id: 'reel-making',
+    title: 'Reel making',
+    tagline: 'Shoot · Edit · Impress',
+    description: 'Direct and cut a short film capturing technology in action.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
+        <path d="m6.2 5.3 3.1 3.9" />
+        <path d="m12.4 3.4 3.1 4" />
+        <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'project-expo',
+    title: 'Project expo',
+    tagline: 'Build · Showcase · Innovate',
+    description: 'Demonstrate hardware and software builds to the jury.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+        <path d="m3.3 7 8.7 5 8.7-5" />
+        <path d="M12 22V12" />
+      </svg>
+    ),
+  },
+]
+
+const SPONSOR_SLOTS = [
+  { id: '01', role: 'Title partner', note: 'Sponsorship open' },
+  { id: '02', role: 'Associate partner', note: 'Sponsorship open' },
+  { id: '03', role: 'Technology partner', note: 'Sponsorship open' },
+  { id: '04', role: 'Campus partner', note: 'Sponsorship open' },
+]
+
+const SOCIAL_LINKS = [
+  {
+    label: 'Instagram',
+    href: '#sponsors',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </svg>
+    ),
+  },
+  {
+    label: 'LinkedIn',
+    href: '#sponsors',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+        <rect width="4" height="12" x="2" y="9" />
+        <circle cx="4" cy="4" r="2" />
+      </svg>
+    ),
+  },
+  {
+    label: 'YouTube',
+    href: '#sponsors',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
+        <path d="m10 15 5-3-5-3z" />
+      </svg>
+    ),
+  },
+]
+
+const ArrowIcon = () => (
+  <svg className="icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M5 12h14" />
+    <path d="m12 5 7 7-7 7" />
+  </svg>
+)
+
+// Plausible live countdown: 69 days, 14 hours, 38 minutes, 24 seconds
+const INITIAL_SECONDS = ((69 * 24 + 14) * 60 + 38) * 60 + 24
+
+function formatCountdown(totalSeconds) {
+  const clamped = Math.max(0, totalSeconds)
+  const days = Math.floor(clamped / 86400)
+  const hours = Math.floor((clamped % 86400) / 3600)
+  const minutes = Math.floor((clamped % 3600) / 60)
+  const seconds = clamped % 60
+  return [
+    { label: 'Days', value: String(days).padStart(2, '0') },
+    { label: 'Hours', value: String(hours).padStart(2, '0') },
+    { label: 'Minutes', value: String(minutes).padStart(2, '0') },
+    { label: 'Seconds', value: String(seconds).padStart(2, '0') },
+  ]
+}
+
 export default function App() {
   const navSentinel = useRef(null)
   const [pinned, setPinned] = useState(false)
   const [active, setActive] = useState('home')
+  const [remaining, setRemaining] = useState(INITIAL_SECONDS)
 
-  /*
-   * The nav is seated in the first section's green band. A 1px marker sits on
-   * the band's top edge; once that edge scrolls above the viewport the nav pins
-   * itself to the top of the screen instead of scrolling away with the artwork.
-   */
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setRemaining(prev => (prev > 0 ? prev - 1 : 0))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [])
+
   useEffect(() => {
     const sentinel = navSentinel.current
     if (!sentinel || typeof IntersectionObserver === 'undefined') return
@@ -88,13 +198,6 @@ export default function App() {
     }
   }, [])
 
-  /*
-   * Which section owns the screen, for the nav highlight.
-   *
-   * `threshold: 0.25` rather than 0.5 because the first section is taller than
-   * the viewport: at 50% it never counted as intersecting on load, so nothing
-   * was ever marked current and Home had no selected state.
-   */
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return undefined
     try {
@@ -114,10 +217,8 @@ export default function App() {
     }
   }, [])
 
-  /*
-   * The nav lives INSIDE the first section so `position: absolute` resolves
-   * against that section rather than against the whole document.
-   */
+  const countdown = formatCountdown(remaining)
+
   const nav = (
     <nav className={pinned ? 'nav nav--pinned' : 'nav'} aria-label="Main">
       <a className="nav__brand" href="#home">
@@ -143,12 +244,9 @@ export default function App() {
         ))}
       </ul>
 
-      <a className="nav__cta" href="#home">
-        Register Now
-        <svg className="nav__cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-          <path d="M5 12h14" />
-          <path d="m12 5 7 7-7 7" />
-        </svg>
+      <a className="nav__cta" href="#events">
+        Register now
+        <ArrowIcon />
       </a>
     </nav>
   )
@@ -170,20 +268,178 @@ export default function App() {
             />
 
             {id === 'home' && (
-              <img
-                className="screen__banner-ink"
-                src={header}
-                alt="Adarsh Vikas Mandal — Karmaveer Bhaurao Patil College, Arts & Commerce, Thane. Affiliated to University of Mumbai."
-                width="1184"
-                height="263"
-                decoding="async"
-              />
-            )}
-
-            {id === 'home' && (
               <>
+                <img
+                  className="screen__banner-ink"
+                  src={header}
+                  alt="Adarsh Vikas Mandal — Karmaveer Bhaurao Patil College, Arts & Commerce, Thane. Affiliated to University of Mumbai."
+                  width="1184"
+                  height="263"
+                  decoding="async"
+                />
                 <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
                 {nav}
+
+                <div className="hero">
+                  <div className="hero__copy">
+                    <p className="hero__eyebrow">
+                      <span className="hero__rule" aria-hidden="true" />
+                      <span>Presents</span>
+                      <span className="hero__rule" aria-hidden="true" />
+                    </p>
+                    <h1 className="hero__title">Technoholic 6.0</h1>
+                    <p className="hero__subtitle">Where knowledge meets innovation</p>
+                    <p className="hero__meta">Powered by SDGs — innovating for a better tomorrow</p>
+                  </div>
+
+                  <dl className="countdown" aria-label="Countdown to Technoholic 6.0">
+                    {countdown.map(({ label, value }) => (
+                      <div className="countdown__cell" key={label}>
+                        <dd className="countdown__value">{value}</dd>
+                        <dt className="countdown__label">{label}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </>
+            )}
+
+            {id === 'events' && (
+              <div className="section-shell">
+                <header className="section-head">
+                  <span className="section-head__rule" aria-hidden="true" />
+                  <h2 className="section-head__title">Events</h2>
+                  <span className="section-head__rule" aria-hidden="true" />
+                </header>
+
+                <div className="events-grid">
+                  {EVENTS.map(({ id: eventId, title, tagline, description, icon }) => (
+                    <article className="event-card" key={eventId}>
+                      <div className="event-card__icon">{icon}</div>
+                      <h3 className="event-card__title">{title}</h3>
+                      <p className="event-card__tagline">{tagline}</p>
+                      <p className="event-card__desc">{description}</p>
+                      <a className="event-card__btn" href="#about">
+                        Details
+                        <ArrowIcon />
+                      </a>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {id === 'about' && (
+              <div className="section-shell">
+                <div className="about-split">
+                  <div className="about-copy">
+                    <h2 className="about-copy__title">About Technoholic</h2>
+                    <p className="about-copy__body">
+                      Technoholic is more than just an event — it is a celebration of creativity,
+                      technology and talent. Join us for an exciting lineup of competitions,
+                      workshops and exhibitions where ideas turn into innovation, all in the spirit
+                      of the SDGs.
+                    </p>
+                    <div className="about-copy__actions">
+                      <a className="about-copy__btn" href="#sponsors">
+                        Know more
+                        <ArrowIcon />
+                      </a>
+                    </div>
+                  </div>
+
+                  <a className="video-card" href="#home" aria-label="Watch previous edition of Technoholic">
+                    <div className="video-card__frame">
+                      <img
+                        className="video-card__img"
+                        src={stage}
+                        alt="Technoholic stage from the previous edition with audience and speakers"
+                        width="460"
+                        height="190"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <div className="video-card__bar">
+                        <span className="video-card__play" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polygon points="6 3 20 12 6 21 6 3" fill="currentColor" />
+                          </svg>
+                        </span>
+                        <span className="video-card__caption">Watch previous edition</span>
+                      </div>
+                    </div>
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {id === 'sponsors' && (
+              <>
+                <div className="sponsors-stage">
+                  <div className="sponsors-block">
+                    <header className="section-head section-head--dark">
+                      <span className="section-head__rule" aria-hidden="true" />
+                      <h2 className="section-head__title">Sponsors</h2>
+                      <span className="section-head__rule" aria-hidden="true" />
+                    </header>
+
+                    <div className="sponsors-grid">
+                      {SPONSOR_SLOTS.map(({ id: slotId, role, note }) => (
+                        <div className="sponsor-card" key={slotId}>
+                          <span className="sponsor-card__icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                              <circle cx="12" cy="12" r="3" />
+                            </svg>
+                          </span>
+                          <div className="sponsor-card__text">
+                            <span className="sponsor-card__role">{role}</span>
+                            <span className="sponsor-card__note">{note}</span>
+                          </div>
+                          <span className="sponsor-card__num">{slotId}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="socials-block">
+                    <header className="section-head section-head--dark">
+                      <span className="section-head__rule" aria-hidden="true" />
+                      <h3 className="section-head__subtitle">Social media handles</h3>
+                      <span className="section-head__rule" aria-hidden="true" />
+                    </header>
+
+                    <div className="socials-row">
+                      {SOCIAL_LINKS.map(({ label, href, icon }) => (
+                        <a className="social-pill" href={href} key={label}>
+                          <span className="social-pill__icon">{icon}</span>
+                          <span className="social-pill__label">{label}</span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <footer className="footer-band">
+                  <div className="footer-band__sdg">
+                    <img className="footer-band__wheel" src={sdgRing} alt="" aria-hidden="true" width="592" height="592" />
+                    <span className="footer-band__sdg-text">17 SDGs</span>
+                  </div>
+
+                  <p className="footer-band__center">
+                    <span>Karmaveer Bhaurao Patil College</span>
+                    <span className="footer-band__sep" aria-hidden="true" />
+                    <span>Technoholic — Where knowledge meets innovation</span>
+                  </p>
+
+                  <p className="footer-band__right">
+                    <span>Together for a better tomorrow</span>
+                    <svg className="footer-band__leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                      <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+                    </svg>
+                  </p>
+                </footer>
               </>
             )}
           </div>
