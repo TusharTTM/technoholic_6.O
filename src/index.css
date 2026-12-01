@@ -196,24 +196,26 @@ body {
 .nav__brand {
   display: flex;
   align-items: center;
-  gap: 0.42em;
+  gap: 0.46em;
   flex: 0 0 auto;
+  height: 100%;
   text-decoration: none;
   color: inherit;
 }
 
 .nav__logo {
   display: block;
-  height: 1.62em;
+  height: 1.92em;
   width: auto;
   filter: drop-shadow(0 1px 2px rgba(0, 30, 0, 0.55));
 }
 
 .nav__title {
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-  font-size: 1.06em;
+  font-size: 1.08em;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.012em;
+  line-height: 1;
   color: #ffffff;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 25, 0, 0.6);
@@ -227,68 +229,89 @@ body {
 .nav__divider {
   flex: 0 0 auto;
   width: 1px;
-  align-self: stretch;
-  margin: 22% 0;
-  background: rgba(190, 236, 150, 0.42);
+  height: 46%;
+  margin-inline: 0.15em;
+  background: rgba(200, 240, 160, 0.5);
 }
 
 /* --- links ---------------------------------------------------------- */
 .nav__links {
   display: flex;
   align-items: center;
-  gap: 0.5em;
-  margin: 0 auto 0 0.35em;
+  gap: 0.42em;
+  margin: 0 auto 0 0.5em;
   padding: 0;
   list-style: none;
+  height: 100%;
 }
 
-.nav__link {
-  display: inline-block;
-  padding: 0.32em 0.85em;
-  border-radius: 1em;
+.nav__links li {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+/*
+ * Every item in the bar is an oval pill of identical geometry: same font size,
+ * same line-height, same vertical padding. That is what makes the Home pill and
+ * the Register button line up on both their top and bottom edges instead of
+ * drifting apart.
+ */
+.nav__link,
+.nav__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-  font-size: 0.95em;
-  font-weight: 600;
-  color: #f0fbe8;
+  font-size: 0.96em;
+  line-height: 1;
+  /* identical vertical padding => identical pill height */
+  padding: 0.62em 1.05em;
+  border-radius: 999px;
   text-decoration: none;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 25, 0, 0.5);
+  color: #f2fce9;
+}
+
+/* inactive links: quiet ovals that only fill in on hover */
+.nav__link {
+  font-weight: 600;
+  background: transparent;
+  text-shadow: 0 1px 2px rgba(0, 25, 0, 0.55);
   transition: background-color 160ms ease, color 160ms ease;
 }
 
 .nav__link:hover,
 .nav__link:focus-visible {
-  background: rgba(126, 220, 72, 0.2);
+  background: rgba(126, 220, 72, 0.24);
   color: #ffffff;
 }
 
-/* the active pill glows green, matching the reference */
+/* the active oval glows green, matching the reference */
 .nav__link--active {
-  background: linear-gradient(180deg, #67c823 0%, #3f9b10 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(210, 255, 170, 0.65),
-    0 0 0.5em rgba(120, 226, 52, 0.5);
+  font-weight: 700;
   color: #ffffff;
+  background: linear-gradient(180deg, #6ed127 0%, #46a712 55%, #3b8f0d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(224, 255, 190, 0.75),
+    inset 0 -1px 0 rgba(20, 70, 0, 0.45),
+    0 0 0.62em rgba(130, 230, 60, 0.55);
+  text-shadow: 0 1px 1px rgba(10, 50, 0, 0.55);
 }
 
 /* --- register button ------------------------------------------------ */
 .nav__cta {
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  padding: 0.36em 1em;
-  border-radius: 1em;
-  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-  font-size: 0.95em;
+  gap: 0.42em;
   font-weight: 700;
   color: #ffffff;
-  text-decoration: none;
-  white-space: nowrap;
-  background: linear-gradient(180deg, #56bf1b 0%, #2f8a0c 100%);
+  background: linear-gradient(180deg, #5ec71d 0%, #37900e 55%, #2d7a0a 100%);
   box-shadow:
-    inset 0 1px 0 rgba(214, 255, 176, 0.7),
-    0 0 0.62em rgba(126, 228, 60, 0.55);
+    inset 0 1px 0 rgba(224, 255, 190, 0.8),
+    inset 0 -1px 0 rgba(18, 64, 0, 0.5),
+    0 0 0.7em rgba(126, 228, 60, 0.6);
+  text-shadow: 0 1px 1px rgba(10, 50, 0, 0.5);
   transition: filter 160ms ease;
 }
 
@@ -303,10 +326,6 @@ body {
   outline-offset: 2px;
 }
 
-/*
- * The band is only about 24px tall on a phone. Links would become unreadable,
- * so keep the brand and the call to action and drop the middle group.
- */
 @media (max-width: 560px) {
   .nav__links,
   .nav__divider {
@@ -319,6 +338,23 @@ body {
 
   .nav {
     gap: 0.4em;
-    padding: 0 2.2%;
+    padding-inline: 5.2%;
+    font-size: clamp(8.4px, 2.0vw, 12px);
+  }
+
+  /* the bar is only ~24px tall here, so the ovals need tighter padding to
+     keep a clear margin above and below them */
+  .nav__link,
+  .nav__cta {
+    padding: 0.34em 0.72em;
+    font-size: 1em;
+  }
+
+  .nav__logo {
+    height: 1.75em;
+  }
+
+  .nav__title {
+    font-size: 1em;
   }
 }
