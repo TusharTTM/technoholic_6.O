@@ -1,9 +1,9 @@
-import PosterFrame from './components/PosterFrame.jsx'
+import poster from './assets/poster.jpg'
 
-/**
- * Technoholic 6.0 — the poster, and nothing else.
- * The entire page is the artwork; there is no copy or UI on top of it.
- */
 export default function App() {
-  return <PosterFrame />
+  return (
+    <main className="page">
+      <img className="poster" src={poster} alt="Green-tech landscape poster framed by leafy hedges" />
+    </main>
+  )
 }
