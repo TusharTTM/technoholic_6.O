@@ -78,15 +78,28 @@ body {
   left: 0;
   z-index: 2;
   width: 100%;
+  /*
+   * The full strip, to the pixel: the artwork's dark band starts at y=132 of
+   * 1536, i.e. 8.594% of the poster's height. Going any larger would cross
+   * into the band, which is why this is the ceiling.
+   */
   height: 8.59%;
   margin: 0;
   display: block;
   /*
-   * The whole wordmark fits inside the strip without cropping or stretching;
-   * it centres horizontally with sky showing either side.
+   * The banner is as large as it can be without crossing into the dark band.
+   *
+   * `cover` rather than `contain`: the artwork carries 10 blank rows at the
+   * top and 5 at the bottom (15 of its 263 rows are pure white margin, 5.7%).
+   * Cropping exactly those empty rows lifts the usable aspect from 4.50 to
+   * 4.77, which renders the wordmark 6% larger at the same 132px strip
+   * height — with no ink lost and nothing stretched.
+   *
+   * object-position is 66.7% because the white to discard is 10 rows above
+   * and 5 below, so the crop is weighted toward the top.
    */
-  object-fit: contain;
-  object-position: center;
+  object-fit: cover;
+  object-position: center 66.7%;
   pointer-events: none;
 
   /*
