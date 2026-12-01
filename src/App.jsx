@@ -1,24 +1,16 @@
 import header from './assets/header.jpg'
+import logo from './assets/logo.png'
 import poster from './assets/poster.jpg'
 
 /**
- * College banner blended into the poster's top sky strip.
+ * College banner in the sky strip, poster below, and a nav bar seated in the
+ * poster's dark green band.
  *
- * The banner is NOT recoloured. It is composited with `darken`, which was
- * measured against the artwork as the best of the blend modes: the banner's
- * white (77% of its pixels) becomes exactly the sky behind it, so only the
- * crest and lettering remain, while the ink keeps its own colour to within a
- * rounding error. See the notes on `.page__banner-ink` in the stylesheet.
+ * Blending notes for the banner are on `.page__banner-ink` in the stylesheet.
  */
 export default function App() {
   return (
     <main className="page">
-      {/*
-        `isolation: isolate` on the wrap is essential. It makes the wrap a
-        blending group so the banner's blend mode composites against the poster
-        artwork. Without it the banner's own z-index would create a separate
-        stacking context and the blend would apply to the banner alone.
-      */}
       <div className="page__poster-wrap">
         <img
           className="page__poster"
@@ -38,6 +30,44 @@ export default function App() {
           height="263"
           decoding="async"
         />
+
+        {/*
+          Nav sits on the poster's dark green band (rows 132..196 of 1536, i.e.
+          8.59% to 12.76% of the poster height), so it reads as part of the
+          artwork rather than a separate chrome bar.
+        */}
+        <nav className="nav" aria-label="Main">
+          <a className="nav__brand" href="#top">
+            <img className="nav__logo" src={logo} alt="" aria-hidden="true" width="420" height="360" />
+            <span className="nav__title">
+              TECHNOHOLIC <em>6.0</em>
+            </span>
+          </a>
+
+          <span className="nav__divider" aria-hidden="true" />
+
+          <ul className="nav__links">
+            <li>
+              <a className="nav__link nav__link--active" href="#top" aria-current="page">
+                Home
+              </a>
+            </li>
+            <li>
+              <a className="nav__link" href="#events">
+                Events
+              </a>
+            </li>
+            <li>
+              <a className="nav__link" href="#about">
+                About
+              </a>
+            </li>
+          </ul>
+
+          <a className="nav__cta" href="#register">
+            Register Now <span aria-hidden="true">→</span>
+          </a>
+        </nav>
       </div>
     </main>
   )
