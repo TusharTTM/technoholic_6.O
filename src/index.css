@@ -688,3 +688,79 @@ body {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   Mascot, globe and SDG ring
+   --------------------------------------------------------------------------
+   Three objects lifted from the supplied artwork and used across the page:
+   the robot travels with the poster, the SDG ring marks section heads, and
+   the globe anchors the events deck.
+   ========================================================================== */
+
+/* --- robot in the poster -------------------------------------------- */
+/*
+ * Matches the reference layout, measured off the reference artwork: the robot's
+ * bounds there are x 10..232 of 1024 and y 216..530 of 1536, i.e. left 0.98%,
+ * top 14.06%, 21.68% of the column wide. Its feet then land at 31.3% of the
+ * poster height, on the foliage line, exactly as in the reference.
+ */
+.page__robot {
+  position: absolute;
+  z-index: 2;
+  top: 14.06%;
+  left: 0.98%;
+  width: 21.68%;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(4, 40, 6, 0.28));
+}
+
+/* --- SDG ring -------------------------------------------------------- */
+.events__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+}
+
+.events__ring {
+  width: 1.9em;
+  height: 1.9em;
+  /* the ring is a circle in a square PNG, so it needs no cropping */
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 24, 0, 0.45));
+}
+
+.join__ring {
+  display: block;
+  width: clamp(44px, 7vw, 62px);
+  height: auto;
+  margin: 0 auto 1.1em;
+  filter: drop-shadow(0 3px 6px rgba(0, 24, 0, 0.5));
+}
+
+/* --- globe ----------------------------------------------------------- */
+.events__deck {
+  overflow: visible;
+}
+
+.events__globe {
+  position: absolute;
+  top: 0.6em;
+  right: -1.5em;
+  width: clamp(120px, 22vw, 240px);
+  height: auto;
+  opacity: 0.9;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 22px rgba(0, 20, 0, 0.45));
+}
+
+/* keep the globe from crowding the copy on small screens */
+@media (max-width: 720px) {
+  .events__globe {
+    position: static;
+    display: block;
+    width: clamp(120px, 46vw, 190px);
+    margin: 0 auto 1.4em;
+    opacity: 0.95;
+  }
+}

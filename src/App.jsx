@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
+import globe from './assets/globe.png'
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
 import poster from './assets/poster.jpg'
+import robot from './assets/robot.png'
+import sdgRing from './assets/sdg-ring.png'
 
 const events = [
   {
@@ -79,6 +82,20 @@ export default function App() {
           decoding="async"
         />
 
+        {/*
+          The mascot is a separate layer rather than baked into the poster, so
+          it stays sharp and can be nudged without re-encoding the artwork.
+        */}
+        <img
+          className="page__robot"
+          src={robot}
+          alt=""
+          aria-hidden="true"
+          width="235"
+          height="280"
+          decoding="async"
+        />
+
         <img
           className="page__banner-ink"
           src={header}
@@ -135,7 +152,11 @@ export default function App() {
       */}
       <section className="events" id="about">
         <div className="events__deck">
-          <p className="events__eyebrow">Technoholic 6.0</p>
+          <img className="events__globe" src={globe} alt="" aria-hidden="true" width="510" height="340" />
+          <p className="events__eyebrow">
+            <img className="events__ring" src={sdgRing} alt="" aria-hidden="true" width="592" height="592" />
+            Technoholic 6.0
+          </p>
           <h2 className="events__title">What happens at Technoholic</h2>
           <p className="events__lead">
             One day of builds, demos and late-stage debugging on the Karmaveer Bhaurao
@@ -156,6 +177,7 @@ export default function App() {
 
       <section className="join" id="register">
         <div className="join__inner">
+          <img className="join__ring" src={sdgRing} alt="" aria-hidden="true" width="592" height="592" />
           <h2 className="join__title">Register now</h2>
           <p className="join__lead">Entries are open — pick your events when you sign up.</p>
           <a className="join__cta" href="#top">
