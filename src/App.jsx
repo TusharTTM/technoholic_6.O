@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
-import s1 from './assets/bg-home.jpg'
-import s2 from './assets/bg-events.jpg'
-import s3 from './assets/bg-about.jpg'
-import s4 from './assets/bg-sponsors.jpg'
+import s1 from './assets/section-1.jpg'
+import s2 from './assets/section-2.jpg'
+import s3 from './assets/section-3.jpg'
+import s4 from './assets/section-4.jpg'
 
 /*
  * The poster is delivered as four slices, cut on rows where the artwork has no
@@ -17,38 +17,37 @@ import s4 from './assets/bg-sponsors.jpg'
  *   section-3    888 .. 1120   ABOUT + the video
  *   section-4   1121 .. 1535   SPONSORS + social handles + footer
  *
- * Each slice is centred on a 1024x2560 canvas with its own edge colours
- * extended above and below, so the artwork fills the whole window without
- * cropping the slice or repeating its shapes. One screen per section, and the
- * page snaps between them.
+ * Each section expands directly to fill the full screen (100vw x 100svh) with
+ * no blurred filler bars at the top or bottom, and scrolling snaps from
+ * section to section.
  */
 const SECTIONS = [
   {
     id: 'home',
     src: s1,
     width: 1024,
-    height: 2560,
+    height: 596,
     alt: 'Technoholic 6.0 title with the Karmaveer Bhaurao Patil College banner, the site navigation and the countdown to the event',
   },
   {
     id: 'events',
     src: s2,
     width: 1024,
-    height: 2560,
+    height: 292,
     alt: 'Events: Vibe Coding, Poster, Reel Making and Project Expo, each with a details link',
   },
   {
     id: 'about',
     src: s3,
     width: 1024,
-    height: 2560,
+    height: 233,
     alt: 'About Technoholic and a video player for the previous edition',
   },
   {
     id: 'sponsors',
     src: s4,
     width: 1024,
-    height: 2560,
+    height: 415,
     alt: 'Sponsor placeholders, the Instagram, LinkedIn and YouTube handles, and the college footer',
   },
 ]

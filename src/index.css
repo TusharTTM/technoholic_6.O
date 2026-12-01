@@ -1,31 +1,15 @@
 /* ==========================================================================
    Technoholic 6.0 — four screens, snapped
    --------------------------------------------------------------------------
-   Each screen's artwork is a 1024x2560 canvas: the poster's own slice centred
-   on it, with the slice's edge colours extended outward above and below. The
-   canvas is laid over the whole window, so the artwork fills the screen edge
-   to edge — no paper gaps, no cropping of the slice itself, and no blurred
-   duplicate behind it.
-
-   The canvas is taller than any window, so `cover` behaviour is achieved by
-   sizing the artwork box to the window width and letting the section clip the
-   overflow top and bottom. `--art-w` is that rendered width, defined ONCE here
-   and used by the artwork box and the nav, so the two can never drift apart
-   and slide the bar off the band.
+   Each section's slice expands directly to fill the entire viewport (100vw x
+   100svh) with no top/bottom blur bands and no cropped cards or footer.
    ========================================================================== */
 * {
   box-sizing: border-box;
 }
 
 :root {
-  /*
-   * The rendered artwork width. The canvas is 1024x2560 (aspect 0.4), narrower
-   * than any normal window, so the width always drives the scale and the
-   * artwork is as wide as the window; the height overflows and is clipped by
-   * the section. The `max()` only kicks in on a very tall, narrow window
-   * (aspect under 0.4), where the height drives instead.
-   */
-  --art-w: max(100vw, calc(100svh * 0.4));
+  --art-w: 100vw;
 
   /* paper, and the text roles that sit on it */
   --paper: #f4f2ec;
@@ -84,37 +68,32 @@ body {
   position: relative;
   width: 100%;
   height: 100svh;
-  /*
-   * Flex, not grid: the artwork box is taller than the window, and grid's
-   * default safe centring aligns an overflowing item to the start (leaving the
-   * slice below the fold). Flex centres the overflow equally top and bottom.
-   */
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  /* clips the artwork box's overflow: the canvas is taller than the window */
   overflow: hidden;
-  /*
-   * Paper underneath everything. It is only visible if the artwork fails to
-   * load, but it means a broken image degrades to a quiet page, not a hole.
-   */
   background: var(--paper);
 }
 
 /*
- * The artwork box: exactly the canvas's own proportions, as wide as the
- * window. Centred by the section's flex, so the overflow is clipped equally
- * top and bottom and the slice stays in the middle of the window.
- *
- * The nav and the college banner live inside this box and are positioned in
- * percentages of it, so they track the artwork at any window size.
+ * Sections after the first screen reserve the pinned nav's height at the top
+ * so the bar never covers the EVENTS, ABOUT or SPONSORS headings.
+ */
+.screen:not(.screen--home) {
+  padding-top: 60px;
+}
+
+/*
+ * The artwork box fills the entire section (100% width and 100% height of the
+ * screen), so the whole section expands to the window with no blur bars above
+ * or below.
  */
 .screen__art {
   position: relative;
-  width: var(--art-w);
-  aspect-ratio: 1024 / 2560;
+  width: 100%;
+  height: 100%;
   line-height: 0;
 }
 
@@ -123,7 +102,6 @@ body {
   width: 100%;
   height: 100%;
   margin: 0;
-  /* the box has the canvas's own aspect, so the image fills it exactly */
   object-fit: fill;
   animation: artIn 320ms var(--ease) both;
 }
@@ -147,45 +125,21 @@ body {
    College banner set into the top sky strip
    --------------------------------------------------------------------------
    Measured from the artwork: the dark band starts at y=132 of the 596-row
-   first slice, so the strip is the top 132 rows of that slice. The slice sits
-   at rows 982..1578 of the 1024x2560 canvas, so the strip is rows 982..1114:
-   top 38.359%, height 5.156% of the artwork box.
+   first slice, so the sky strip is the top 132 rows (22.148% of the slice).
    ========================================================================== */
 .screen__banner-ink {
   position: absolute;
   z-index: 2;
-  /*
-   * The largest the banner can be while staying inside the sky strip and
-   * keeping every letter: 61.5% of the column, filling the strip's full height,
-   * anchored flush to the top. The strip is 132px tall at native size, so the
-   * widest box that fits is 132 x 4.774 = 630px, and that box aspect equals the
-   * artwork's content aspect exactly — `cover` crops only the blank rows above
-   * and below the ink, never a glyph.
-   */
-  top: 38.359%;
+  top: 0;
   left: 50%;
   width: 61.5%;
-  height: 5.156%;
+  height: 22.148%;
   transform: translateX(-50%);
   margin: 0;
   display: block;
-  object-fit: cover;
-  object-position: center 66.7%;
+  object-fit: contain;
+  object-position: center bottom;
   pointer-events: none;
-
-  /*
-   * `darken` was chosen by measurement, not taste:
-   *
-   *            ink colour drift   white-vs-sky gap   (out of 765, lower better)
-   *  multiply        26.7                2.5
-   *  darken           0.8                0.5
-   *
-   * The banner's background is pure white and the sky is always darker than
-   * white, so min(banner, sky) returns the sky exactly: the white paper
-   * vanishes with no rectangle, card or shadow. The red and navy ink is already
-   * darker than the sky, so it passes through untouched and the college's
-   * colours are not altered.
-   */
   mix-blend-mode: darken;
 }
 
@@ -193,17 +147,15 @@ body {
    Nav
    --------------------------------------------------------------------------
    Rests on the first screen's dark green band: rows 132..196 of the 596-row
-   slice, i.e. rows 1114..1178 of the canvas — top 43.516%, height 2.5% of the
-   artwork box. It paints nothing of its own, so the artwork's band — its
-   gradient, chamfered corners and lime rim — shows through untouched.
+   first slice — top 22.148%, height 10.738% of the section.
    ========================================================================== */
 .nav {
   position: absolute;
-  top: 43.516%;
+  top: 22.148%;
   left: 0;
   z-index: 40;
   width: 100%;
-  height: 2.5%;
+  height: 10.738%;
   /* contents are inset to the artwork, so the items line up with the band */
   padding-inline: 4.6%;
   display: flex;
@@ -212,14 +164,14 @@ body {
   background: none;
   border: 0;
   /* type scales with the artwork, so it stays in scale with the band */
-  font-size: calc(var(--art-w) * 16.5 / 1024);
+  font-size: clamp(12px, calc(var(--art-w) * 16.5 / 1024), 24px);
   line-height: 1;
 }
 
 /* a 1px marker on the band's top edge; the script watches this one */
 .nav__sentinel {
   position: absolute;
-  top: 43.516%;
+  top: 22.148%;
   left: 0;
   width: 100%;
   height: 1px;
@@ -243,7 +195,7 @@ body {
   width: 100%;
   height: 60px;
   /* contents stay aligned with the artwork's own edges */
-  padding-inline: calc((100vw - var(--art-w)) / 2 + var(--art-w) * 0.046);
+  padding-inline: 4.6%;
   gap: 8px;
   /* docked on paper, so it keeps a fixed size rather than scaling with the art */
   font-size: 16px;
@@ -474,6 +426,10 @@ body {
     height: 52px;
     padding-inline: 16px;
     font-size: 13px;
+  }
+
+  .screen:not(.screen--home) {
+    padding-top: 52px;
   }
 }
 

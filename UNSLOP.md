@@ -36,11 +36,11 @@ This screen was reviewed and polished with
    campus-print character; weights 500/600 only, no 700, no uppercase tracking,
    no italic on the `6.0` version marker.
 6. **Layout** — four full-screen snapped sections (`home`, `events`, `about`,
-   `sponsors`), each with its slice centred on an edge-extended `1024×2560`
-   canvas so the artwork fills the window edge to edge without cropping or
-   blur-duplicating. The nav sits inside the first section's green band and all
-   navigation links remain visible at every viewport width without a hamburger
-   menu.
+   `sponsors`), each expanding its own slice (`section-1..4.jpg`) directly to
+   fill the screen (`100vw × 100svh`, with top clearance for the pinned nav on
+   sections 2–4) with no top or bottom blur bands. The nav sits inside the
+   first section's green band and all navigation links remain visible at every
+   viewport width without a hamburger menu.
 7. **Details** — pills became an `8px` control radius; the active item is a
    surface step with an inset hairline instead of a gradient with a glow; the
    register button is one solid green (`#2f7a25`, hover `#276a1f`) with an
