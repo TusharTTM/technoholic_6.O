@@ -1,20 +1,13 @@
 import poster from './assets/poster.jpg'
 
 /**
- * The image is a 2:3 portrait poster, so a wide screen can never show it
- * full-bleed without cropping the composition. Instead the exact image is
- * centred and shown in full, and the space either side is filled with a
- * blurred copy of the same image — so the screen is always covered, the
- * artwork is never cropped, and no black bars appear.
+ * The poster is a tall 2:3 image. It runs the full width of the screen and the
+ * page scrolls vertically, so the whole artwork is reachable — nothing is
+ * cropped, squashed, or hidden behind bars.
  */
 export default function App() {
   return (
     <main className="page">
-      <div
-        className="page__backdrop"
-        style={{ backgroundImage: `url(${poster})` }}
-        aria-hidden="true"
-      />
       <img
         className="page__poster"
         src={poster}
