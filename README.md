@@ -1,10 +1,22 @@
 # Technoholic 6.0
 
-A green-tech festival landing page built with **React + Vite**.
+The poster, as a web page — **just the artwork**, nothing else.
 
-The whole page is framed like the reference poster: dark-green chamfered bands at the
-top and bottom, a leafy hedge hugging all four edges, a teal eco-skyline with spinning
-wind turbines, rolling hills and a luminous green field in the middle.
+Built with **React + Vite**. Every layer is generated at runtime in SVG and CSS from a
+fixed seed, so there are no image files and it stays razor-sharp at any screen size.
+
+## What's in the frame
+
+- Blank **dark-green chamfered bands** top and bottom, with a glowing lime rim
+- A **leafy hedge** hugging all four edges, densest at the corners
+- A **teal eco-city skyline** with spires, antennas and lit windows
+- **Wind turbines** on both horizons, rotors turning
+- **Rolling green hills**, a tree line, and a luminous field glowing in the middle
+- A pale **cyan sky** with drifting clouds and a soft sun
+
+The artwork is anchored to the viewport edges, so the composition holds its shape
+from a phone in portrait to an ultrawide monitor. The page fills the screen and never
+scrolls.
 
 ## Run it
 
@@ -15,23 +27,17 @@ npm run build    # production bundle in dist/
 npm run preview  # serve the built bundle
 ```
 
-## Notes on the artwork
+## Where things live
 
-Every piece of the poster is generated at runtime — there are no image assets:
-
-| Element | Where it lives |
+| Layer | File |
 | --- | --- |
-| Leafy shrubs & corner clusters | `src/components/Foliage.jsx` (`LeafBush`, deterministic via `src/lib/random.js`) |
-| Chamfered dark bands & layering | `src/components/PosterFrame.jsx` + `.band` rules in `src/index.css` |
-| Skyline, turbines, hills, tree line | `src/components/Landscape.jsx` (SVG generators) |
-| Gradient sky, clouds, glowing field | `src/index.css` |
+| Page assembly & layer order | `src/components/PosterFrame.jsx` |
+| Leaves, hedges, corner clumps | `src/components/Foliage.jsx` |
+| Skyline, turbines, hills, tree line | `src/components/Landscape.jsx` |
+| Seeded randomness | `src/lib/random.js` |
+| All styling & gradients | `src/index.css` |
 
-Generation is seeded, so the layout is identical on every render and reload.
-
-## Content
-
-`src/App.jsx` holds the copy: hero, four build tracks, a three-day schedule, speakers and
-the registration form. Edit the `pillars`, `schedule` and `speakers` arrays to swap content.
-
-Motion (drifting leaves, clouds, rotors) is disabled automatically under
+To change the look of the artwork, edit `src/index.css` — the `:root` block at the top
+controls the band height (`--band-h`), hedge width (`--edge-w`) and horizon height
+(`--art-h`). Rotor and cloud motion is disabled automatically under
 `prefers-reduced-motion`.

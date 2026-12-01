@@ -2,30 +2,33 @@ import { FoliageFrame, DriftingLeaves } from './Foliage.jsx'
 import { Sky, Skyline, Hills, TreeLine, Turbine } from './Landscape.jsx'
 
 /**
- * The reference poster, rebuilt as a live web page.
+ * The reference poster — nothing more.
  *
- *   ┌ dark green chamfered band ───────────────────┐
- *   │ leafy frame · teal eco-skyline · turbines    │
- *   │ luminous green field (scrollable content)    │
- *   │ leafy frame · hills · skyline · turbines     │
- *   └ dark green chamfered band ───────────────────┘
+ *   ┌ blank dark-green chamfered band ─────────────┐
+ *   │ leafy hedge · sky · teal city · turbines     │
+ *   │            luminous green field              │
+ *   │ leafy hedge · hills · treeline · city        │
+ *   └ blank dark-green chamfered band ─────────────┘
  *
- * All artwork is generated with React + SVG + CSS — no raster assets.
- * The landscape is anchored to the top and bottom edges of the doc so the
- * glowing field stays centred between two horizons, exactly like the poster.
+ * Every layer is anchored to an edge of the viewport, so the artwork keeps the
+ * poster's composition at any screen shape. All of it is generated with
+ * React + SVG + CSS from a fixed seed — no raster assets, no copy.
  */
-export default function PosterFrame({
-  topBand = 'TECHNOHOLIC 6.0',
-  bottomBand = 'GREEN TECH FESTIVAL',
-  children,
-}) {
+export default function PosterFrame() {
   return (
-    <div className="poster">
+    <div className="poster" role="img" aria-label="Green-tech landscape: a leafy frame around a teal eco-city, wind turbines and a glowing green field between two dark green bands.">
       {/* ================= background artwork ================= */}
       <div className="poster__art" aria-hidden="true">
+        {/* 1 — the glowing field fills everything behind the horizons */}
+        <div className="poster__field">
+          <div className="poster__field-ripple poster__field-ripple--a" />
+          <div className="poster__field-ripple poster__field-ripple--b" />
+        </div>
+
+        {/* 2 — sky, clouds and sun */}
         <Sky />
 
-        {/* ---- upper horizon ---- */}
+        {/* 3 — the far horizon, pinned to the top edge */}
         <div className="horizon horizon--top">
           <div className="horizon__skyline horizon__skyline--far">
             <Skyline seed={11} width={1440} height={210} opacity={0.5} />
@@ -49,16 +52,7 @@ export default function PosterFrame({
           <div className="horizon__fade" />
         </div>
 
-        {/* ---- glowing field ---- */}
-        <div className="poster__field">
-          <div className="poster__field-inner">
-            <div className="poster__field-bloom" />
-            <div className="poster__field-ripple poster__field-ripple--a" />
-            <div className="poster__field-ripple poster__field-ripple--b" />
-          </div>
-        </div>
-
-        {/* ---- lower horizon ---- */}
+        {/* 4 — the near horizon, pinned to the bottom edge */}
         <div className="horizon horizon--bottom">
           <div className="horizon__skyline horizon__skyline--near">
             <Skyline seed={53} width={1440} height={190} opacity={0.88} />
@@ -82,24 +76,17 @@ export default function PosterFrame({
         <DriftingLeaves />
       </div>
 
-      {/* ================= dark green bands ================= */}
+      {/* ================= blank dark green bands ================= */}
       <div className="band band--top">
-        <div className="band__inner">
-          <span className="band__text">{topBand}</span>
-        </div>
+        <div className="band__inner" />
       </div>
 
       <div className="band band--bottom">
-        <div className="band__inner">
-          <span className="band__text">{bottomBand}</span>
-        </div>
+        <div className="band__inner" />
       </div>
 
       {/* ================= leafy frame ================= */}
       <FoliageFrame />
-
-      {/* ================= live content ================= */}
-      <div className="poster__content">{children}</div>
     </div>
   )
 }
