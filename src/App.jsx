@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
-import s1 from './assets/section-1.jpg'
-import s2 from './assets/section-2.jpg'
-import s3 from './assets/section-3.jpg'
-import s4 from './assets/section-4.jpg'
+import s1 from './assets/bg-home.jpg'
+import s2 from './assets/bg-events.jpg'
+import s3 from './assets/bg-about.jpg'
+import s4 from './assets/bg-sponsors.jpg'
 
 /*
  * The poster is delivered as four slices, cut on rows where the artwork has no
@@ -17,35 +17,38 @@ import s4 from './assets/section-4.jpg'
  *   section-3    888 .. 1120   ABOUT + the video
  *   section-4   1121 .. 1535   SPONSORS + social handles + footer
  *
- * One screen per section, and the page snaps between them.
+ * Each slice is centred on a 1024x2560 canvas with its own edge colours
+ * extended above and below, so the artwork fills the whole window without
+ * cropping the slice or repeating its shapes. One screen per section, and the
+ * page snaps between them.
  */
 const SECTIONS = [
   {
     id: 'home',
     src: s1,
     width: 1024,
-    height: 596,
+    height: 2560,
     alt: 'Technoholic 6.0 title with the Karmaveer Bhaurao Patil College banner, the site navigation and the countdown to the event',
   },
   {
     id: 'events',
     src: s2,
     width: 1024,
-    height: 292,
+    height: 2560,
     alt: 'Events: Vibe Coding, Poster, Reel Making and Project Expo, each with a details link',
   },
   {
     id: 'about',
     src: s3,
     width: 1024,
-    height: 233,
+    height: 2560,
     alt: 'About Technoholic and a video player for the previous edition',
   },
   {
     id: 'sponsors',
     src: s4,
     width: 1024,
-    height: 415,
+    height: 2560,
     alt: 'Sponsor placeholders, the Instagram, LinkedIn and YouTube handles, and the college footer',
   },
 ]
@@ -151,16 +154,6 @@ export default function App() {
     <main className="page" id="top">
       {SECTIONS.map(({ id, src, width, height, alt }) => (
         <section className={`screen screen--${id}`} id={id} key={id}>
-          {/*
-           * The slice's own artwork, cover-fitted to the window and feathered
-           * so the page reads as one continuous field. It carries the colours
-           * that the crisp slice above it needs to sit in, and it is the same
-           * file, so nothing new is downloaded.
-           */}
-          <div className="screen__bg" aria-hidden="true">
-            <img className="screen__bg-img" src={src} alt="" decoding="async" />
-          </div>
-
           <div className="screen__art">
             <img
               className="screen__img"
@@ -183,14 +176,14 @@ export default function App() {
                 decoding="async"
               />
             )}
-          </div>
 
-          {id === 'home' && (
-            <>
-              <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
-              {nav}
-            </>
-          )}
+            {id === 'home' && (
+              <>
+                <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
+                {nav}
+              </>
+            )}
+          </div>
         </section>
       ))}
     </main>

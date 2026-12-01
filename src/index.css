@@ -1,47 +1,31 @@
 /* ==========================================================================
    Technoholic 6.0 — four screens, snapped
    --------------------------------------------------------------------------
-   The poster ships as four slices cut on empty rows. One screen per slice, the
-   page snaps between them.
+   Each screen's artwork is a 1024x2560 canvas: the poster's own slice centred
+   on it, with the slice's edge colours extended outward above and below. The
+   canvas is laid over the whole window, so the artwork fills the screen edge
+   to edge — no paper gaps, no cropping of the slice itself, and no blurred
+   duplicate behind it.
 
-   The surfaces are quiet paper and the artwork carries the colour, so the
-   poster reads as mounted on paper rather than floating in a green wash.
-
-   Sizing: each slice is scaled to fit the screen, never past its native width.
-   `--home-art` (the first slice's rendered width) is defined ONCE here and used
-   by both the first section's artwork and the nav, so the two can never drift
-   apart and slide the bar off the band.
+   The canvas is taller than any window, so `cover` behaviour is achieved by
+   sizing the artwork box to the window width and letting the section clip the
+   overflow top and bottom. `--art-w` is that rendered width, defined ONCE here
+   and used by the artwork box and the nav, so the two can never drift apart
+   and slide the bar off the band.
    ========================================================================== */
 * {
   box-sizing: border-box;
 }
 
 :root {
-  /* each slice's height / width, used to size it against the screen height */
-  --fit-home: 0.582;
-  --fit-events: 0.3;
-  --fit-about: 0.255;
-  --fit-sponsors: 0.42;
-
   /*
-   * The first screen's rendered artwork width. Capped at the artwork's native
-   * 1024px: enlarging past that crops the sides and only magnifies JPEG
-   * softness.
-   *
-   * This is the single source of truth. `.screen--home .screen__art` uses it,
-   * and so does `.nav` — when the two were written separately they drifted and
-   * the bar ended up in the sky over the PRESENTS rule.
+   * The rendered artwork width. The canvas is 1024x2560 (aspect 0.4), narrower
+   * than any normal window, so the width always drives the scale and the
+   * artwork is as wide as the window; the height overflows and is clipped by
+   * the section. The `max()` only kicks in on a very tall, narrow window
+   * (aspect under 0.4), where the height drives instead.
    */
-  --home-art: min(100vw, 1024px, calc(100svh / var(--fit-home)));
-  /*
-   * 4.6% of the artwork's width, expressed as a length.
-   *
-   * NOT `4.6% * var(--home-art)`: a percentage cannot be multiplied by a
-   * length, and CSS discards the whole declaration when it sees that. That bug
-   * left the nav's padding at 0 and pushed the brand and the Register button
-   * outside the artwork on every wide screen.
-   */
-  --home-gutter: calc(var(--home-art) * 0.046);
+  --art-w: max(100vw, calc(100svh * 0.4));
 
   /* paper, and the text roles that sit on it */
   --paper: #f4f2ec;
@@ -96,10 +80,17 @@ body {
   position: relative;
   width: 100%;
   height: 100svh;
-  display: grid;
-  place-items: center;
+  /*
+   * Flex, not grid: the artwork box is taller than the window, and grid's
+   * default safe centring aligns an overflowing item to the start (leaving the
+   * slice below the fold). Flex centres the overflow equally top and bottom.
+   */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+  /* clips the artwork box's overflow: the canvas is taller than the window */
   overflow: hidden;
   /*
    * Paper underneath everything. It is only visible if the artwork fails to
@@ -108,102 +99,28 @@ body {
   background: var(--paper);
 }
 
-/* ==========================================================================
-   The field behind each slice
-   --------------------------------------------------------------------------
-   The slices are cut to the artwork's own content, so on a wide screen they
-   sit as a band with empty paper above and below. Rather than crop the
-   artwork to fill the window — which clips the footer line and the fourth
-   event card — the slice's own pixels are laid underneath at window size and
-   softened. The page becomes one continuous green field and the crisp slice
-   sits inside it, uncropped.
-   ========================================================================== */
-.screen__bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.screen__bg-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  /* fill the window, keeping the artwork's proportions: no stretching */
-  object-fit: cover;
-  object-position: center;
-  /*
-   * Blur is what makes this read as a field rather than a duplicate: the same
-   * shapes are there, but only as their colours. The scale hides the blurred
-   * transparent edge that blur leaves on the element's own bounds.
-   */
-  filter: blur(54px) saturate(0.96) brightness(0.92);
-  transform: scale(1.18);
-}
-
 /*
- * The slice. Height and width are derived from the single `--art` value so the
- * image keeps its own proportions and the nav can follow it exactly.
+ * The artwork box: exactly the canvas's own proportions, as wide as the
+ * window. Centred by the section's flex, so the overflow is clipped equally
+ * top and bottom and the slice stays in the middle of the window.
+ *
+ * The nav and the college banner live inside this box and are positioned in
+ * percentages of it, so they track the artwork at any window size.
  */
 .screen__art {
   position: relative;
-  z-index: 1;
-  /*
-   * Fit the screen: as wide as the column, but never taller than the screen and
-   * never wider than native. `100svh / fit` is the largest the slice can be
-   * while fitting the height; `min()` takes the smaller of that and the column.
-   */
-  --art: min(100%, 1024px, calc(100svh / var(--fit)));
-  width: var(--art);
-  margin-inline: auto;
+  width: var(--art-w);
+  aspect-ratio: 1024 / 2560;
   line-height: 0;
-}
-
-.screen--home .screen__art {
-  --fit: var(--fit-home);
-  /* exactly the nav's own basis, so the bar tracks the artwork */
-  --art: var(--home-art);
-}
-
-.screen--events .screen__art {
-  --fit: var(--fit-events);
-}
-
-.screen--about .screen__art {
-  --fit: var(--fit-about);
-}
-
-.screen--sponsors .screen__art {
-  --fit: var(--fit-sponsors);
 }
 
 .screen__img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   margin: 0;
-  /*
-   * A soft edge on all four sides so the slice melts into the field behind it
-   * instead of reading as a pasted rectangle.
-   *
-   * Two linear gradients intersected: one feathers the left/right edges, the
-   * other the top/bottom. The feather is shallow (3.5% of the width, 6% of the
-   * height) so it only eats into the artwork's own foliage frame — every card,
-   heading and footer line sits well inside it.
-   *
-   * NOT a radial gradient: with radii of 118%/116% the element's own edge sits
-   * at ~42% of the gradient, deep inside the opaque stop, so it feathered
-   * nothing and the rectangle showed through.
-   */
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0, #000 3.5%, #000 96.5%, transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 6%, #000 94%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0, #000 3.5%, #000 96.5%, transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 6%, #000 94%, transparent 100%);
-  mask-composite: intersect;
+  /* the box has the canvas's own aspect, so the image fills it exactly */
+  object-fit: fill;
   animation: artIn 320ms var(--ease) both;
 }
 
@@ -225,8 +142,10 @@ body {
 /* ==========================================================================
    College banner set into the top sky strip
    --------------------------------------------------------------------------
-   Measured from the artwork: the dark band starts at y=132 of 1536, so the
-   strip is the top 132 rows of the 596-row first slice.
+   Measured from the artwork: the dark band starts at y=132 of the 596-row
+   first slice, so the strip is the top 132 rows of that slice. The slice sits
+   at rows 982..1578 of the 1024x2560 canvas, so the strip is rows 982..1114:
+   top 38.359%, height 5.156% of the artwork box.
    ========================================================================== */
 .screen__banner-ink {
   position: absolute;
@@ -239,10 +158,10 @@ body {
    * artwork's content aspect exactly — `cover` crops only the blank rows above
    * and below the ink, never a glyph.
    */
-  top: 0;
+  top: 38.359%;
   left: 50%;
   width: 61.5%;
-  height: calc(132 / 596 * 100%);
+  height: 5.156%;
   transform: translateX(-50%);
   margin: 0;
   display: block;
@@ -270,50 +189,35 @@ body {
    Nav
    --------------------------------------------------------------------------
    Rests on the first screen's dark green band: rows 132..196 of the 596-row
-   slice. It paints nothing of its own, so the artwork's band — its gradient,
-   chamfered corners and lime rim — shows through untouched.
+   slice, i.e. rows 1114..1178 of the canvas — top 43.516%, height 2.5% of the
+   artwork box. It paints nothing of its own, so the artwork's band — its
+   gradient, chamfered corners and lime rim — shows through untouched.
    ========================================================================== */
 .nav {
   position: absolute;
-  /*
-   * Measured from the viewport, not the section, because the artwork is
-   * vertically centred inside the section: the bar has to follow the artwork,
-   * not the section edge.
-   */
-  top: calc((100svh - (596 / 1024 * var(--home-art))) / 2 + 132 / 1024 * var(--home-art));
+  top: 43.516%;
   left: 0;
   z-index: 40;
-  /*
-   * The bar is exactly as wide as the artwork and centred with it, so its
-   * contents line up with the band's own edges.
-   *
-   * NOT `padding-inline: (100% - art)/2`: percentages there resolve against the
-   * section, which is the full viewport width, so that expression overshot by
-   * half the leftover width and pushed the items ~255px to the right of where
-   * they belong.
-   */
-  left: 50%;
-  width: var(--home-art);
-  transform: translateX(-50%);
-  height: calc(64 / 1024 * var(--home-art));
-  padding-inline: var(--home-gutter);
+  width: 100%;
+  height: 2.5%;
+  /* contents are inset to the artwork, so the items line up with the band */
+  padding-inline: 4.6%;
   display: flex;
   align-items: center;
   gap: 12px;
   background: none;
   border: 0;
   /* type scales with the artwork, so it stays in scale with the band */
-  font-size: calc(16.5 / 1024 * var(--home-art));
+  font-size: calc(var(--art-w) * 16.5 / 1024);
   line-height: 1;
 }
 
 /* a 1px marker on the band's top edge; the script watches this one */
 .nav__sentinel {
   position: absolute;
-  top: calc((100svh - (596 / 1024 * var(--home-art))) / 2 + 132 / 1024 * var(--home-art));
-  left: 50%;
-  width: var(--home-art);
-  transform: translateX(-50%);
+  top: 43.516%;
+  left: 0;
+  width: 100%;
   height: 1px;
   pointer-events: none;
   opacity: 0;
@@ -334,8 +238,11 @@ body {
   z-index: 100;
   width: 100%;
   height: 60px;
-  padding-inline: calc((100% - var(--home-art)) / 2 + var(--home-gutter));
+  /* contents stay aligned with the artwork's own edges */
+  padding-inline: calc((100vw - var(--art-w)) / 2 + var(--art-w) * 0.046);
   gap: 8px;
+  /* docked on paper, so it keeps a fixed size rather than scaling with the art */
+  font-size: 16px;
   background: rgba(244, 242, 236, 0.94);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
@@ -525,9 +432,9 @@ body {
  */
 @media (max-width: 640px) {
   .nav {
-    padding-inline: calc(var(--home-gutter) * 1.13);
+    padding-inline: 5.2%;
     gap: 6px;
-    font-size: clamp(9px, calc(16.5 / 1024 * var(--home-art) * 1.9), 13px);
+    font-size: clamp(9px, calc(var(--art-w) * 16.5 / 1024 * 1.9), 13px);
   }
 
   .nav__links,
