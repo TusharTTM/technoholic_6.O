@@ -79,12 +79,16 @@ body {
   z-index: 2;
   width: 100%;
   /*
-   * The artwork's dark band starts at y=132 of 1536 (8.594%), so that is the
-   * hard ceiling. 7.90% sits comfortably under it — about 10.7px of sky at
-   * full size — so the banner reads as sitting on the landscape rather than
-   * filling the strip.
+   * 4.89% of the poster's height renders the banner at 35% of the column
+   * width (358px at full size, 75.1px tall), leaving about 57px of sky above
+   * the dark band.
+   *
+   * Note: at this size the smallest line of the artwork ("Affiliated to
+   * University of Mumbai") lands around 4px on a 390px phone, below the ~6px
+   * threshold where small caps stay legible. The crest and the college name
+   * still read fine.
    */
-  height: 7.9%;
+  height: 4.89%;
   margin: 0;
   display: block;
   /*
