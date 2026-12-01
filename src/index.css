@@ -8,13 +8,12 @@ html {
 
 body {
   margin: 0;
-  /* matches the banner's white background so the two blend seamlessly */
   background: #ffffff;
   overflow-x: hidden;
   overflow-y: auto;
 }
 
-/* normal document flow — the page grows with the images and scrolls */
+/* normal document flow — the page grows with the poster and scrolls */
 .page {
   width: 100%;
   max-width: 1024px;
@@ -23,25 +22,60 @@ body {
   background: #ffffff;
 }
 
-/* --- college banner --- */
-.page__header {
-  display: block;
+/* the poster defines the box the banner is positioned against */
+.page__poster-wrap {
+  position: relative;
   width: 100%;
-  background: #ffffff;
-}
-
-/* kept exactly as supplied: full width, natural height, no cropping */
-.page__header-img {
-  display: block;
-  width: 100%;
-  height: auto;
   margin: 0;
 }
 
-/* --- poster --- */
 .page__poster {
   display: block;
   width: 100%;
   height: auto;
   margin: 0;
+}
+
+/*
+ * Sky strip: the top 7.7% of the poster, above the dark-green band.
+ * Anchoring the banner to this band keeps it inside the pale sky and clear
+ * of the band at every width, because both scale with the poster.
+ */
+.page__banner {
+  position: absolute;
+  top: 1.1%;
+  left: 50%;
+  z-index: 2;
+  /* 44% is the widest the banner can go and still clear the dark band:
+     the sky strip is 11.5% of the column width, and a 44%-wide banner at
+     4.5:1 is 9.8% tall, so 1.1% + 9.8% = 10.9% sits inside the strip. */
+  width: 44%;
+  transform: translateX(-50%);
+  /* the source banner is a 4.5:1 image on white; the rounded shape keeps it
+     from reading as a hard rectangle pasted onto the artwork */
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 4px 14px -6px rgba(10, 60, 20, 0.35);
+}
+
+.page__banner-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+/*
+ * Phones render the sky strip barely 45px tall, which leaves the banner text
+ * too small to read. Let it use a little more room and drop the shadow so it
+ * sits lightly on the sky.
+ */
+@media (max-width: 560px) {
+  .page__banner {
+    top: 0.9%;
+    width: 58%;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px -4px rgba(10, 60, 20, 0.3);
+  }
 }
