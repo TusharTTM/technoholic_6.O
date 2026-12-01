@@ -66,8 +66,44 @@ body {
 }
 
 .page {
+  position: relative;
   margin: 0;
   width: 100%;
+  isolation: isolate;
+}
+
+/*
+ * The backdrop that extends the artwork to whatever the page size is.
+ *
+ * The artwork is a fixed 1024px-wide painting, so on any screen that isn't
+ * exactly that shape there is space above and below each slice. Rather than
+ * leaving that as bare page colour — which made every slice look like a card
+ * floating in a field — the page carries one continuous wash that continues the
+ * poster's own top-to-bottom journey: pale sky at the very top, through the
+ * field greens, to the dark footer green at the bottom.
+ *
+ * It is `fixed`, so it covers the viewport at every scroll position and never
+ * runs out at the end of the document.
+ */
+.page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      #eef6e8 0%,
+      #cfe8bd 7%,
+      #7fc07a 16%,
+      #2f8a3a 30%,
+      #1b6a22 48%,
+      #145f1a 62%,
+      #0d4a11 80%,
+      #06330c 92%,
+      #04260a 100%
+    );
 }
 
 /* ==========================================================================
@@ -86,11 +122,15 @@ body {
    */
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  background: #145f1a;
   /*
    * No `overflow: hidden` here: it would clip the pinned nav's shadow and, more
    * importantly, clamp the stacking of the bar against the next screen.
+   *
+   * `transparent`, not a colour: the extended backdrop behind the whole page is
+   * what fills the space above and below a slice. A section painting its own
+   * fill is what made every slice read as a floating rectangle on a big screen.
    */
+  background: transparent;
 }
 
 /*
@@ -98,29 +138,6 @@ body {
  * behind the artwork. It fills the space above and below a slice on a tall
  * screen without adding a visible join between screens.
  */
-.screen::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.screen--home::before {
-  background: linear-gradient(180deg, #f4f8ef 0%, #2f8a3a 45%, #17681f 100%);
-}
-
-.screen--events::before {
-  background: linear-gradient(180deg, #206116 0%, #1c6119 55%, #195f1f 100%);
-}
-
-.screen--about::before {
-  background: linear-gradient(180deg, #246a27 0%, #4f8f43 55%, #acd584 100%);
-}
-
-.screen--sponsors::before {
-  background: linear-gradient(180deg, #b7da90 0%, #6fae4d 45%, #1f5c17 78%, #013a0f 100%);
-}
 
 /* the slice */
 .screen__stage {
@@ -238,7 +255,14 @@ body {
    ========================================================================== */
 .nav {
   position: absolute;
-  top: calc(132 / 1024 * var(--home-art));
+  /*
+   * The stage is CENTRED in the screen, so a `top` measured from the section
+   * edge lands above the artwork by exactly half the leftover height. Resolving
+   * `top` against `100svh` instead of the section is what keeps the bar welded
+   * to the band: the same 132/596-of-the-artwork step, measured from the
+   * viewport, which is the same box the stage is centred in.
+   */
+  top: calc((100svh - (596 / 1024 * var(--home-art))) / 2 + 132 / 1024 * var(--home-art));
   left: 0;
   z-index: 40;
   /*
@@ -266,7 +290,8 @@ body {
  */
 .nav__sentinel {
   position: absolute;
-  top: calc(132 / 1024 * var(--home-art));
+  /* the band's top edge, measured exactly as the nav does */
+  top: calc((100svh - (596 / 1024 * var(--home-art))) / 2 + 132 / 1024 * var(--home-art));
   left: 0;
   width: 100%;
   height: 1px;
@@ -284,6 +309,12 @@ body {
   position: fixed;
   top: 0;
   left: 0;
+  /*
+   * Above every section. `.page` is a stacking context, so the sections'
+   * `z-index: 1` stages would otherwise paint over a `fixed` bar that has no
+   * index of its own.
+   */
+  z-index: 100;
   width: 100%;
   height: 72px;
   /*
@@ -503,14 +534,26 @@ body {
     padding-inline: calc((100% - var(--home-art)) / 2 + 5.2% * var(--home-art) / 100);
   }
 
+  /*
+   * On a phone the artwork — and therefore its band — is only ~24px tall, so a
+   * full-size oval would hang out of the band and the text would read as
+   * misplaced. The pill keeps a slim 0.2em padding and 0.92 line-height so the
+   * whole oval stays inside the band, and the logo is dropped to an icon-sized
+   * mark so the row fits the artwork's width.
+   */
   .nav__link,
   .nav__cta {
-    padding: 0.38em 0.78em;
-    font-size: 1em;
+    padding: 0.2em 0.62em;
+    font-size: 0.94em;
+    line-height: 0.92;
   }
 
   .nav__logo {
-    height: 1.75em;
+    height: 1.32em;
+  }
+
+  .nav__brand {
+    gap: 0.34em;
   }
 
   .nav--pinned {
