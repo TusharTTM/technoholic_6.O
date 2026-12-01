@@ -2,32 +2,28 @@ import header from './assets/header.jpg'
 import poster from './assets/poster.jpg'
 
 /**
- * College banner inside the poster's top sky strip.
+ * College banner across the top, poster below it.
  *
- * The strip runs from the top of the poster down to the dark green band
- * (~7.7% of the poster's height). The banner is absolutely positioned inside
- * that strip so it sits on the pale sky, never overlapping the band, and
- * scales with the poster at every screen width.
+ * The banner spans the full page width at its natural 4.5:1 aspect ratio, so
+ * the college name is never cropped or squashed. The poster sits underneath
+ * and the page scrolls, so the whole artwork stays reachable.
  */
 export default function App() {
   return (
     <main className="page">
-      <div className="page__poster-wrap">
+      <header className="page__header">
         <img
-          className="page__poster"
-          src={poster}
-          alt="Green-tech landscape poster: a leafy frame around a teal eco-city, wind turbines and a glowing green field, between two dark green bands"
+          className="page__header-img"
+          src={header}
+          alt="Adarsh Vikas Mandal — Karmaveer Bhaurao Patil College, Arts & Commerce, Thane. Affiliated to University of Mumbai."
         />
+      </header>
 
-        {/* placed within the sky strip above the top band */}
-        <div className="page__banner">
-          <img
-            className="page__banner-img"
-            src={header}
-            alt="Adarsh Vikas Mandal — Karmaveer Bhaurao Patil College, Arts & Commerce, Thane. Affiliated to University of Mumbai."
-          />
-        </div>
-      </div>
+      <img
+        className="page__poster"
+        src={poster}
+        alt="Green-tech landscape poster: a leafy frame around a teal eco-city, wind turbines and a glowing green field, between two dark green bands"
+      />
     </main>
   )
 }
