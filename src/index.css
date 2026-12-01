@@ -457,26 +457,3 @@ body {
     font-size: 1em;
   }
 }
-
-/* ==========================================================================
-   Mascot
-   --------------------------------------------------------------------------
-   The robot is its own layer rather than baked into the poster, so it stays
-   sharp at every size and can be repositioned without re-encoding the artwork.
-   ========================================================================== */
-/*
- * Matches the reference layout, measured off the reference artwork: the robot's
- * bounds there are x 10..232 of 1024 and y 216..530 of 1536, i.e. left 0.98%,
- * top 14.06%, 21.68% of the column wide. Its feet then land at 31.3% of the
- * poster height, on the foliage line, exactly as in the reference.
- */
-.page__robot {
-  position: absolute;
-  z-index: 2;
-  top: 14.06%;
-  left: 0.98%;
-  width: 21.68%;
-  height: auto;
-  pointer-events: none;
-  filter: drop-shadow(0 6px 10px rgba(4, 40, 6, 0.28));
-}
