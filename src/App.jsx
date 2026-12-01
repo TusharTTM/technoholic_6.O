@@ -145,7 +145,11 @@ export default function App() {
       </ul>
 
       <a className="nav__cta" href="#home">
-        Register Now <span aria-hidden="true">→</span>
+        Register Now
+        <svg className="nav__cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </svg>
       </a>
     </nav>
   )

@@ -40,7 +40,7 @@
   /* radii by size, not one pill for everything */
   --r-control: 8px;
 
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
@@ -64,7 +64,11 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  /*
+   * IBM Plex Sans, chosen for the character: precise and print-like, which
+   * suits a campus poster. Weights 500/600 only, bundled from fontsource.
+   */
+  font-family: "IBM Plex Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   overflow-x: hidden;
 }
 
@@ -204,7 +208,7 @@ body {
   padding-inline: 4.6%;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   background: none;
   border: 0;
   /* type scales with the artwork, so it stays in scale with the band */
@@ -315,7 +319,7 @@ body {
   display: block;
   height: 1.6em;
   width: auto;
-  filter: drop-shadow(0 1px 1px rgba(0, 30, 0, 0.4));
+  /* no coloured shadow: the mark sits on the band as it is */
 }
 
 /* sentence case, weight 600 — not uppercase with tracking at 700 */
@@ -325,7 +329,8 @@ body {
   letter-spacing: 0;
   color: #ffffff;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 25, 0, 0.45);
+  /* a small neutral shadow so white type reads on the busy band */
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
 }
 
 /* the version marker stays a marker: not italic, not a second colour */
@@ -382,7 +387,7 @@ body {
 .nav__link {
   color: rgba(255, 255, 255, 0.86);
   background: transparent;
-  text-shadow: 0 1px 1px rgba(0, 25, 0, 0.4);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
   transition: background-color 140ms var(--ease), color 140ms var(--ease);
 }
 
@@ -416,6 +421,19 @@ body {
   background: #276a1f;
 }
 
+.nav__cta-arrow {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+}
+
+/* a press is a tiny scale down */
+.nav__link:active,
+.nav__cta:active {
+  transform: scale(0.98);
+}
+
 .nav a:focus-visible {
   outline: 2px solid #8fd07a;
   outline-offset: 2px;
@@ -432,12 +450,13 @@ body {
  */
 @media (max-width: 640px) {
   .nav {
-    padding-inline: 5.2%;
-    gap: 6px;
-    font-size: clamp(9px, calc(var(--art-w) * 16.5 / 1024 * 1.9), 13px);
+    padding-inline: 4.6%;
+    gap: 8px;
+    font-size: clamp(9.5px, calc(var(--art-w) * 0.028), 11.5px);
   }
 
-  .nav__links,
+  /* the mark drops; the wordmark and every link stay visible */
+  .nav__logo,
   .nav__divider {
     display: none;
   }
@@ -446,17 +465,28 @@ body {
     margin-right: auto;
   }
 
-  .nav__logo {
-    height: 1.35em;
-  }
-
   .nav__link,
   .nav__cta {
-    padding: 0.32em 0.62em;
+    padding: 0.34em 0.58em;
   }
 
   .nav--pinned {
-    height: 56px;
+    height: 52px;
     padding-inline: 16px;
+    font-size: 13px;
+  }
+}
+
+/* very small phones: one more step tighter so nothing wraps */
+@media (max-width: 360px) {
+  .nav {
+    padding-inline: 4.6%;
+    gap: 4px;
+    font-size: 9px;
+  }
+
+  .nav--pinned {
+    padding-inline: 12px;
+    font-size: 12px;
   }
 }
