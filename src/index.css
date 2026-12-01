@@ -74,37 +74,20 @@ body {
    ========================================================================== */
 .page__banner-ink {
   position: absolute;
-  top: 0;
-  left: 0;
   z-index: 2;
-  width: 100%;
   /*
-   * 4.89% of the poster's height renders the banner at 35% of the column
-   * width (358px at full size, 75.1px tall), leaving about 57px of sky above
-   * the dark band.
-   *
-   * Note: at this size the smallest line of the artwork ("Affiliated to
-   * University of Mumbai") lands around 4px on a 390px phone, below the ~6px
-   * threshold where small caps stay legible. The crest and the college name
-   * still read fine.
+   * Restored to the original sizing: 44% of the column width (451px at full
+   * size), 100px tall at the artwork's own 4.5:1 aspect, offset 17px from the
+   * top. Tall enough that every line of the artwork stays legible, and it ends
+   * at 117px — clear of the dark band which starts at 132px.
    */
-  height: 4.89%;
+  top: 1.1%;
+  left: 50%;
+  width: 44%;
+  height: auto;
+  transform: translateX(-50%);
   margin: 0;
   display: block;
-  /*
-   * The banner is as large as it can be without crossing into the dark band.
-   *
-   * `cover` rather than `contain`: the artwork carries 10 blank rows at the
-   * top and 5 at the bottom (15 of its 263 rows are pure white margin, 5.7%).
-   * Cropping exactly those empty rows lifts the usable aspect from 4.50 to
-   * 4.77, which renders the wordmark 6% larger at the same 132px strip
-   * height — with no ink lost and nothing stretched.
-   *
-   * object-position is 66.7% because the white to discard is 10 rows above
-   * and 5 below, so the crop is weighted toward the top.
-   */
-  object-fit: cover;
-  object-position: center 66.7%;
   pointer-events: none;
 
   /*
