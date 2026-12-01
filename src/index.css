@@ -145,11 +145,11 @@ body {
 }
 
 /* ==========================================================================
-   Nav bar seated in the poster's dark green band
+   Nav sitting on the poster's dark green band
    --------------------------------------------------------------------------
    The band occupies rows 132..196 of the poster's 1536px height, so it spans
-   8.59% to 12.76%. The nav fills that box exactly (1px inset top and bottom so
-   the band's own edge highlight still shows), and its contents scale with the
+   8.59% to 12.76%. The nav box is exactly that rectangle, but it paints
+   nothing: the band in the artwork is the bar. Its contents scale with the
    COLUMN WIDTH rather than the band height — the band is only 62px tall at
    full size and would leave 7px text on a phone if sized off its height.
    ========================================================================== */
@@ -164,36 +164,17 @@ body {
   display: flex;
   align-items: center;
   gap: 1.1%;
-  /* the band's own fill, sampled from the artwork (#015b05 centre, #034c00
-     toward the edges) plus a slightly brighter wash across the middle */
-  background:
-    linear-gradient(180deg, rgba(10, 110, 16, 0.92) 0%, rgba(1, 91, 5, 0.95) 45%, rgba(3, 76, 0, 0.92) 100%);
-  /* honour the band's shape: square top, both bottom corners cut on a
-     diagonal roughly 38px in over the bar's 64px height */
-  clip-path: polygon(0 0, 100% 0, 100% 72%, 96.2% 100%, 3.8% 100%, 0 72%);
+  /*
+   * No background and no rim of its own. The nav is a transparent row of
+   * controls laid straight onto the artwork's dark green band, so the band's
+   * real gradient, its chamfered bottom corners and its lime rim show through
+   * untouched. Only the items themselves are painted.
+   */
+  background: none;
+  border: 0;
   /* the type scales with the column, not the bar */
   font-size: clamp(9px, 1.62vw, 16.5px);
   padding-inline: 4.6%;
-}
-
-/* the bright lime rim the artwork draws around the bar */
-.nav::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, #b6f04a 0%, #7fd63a 6%, #62c62e 94%, #b6f04a 100%);
-  opacity: 0.55;
-  clip-path: polygon(0 0, 100% 0, 100% 72%, 96.2% 100%, 3.8% 100%, 0 72%);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  padding: 1px;
 }
 
 /* --- brand ---------------------------------------------------------- */
@@ -230,12 +211,14 @@ body {
   color: #f2e21a;
 }
 
+/* a short lime rule, the same tone as the band's rim, between brand and links */
 .nav__divider {
   flex: 0 0 auto;
   width: 1px;
   height: 46%;
   margin-inline: 0.15em;
-  background: rgba(200, 240, 160, 0.5);
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(182, 240, 74, 0) 0%, rgba(182, 240, 74, 0.75) 50%, rgba(182, 240, 74, 0) 100%);
 }
 
 /* --- links ---------------------------------------------------------- */
