@@ -2,32 +2,53 @@ import { useEffect, useRef, useState } from 'react'
 
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
-import poster from './assets/poster.jpg'
+import s1 from './assets/section-1.jpg'
+import s2 from './assets/section-2.jpg'
+import s3 from './assets/section-3.jpg'
+import s4 from './assets/section-4.jpg'
 
 /*
- * One poster, four snap points.
+ * The poster is delivered as four slices, cut on rows where the artwork has no
+ * content at all, so no glyph, glow or card is ever split:
  *
- * The page is a single sheet: the artwork sits at the top of the document and
- * the poster's own rows divide it into the four bands the artwork already has —
- * title band, events, about, sponsors. CSS scroll-snap anchors land on those
- * rows, so a scroll gesture still arrives on a whole section, but the poster is
- * never cut into floating rectangles and nothing is ever cropped or scaled past
- * its own size.
+ *   slice        poster rows   contains
+ *   section-1      0 ..  595   banner + nav band + Technoholic + countdown
+ *   section-2    596 ..  887   EVENTS heading + the four event cards
+ *   section-3    888 .. 1120   ABOUT + the video
+ *   section-4   1121 .. 1535   SPONSORS + social handles + footer
  *
- *   band   poster rows    what it holds
- *   home      0 ..  596   banner, nav band, Technoholic, countdown
- *   events  596 ..  888   EVENTS and the four event cards
- *   about   888 .. 1121   ABOUT and the video
- *   sponsors 1121 .. 1536 SPONSORS, social handles, footer
+ * One screen per section, and the page snaps between them.
  */
-const BANDS = [
-  { id: 'home', start: 0, end: 596, label: 'Home' },
-  { id: 'events', start: 596, end: 888, label: 'Events' },
-  { id: 'about', start: 888, end: 1121, label: 'About' },
-  { id: 'sponsors', start: 1121, end: 1536, label: 'Sponsors' },
+const SECTIONS = [
+  {
+    id: 'home',
+    src: s1,
+    width: 1024,
+    height: 596,
+    alt: 'Technoholic 6.0 title with the Karmaveer Bhaurao Patil College banner, the site navigation and the countdown to the event',
+  },
+  {
+    id: 'events',
+    src: s2,
+    width: 1024,
+    height: 292,
+    alt: 'Events: Vibe Coding, Poster, Reel Making and Project Expo, each with a details link',
+  },
+  {
+    id: 'about',
+    src: s3,
+    width: 1024,
+    height: 233,
+    alt: 'About Technoholic and a video player for the previous edition',
+  },
+  {
+    id: 'sponsors',
+    src: s4,
+    width: 1024,
+    height: 415,
+    alt: 'Sponsor placeholders, the Instagram, LinkedIn and YouTube handles, and the college footer',
+  },
 ]
-
-const POSTER_H = 1536
 
 const NAV_LINKS = [
   { href: '#home', label: 'Home' },
@@ -35,16 +56,19 @@ const NAV_LINKS = [
   { href: '#about', label: 'About' },
 ]
 
+/**
+ * One screen per section, snapped. The banner, nav, event name and countdown
+ * share the first screen; a scroll gesture lands on the next whole section.
+ */
 export default function App() {
   const navSentinel = useRef(null)
   const [pinned, setPinned] = useState(false)
   const [active, setActive] = useState('home')
 
   /*
-   * The nav is seated in the poster's dark green band (rows 132..196 of 1536).
-   * A 1px marker sits on that band's top edge; once it has scrolled above the
-   * viewport the nav pins itself to the top of the screen instead of scrolling
-   * away with the artwork.
+   * The nav is seated in the first section's green band. A 1px marker sits on
+   * the band's top edge; once that edge scrolls above the viewport the nav pins
+   * itself to the top of the screen instead of scrolling away with the artwork.
    */
   useEffect(() => {
     const sentinel = navSentinel.current
@@ -62,7 +86,13 @@ export default function App() {
     }
   }, [])
 
-  /* Which band owns the middle of the screen, for the nav highlight. */
+  /*
+   * Which section owns the screen, for the nav highlight.
+   *
+   * `threshold: 0.25` rather than 0.5 because the first section is taller than
+   * the viewport: at 50% it never counted as intersecting on load, so nothing
+   * was ever marked current and Home had no selected state.
+   */
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return undefined
     try {
@@ -70,9 +100,9 @@ export default function App() {
         entries => {
           for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id)
         },
-        { threshold: 0.5 },
+        { threshold: 0.25 },
       )
-      for (const { id } of BANDS) {
+      for (const { id } of SECTIONS) {
         const el = document.getElementById(id)
         if (el) observer.observe(el)
       }
@@ -82,6 +112,10 @@ export default function App() {
     }
   }, [])
 
+  /*
+   * The nav lives INSIDE the first section so `position: absolute` resolves
+   * against that section rather than against the whole document.
+   */
   const nav = (
     <nav className={pinned ? 'nav nav--pinned' : 'nav'} aria-label="Main">
       <a className="nav__brand" href="#home">
@@ -115,48 +149,40 @@ export default function App() {
 
   return (
     <main className="page" id="top">
-      <div className="sheet">
-        <div className="sheet__art">
-          <img
-            className="sheet__poster"
-            src={poster}
-            alt="Technoholic 6.0 poster: a robot and a globe ringed with the UN Sustainable Development Goals, on a green field beneath the Karmaveer Bhaurao Patil College banner"
-            width="1024"
-            height="1536"
-            fetchpriority="high"
-            decoding="async"
-          />
-
-          <img
-            className="sheet__banner-ink"
-            src={header}
-            alt="Adarsh Vikas Mandal — Karmaveer Bhaurao Patil College, Arts & Commerce, Thane. Affiliated to University of Mumbai."
-            width="1184"
-            height="263"
-            decoding="async"
-          />
-
-          {/*
-            Snap bands sit over the artwork's own rows. They are empty anchors:
-            they carry no layout, only a scroll position.
-          */}
-          {BANDS.map(({ id, start, end }) => (
-            <span
-              key={id}
-              id={id}
-              className="band"
-              style={{
-                top: `${(start / POSTER_H) * 100}%`,
-                height: `${((end - start) / POSTER_H) * 100}%`,
-              }}
-              aria-hidden="true"
+      {SECTIONS.map(({ id, src, width, height, alt }) => (
+        <section className={`screen screen--${id}`} id={id} key={id}>
+          <div className="screen__art">
+            <img
+              className="screen__img"
+              src={src}
+              alt={alt}
+              width={width}
+              height={height}
+              loading={id === 'home' ? 'eager' : 'lazy'}
+              fetchpriority={id === 'home' ? 'high' : 'auto'}
+              decoding="async"
             />
-          ))}
 
-          <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
-          {nav}
-        </div>
-      </div>
+            {id === 'home' && (
+              <img
+                className="screen__banner-ink"
+                src={header}
+                alt="Adarsh Vikas Mandal — Karmaveer Bhaurao Patil College, Arts & Commerce, Thane. Affiliated to University of Mumbai."
+                width="1184"
+                height="263"
+                decoding="async"
+              />
+            )}
+          </div>
+
+          {id === 'home' && (
+            <>
+              <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
+              {nav}
+            </>
+          )}
+        </section>
+      ))}
     </main>
   )
 }
