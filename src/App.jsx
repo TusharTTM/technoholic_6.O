@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
 import poster from './assets/poster.jpg'
@@ -27,11 +29,34 @@ const events = [
 
 /**
  * College banner in the sky strip, poster below, and a nav bar seated in the
- * poster's dark green band.
+ * poster's dark green band. Once the band scrolls off the top of the screen the
+ * nav pins itself there, so the links and the Register button never move out of
+ * reach.
  *
  * Blending notes for the banner are on `.page__banner-ink` in the stylesheet.
  */
 export default function App() {
+  const navSentinel = useRef(null)
+  const [pinned, setPinned] = useState(false)
+
+  /*
+   * The nav is seated in the poster's green band. A 1px sentinel sits at the
+   * band's top edge; as soon as that edge scrolls above the viewport the nav
+   * pins itself to the top of the screen instead of scrolling away, and drops
+   * back into the band when you scroll up again.
+   */
+  useEffect(() => {
+    const sentinel = navSentinel.current
+    if (!sentinel) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { threshold: 0 },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <main className="page" id="top">
       <div className="page__poster-wrap">
@@ -59,7 +84,9 @@ export default function App() {
           8.59% to 12.76% of the poster height), so it reads as part of the
           artwork rather than a separate chrome bar.
         */}
-        <nav className="nav" aria-label="Main">
+        <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
+
+        <nav className={pinned ? 'nav nav--pinned' : 'nav'} aria-label="Main">
           <a className="nav__brand" href="#top">
             <img className="nav__logo" src={logo} alt="" aria-hidden="true" width="420" height="360" />
             <span className="nav__title">
