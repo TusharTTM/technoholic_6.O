@@ -1,13 +1,23 @@
+import header from './assets/header.jpg'
 import poster from './assets/poster.jpg'
 
 /**
- * The poster is a tall 2:3 image. It runs the full width of the screen and the
- * page scrolls vertically, so the whole artwork is reachable — nothing is
- * cropped, squashed, or hidden behind bars.
+ * College banner at the top, then the poster beneath it.
+ *
+ * Both images run the full width of the column at their natural aspect ratio
+ * and the page scrolls, so nothing is cropped, squashed or letterboxed.
  */
 export default function App() {
   return (
     <main className="page">
+      <header className="page__header">
+        <img
+          className="page__header-img"
+          src={header}
+          alt="Adarsh Vikas Mandal — Karmaveer Bhaurao Patil College, Arts & Commerce, Thane. Affiliated to University of Mumbai."
+        />
+      </header>
+
       <img
         className="page__poster"
         src={poster}

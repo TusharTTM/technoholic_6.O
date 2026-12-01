@@ -8,32 +8,40 @@ html {
 
 body {
   margin: 0;
-  background: #16361a;
+  /* matches the banner's white background so the two blend seamlessly */
+  background: #ffffff;
   overflow-x: hidden;
   overflow-y: auto;
 }
 
-/* normal document flow — the page grows with the image and scrolls */
+/* normal document flow — the page grows with the images and scrolls */
 .page {
   width: 100%;
+  max-width: 1024px;
   min-height: 100svh;
-  margin: 0;
-  background: #16361a;
+  margin: 0 auto;
+  background: #ffffff;
 }
 
-/* full width, natural height: the poster keeps its aspect ratio and the
-   remaining part is simply scrolled into view */
+/* --- college banner --- */
+.page__header {
+  display: block;
+  width: 100%;
+  background: #ffffff;
+}
+
+/* kept exactly as supplied: full width, natural height, no cropping */
+.page__header-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+/* --- poster --- */
 .page__poster {
   display: block;
   width: 100%;
   height: auto;
-  margin: 0 auto;
-}
-
-/* on very wide screens cap the width so the artwork does not stretch to an
-   unreadable size and stays centred */
-@media (min-width: 1025px) {
-  .page__poster {
-    max-width: 1024px;
-  }
+  margin: 0;
 }
