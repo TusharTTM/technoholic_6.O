@@ -80,11 +80,11 @@ body {
   width: 100%;
   /*
    * The artwork's dark band starts at y=132 of 1536 (8.594%), so that is the
-   * hard ceiling. Sitting a touch under it — 8.30%, about 4.5px of sky at full
-   * size — keeps a little breathing room above the band instead of butting
-   * right against it.
+   * hard ceiling. 7.90% sits comfortably under it — about 10.7px of sky at
+   * full size — so the banner reads as sitting on the landscape rather than
+   * filling the strip.
    */
-  height: 8.3%;
+  height: 7.9%;
   margin: 0;
   display: block;
   /*
