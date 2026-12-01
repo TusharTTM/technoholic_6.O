@@ -8,13 +8,12 @@ html {
 
 body {
   margin: 0;
-  /* matches the banner's white background so the two blend seamlessly */
   background: #ffffff;
   overflow-x: hidden;
   overflow-y: auto;
 }
 
-/* normal document flow — the page grows with the images and scrolls */
+/* normal document flow — the page grows with the poster and scrolls */
 .page {
   width: 100%;
   max-width: 1024px;
@@ -23,25 +22,44 @@ body {
   background: #ffffff;
 }
 
-/* --- college banner --- */
-.page__header {
-  display: block;
+/* the poster defines the box the banner is positioned against */
+.page__poster-wrap {
+  position: relative;
   width: 100%;
-  background: #ffffff;
-}
-
-/* kept exactly as supplied: full width, natural height, no cropping */
-.page__header-img {
-  display: block;
-  width: 100%;
-  height: auto;
   margin: 0;
 }
 
-/* --- poster --- */
 .page__poster {
   display: block;
   width: 100%;
   height: auto;
   margin: 0;
+}
+
+/*
+ * The banner sits in the poster's top sky strip, spanning its full width.
+ *
+ * The strip is the top 8.59% of the poster (measured: the dark band starts at
+ * y=132 of 1536). The banner is 4.5:1, so at full width it would stand 22.2%
+ * of the column tall — nearly twice the strip, which would cover the band.
+ *
+ * Cropping to fit cuts the stacked college text, so instead the banner is
+ * scaled down to the strip's height. It still spans the full width; the
+ * college name stays complete and undistorted. Strip share of the column is
+ * 8.59% x 1.5 = 12.89%.
+ */
+.page__banner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  /* the strip's height, so the banner never touches the dark band */
+  height: 12.89%;
+  /* fit the whole wordmark inside that height without stretching it */
+  object-fit: contain;
+  object-position: center;
+  margin: 0;
+  background: #ffffff;
 }
