@@ -3,11 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
 import poster from './assets/poster.jpg'
-import robot from './assets/robot.png'
 
 /**
- * College banner in the sky strip, poster below, and a nav bar seated in the
- * poster's dark green band. Once the band scrolls off the top of the screen the
+ * The finished Technoholic 6.0 poster, with the college banner set into its sky
+ * strip and a nav bar seated in its dark green band. Once the band scrolls off the top of the screen the
  * nav pins itself there, so the links and the Register button never move out of
  * reach.
  *
@@ -54,20 +53,6 @@ export default function App() {
           width="1024"
           height="1536"
           fetchpriority="high"
-          decoding="async"
-        />
-
-        {/*
-          The mascot is a separate layer rather than baked into the poster, so
-          it stays sharp and can be nudged without re-encoding the artwork.
-        */}
-        <img
-          className="page__robot"
-          src={robot}
-          alt=""
-          aria-hidden="true"
-          width="235"
-          height="280"
           decoding="async"
         />
 
