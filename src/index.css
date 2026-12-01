@@ -76,18 +76,29 @@ body {
   position: absolute;
   z-index: 2;
   /*
-   * Restored to the original sizing: 44% of the column width (451px at full
-   * size), 100px tall at the artwork's own 4.5:1 aspect, offset 17px from the
-   * top. Tall enough that every line of the artwork stays legible, and it ends
-   * at 117px — clear of the dark band which starts at 132px.
+   * The largest the banner can be while staying inside the sky strip and
+   * keeping every letter: 61.5% of the column, filling the strip's full
+   * 132px height, anchored flush to the top.
+   *
+   * The strip is 132px tall (the dark band starts at y=132 of 1536), so the
+   * widest box that fits is 132 x 4.774 = 630px. That box aspect equals the
+   * artwork's content aspect exactly, so `cover` crops only the 10 blank rows
+   * above the crest and 5 below the last line — not a single glyph is lost.
+   * Any wider and the text would have to be clipped or the band covered.
    */
-  top: 1.1%;
+  top: 0;
   left: 50%;
-  width: 44%;
-  height: auto;
+  width: 61.5%;
+  height: 8.59%;
   transform: translateX(-50%);
   margin: 0;
   display: block;
+  /*
+   * object-position is 66.7% because the white to discard is 10 rows above and
+   * 5 below, so the crop is weighted toward the top. No ink is lost.
+   */
+  object-fit: cover;
+  object-position: center 66.7%;
   pointer-events: none;
 
   /*
