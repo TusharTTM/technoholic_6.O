@@ -47,14 +47,23 @@ export default function App() {
    */
   useEffect(() => {
     const sentinel = navSentinel.current
-    if (!sentinel) return
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return
 
-    const observer = new IntersectionObserver(
-      ([entry]) => setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-      { threshold: 0 },
-    )
-    observer.observe(sentinel)
-    return () => observer.disconnect()
+    /*
+     * Wrapped because this effect runs on mount: if the observer threw, React
+     * would tear down the whole tree and the page would go blank. Failing here
+     * just leaves the nav resting in the band, which is the correct fallback.
+     */
+    try {
+      const observer = new IntersectionObserver(
+        ([entry]) => setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+        { threshold: 0 },
+      )
+      observer.observe(sentinel)
+      return () => observer.disconnect()
+    } catch {
+      return undefined
+    }
   }, [])
 
   return (
@@ -66,7 +75,7 @@ export default function App() {
           alt="Green-tech landscape poster: a leafy frame around a teal eco-city, wind turbines and a glowing green field, between two dark green bands"
           width="1024"
           height="1536"
-          fetchPriority="high"
+          fetchpriority="high"
           decoding="async"
         />
 
