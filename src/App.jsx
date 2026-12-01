@@ -151,6 +151,16 @@ export default function App() {
     <main className="page" id="top">
       {SECTIONS.map(({ id, src, width, height, alt }) => (
         <section className={`screen screen--${id}`} id={id} key={id}>
+          {/*
+           * The slice's own artwork, cover-fitted to the window and feathered
+           * so the page reads as one continuous field. It carries the colours
+           * that the crisp slice above it needs to sit in, and it is the same
+           * file, so nothing new is downloaded.
+           */}
+          <div className="screen__bg" aria-hidden="true">
+            <img className="screen__bg-img" src={src} alt="" decoding="async" />
+          </div>
+
           <div className="screen__art">
             <img
               className="screen__img"
