@@ -124,39 +124,51 @@ export default function App() {
     }
   }, [])
 
+  /*
+   * The nav lives INSIDE the first section, not beside it.
+   *
+   * A `position: absolute` element is placed against its nearest positioned
+   * ancestor. With the nav as a sibling of the sections that ancestor is the
+   * bare <main>, so `top` was measured against the whole four-screen document
+   * and the bar landed nowhere near the artwork's band. Inside `.screen` — which
+   * is `position: relative` — it anchors to the first screen correctly.
+   *
+   * When it pins, `position: fixed` takes it out of that box anyway and `top`
+   * resolves against the viewport, which is exactly what pinning needs.
+   */
+  const nav = (
+    <nav className={pinned ? 'nav nav--pinned' : 'nav'} aria-label="Main">
+      <a className="nav__brand" href="#home">
+        <img className="nav__logo" src={logo} alt="" aria-hidden="true" width="420" height="360" />
+        <span className="nav__title">
+          TECHNOHOLIC <em>6.0</em>
+        </span>
+      </a>
+
+      <span className="nav__divider" aria-hidden="true" />
+
+      <ul className="nav__links">
+        {NAV_LINKS.map(({ href, label }) => (
+          <li key={href}>
+            <a
+              className={active === href.slice(1) ? 'nav__link nav__link--active' : 'nav__link'}
+              href={href}
+              aria-current={active === href.slice(1) ? 'true' : undefined}
+            >
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <a className="nav__cta" href="#home">
+        Register Now <span aria-hidden="true">→</span>
+      </a>
+    </nav>
+  )
+
   return (
     <main className="page" id="top">
-      <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
-
-      <nav className={pinned ? 'nav nav--pinned' : 'nav'} aria-label="Main">
-        <a className="nav__brand" href="#home">
-          <img className="nav__logo" src={logo} alt="" aria-hidden="true" width="420" height="360" />
-          <span className="nav__title">
-            TECHNOHOLIC <em>6.0</em>
-          </span>
-        </a>
-
-        <span className="nav__divider" aria-hidden="true" />
-
-        <ul className="nav__links">
-          {NAV_LINKS.map(({ href, label }) => (
-            <li key={href}>
-              <a
-                className={active === href.slice(1) ? 'nav__link nav__link--active' : 'nav__link'}
-                href={href}
-                aria-current={active === href.slice(1) ? 'true' : undefined}
-              >
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-
-        <a className="nav__cta" href="#home">
-          Register Now <span aria-hidden="true">→</span>
-        </a>
-      </nav>
-
       {SECTIONS.map(({ id, src, width, height, alt }) => (
         <section className={`screen screen--${id}`} id={id} key={id}>
           <div className="screen__stage">
@@ -173,7 +185,7 @@ export default function App() {
 
             {/*
               The banner is part of the first slice, so it only needs its blend
-              layer on the home screen. See .screen--home .screen__banner-ink.
+              layer on the home screen. See .screen__banner-ink.
             */}
             {id === 'home' && (
               <img
@@ -186,6 +198,13 @@ export default function App() {
               />
             )}
           </div>
+
+          {id === 'home' && (
+            <>
+              <span className="nav__sentinel" ref={navSentinel} aria-hidden="true" />
+              {nav}
+            </>
+          )}
         </section>
       ))}
     </main>
