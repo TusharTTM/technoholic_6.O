@@ -1,17 +1,36 @@
 /* ==========================================================================
    Technoholic 6.0 — four screens, snapped
    --------------------------------------------------------------------------
-   The artwork ships as four slices cut on empty rows. Every slice is scaled by
-   one shared factor, so the sections line up exactly as they did inside the
-   single poster — only now each one lands on its own screen and the page snaps
-   from section to section.
+   The artwork ships as four slices cut on rows where the poster has no content,
+   so nothing is ever split. Each slice is shown on its own screen and the page
+   snaps from section to section.
 
-   The factor is 100vw / 1024, i.e. "as wide as the column allows". Each
-   section is exactly as tall as its scaled slice, so a taller screen simply
-   shows more background around the artwork rather than a different crop.
+   Sizing rule, used everywhere below:
+
+       --art = min(column width, 1024px, screen height / fit)
+
+   1024px is the artwork's native width — enlarging past it only magnifies JPEG
+   softness. `fit` is each slice's height as a fraction of its width, so
+   `height / fit` is the largest the slice can be while still fitting the
+   screen. The result always fits, never crops, and never upscales.
    ========================================================================== */
 * {
   box-sizing: border-box;
+}
+
+:root {
+  /* each slice's height / width, used to size it against the screen height */
+  --fit-home: 0.582;
+  --fit-events: 0.3;
+  --fit-about: 0.255;
+  --fit-sponsors: 0.42;
+
+  /*
+   * The first screen's rendered artwork width. The nav is positioned against
+   * the artwork rather than the viewport, so it needs this one number.
+   * Keep in step with --fit-home above.
+   */
+  --home-art: min(100vw, 1024px, calc(100svh / var(--fit-home)));
 }
 
 html {
@@ -23,11 +42,6 @@ html {
    */
   scroll-snap-type: y mandatory;
   -webkit-scroll-snap-type: y mandatory;
-  /*
-   * The pinned nav is 72px tall and would otherwise sit on top of the first
-   * rows of whichever section you land on.
-   */
-  scroll-padding-top: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -62,79 +76,76 @@ body {
 .screen {
   position: relative;
   width: 100%;
-  /* a section never exceeds the screen; taller artwork is handled by the
-     shared scale factor below rather than by cropping */
-  min-height: 100svh;
+  /* the artwork is scaled to fit, so a section is exactly one screen tall */
+  height: 100svh;
   display: grid;
   place-items: center;
   /*
    * Snap targets. `always` stops the browser from deliberately skipping a
-   * short section when you flick quickly.
+   * section when you flick quickly.
    */
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  /*
-   * Each screen paints its own background, sampled from its own top and bottom
-   * rows, so the seam between two sections has no visible edge.
-   */
   background: #145f1a;
-  overflow: hidden;
-}
-
-.screen--home {
-  background: linear-gradient(180deg, #f4f8ef 0%, #2f8a3a 42%, #17681f 100%);
-}
-
-.screen--events {
-  background: linear-gradient(180deg, #206116 0%, #1c6119 55%, #195f1f 100%);
-}
-
-.screen--about {
-  background: linear-gradient(180deg, #246a27 0%, #4f8f43 55%, #acd584 100%);
-}
-
-.screen--sponsors {
-  background: linear-gradient(180deg, #b7da90 0%, #6fae4d 45%, #1f5c17 78%, #013a0f 100%);
-}
-
-/* the slice, sized by the shares below */
-.screen__stage {
-  position: relative;
-  width: 100%;
-  line-height: 0;
+  /*
+   * No `overflow: hidden` here: it would clip the pinned nav's shadow and, more
+   * importantly, clamp the stacking of the bar against the next screen.
+   */
 }
 
 /*
- * Each slice is scaled by `min(column width, screen-height share)` and keeps its
- * own proportions, so it fills the screen edge to edge without ever being
- * cropped. The `--art` custom property is the rendered artwork width; the
- * banner and everything else hangs off it.
- *
- * The share is what makes four screens of very different heights all read as
- * "one screen": the 596-row first slice gets the largest share, the 233-row
- * about slice the smallest. Heights come out proportional to each other, as
- * they were inside the single poster.
+ * Each screen carries a wash sampled from its own top and bottom rows, laid
+ * behind the artwork. It fills the space above and below a slice on a tall
+ * screen without adding a visible join between screens.
  */
+.screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.screen--home::before {
+  background: linear-gradient(180deg, #f4f8ef 0%, #2f8a3a 45%, #17681f 100%);
+}
+
+.screen--events::before {
+  background: linear-gradient(180deg, #206116 0%, #1c6119 55%, #195f1f 100%);
+}
+
+.screen--about::before {
+  background: linear-gradient(180deg, #246a27 0%, #4f8f43 55%, #acd584 100%);
+}
+
+.screen--sponsors::before {
+  background: linear-gradient(180deg, #b7da90 0%, #6fae4d 45%, #1f5c17 78%, #013a0f 100%);
+}
+
+/* the slice */
 .screen__stage {
+  position: relative;
+  z-index: 1;
   --art: min(100%, 1024px, calc(100svh / var(--fit)));
   width: var(--art);
   margin-inline: auto;
+  line-height: 0;
 }
 
 .screen--home .screen__stage {
-  --fit: 0.582;
+  --fit: var(--fit-home);
 }
 
 .screen--events .screen__stage {
-  --fit: 0.3;
+  --fit: var(--fit-events);
 }
 
 .screen--about .screen__stage {
-  --fit: 0.255;
+  --fit: var(--fit-about);
 }
 
 .screen--sponsors .screen__stage {
-  --fit: 0.42;
+  --fit: var(--fit-sponsors);
 }
 
 .screen__art {
@@ -166,8 +177,8 @@ body {
    College banner set into the top sky strip
    --------------------------------------------------------------------------
    Measured from the artwork: the dark band starts at y=132 of 1536, so the
-   strip is the top 8.59% OF THE POSTER'S HEIGHT. Percentage heights resolve
-   against the stage, whose height equals the slice's height.
+   strip is the top 132 rows of the 596-row first slice. Percentage heights
+   resolve against the stage, whose height equals the slice's height.
    ========================================================================== */
 .screen__banner-ink {
   position: absolute;
@@ -177,11 +188,11 @@ body {
    * keeping every letter: 61.5% of the column, filling the strip's full height,
    * anchored flush to the top.
    *
-   * The strip is 132px tall (the dark band starts at y=132 of 1536), so the
-   * widest box that fits is 132 x 4.774 = 630px. That box aspect equals the
-   * artwork's content aspect exactly, so `cover` crops only the 10 blank rows
-   * above the crest and 5 below the last line — not a single glyph is lost.
-   * Any wider and the text would have to be clipped or the band covered.
+   * The strip is 132px tall at native size, so the widest box that fits is
+   * 132 x 4.774 = 630px. That box aspect equals the artwork's content aspect
+   * exactly, so `cover` crops only the 10 blank rows above the crest and 5
+   * below the last line — not a single glyph is lost. Any wider and the text
+   * would have to be clipped or the band covered.
    */
   top: 0;
   left: 50%;
@@ -218,34 +229,20 @@ body {
 /* ==========================================================================
    Nav
    --------------------------------------------------------------------------
-   Rests on the first section's dark green band (rows 132..196 of the 596-row
-   slice, i.e. 22.15% to 32.89%), painting nothing so the artwork's band shows
-   through untouched. Its contents scale with the COLUMN WIDTH rather than the
-   band height, because the band is only 62px tall at full size.
-   ========================================================================== */
-:root {
-  /*
-   * The first section's stage is 1024x596 units and is `--home-art` wide, so
-   * a poster row maps to `--home-art` / 1024 px. The nav is a sibling of the
-   * sections rather than a child of one, so it gets that width explicitly and
-   * uses it to sit exactly on the artwork's band at every screen size.
-   */
-  --home-fit: 0.582;
-  /*
-   * Capped at 1024px: the artwork's own width. Enlarging it beyond that only
-   * magnifies JPEG softness, so on a big screen the section is centred at
-   * native size instead of being blown up.
-   */
-  --home-art: min(100vw, 1024px, calc(100svh / var(--home-fit)));
-}
+   Rests on the first screen's dark green band: rows 132..196 of the 596-row
+   slice. It paints nothing of its own, so the artwork's band — its gradient,
+   chamfered corners and lime rim — shows through untouched.
 
+   It is a child of `.screen--home`, so `top` resolves inside the first screen
+   rather than against the whole document.
+   ========================================================================== */
 .nav {
   position: absolute;
   top: calc(132 / 1024 * var(--home-art));
   left: 0;
   z-index: 40;
   /*
-   * The nav spans the screen but its contents are inset to the artwork, so the
+   * The bar spans the screen, but its contents are inset to the artwork, so the
    * ovals line up with the band's own edges whether the artwork is full width
    * (wide, short screens) or narrower than the screen (tall screens).
    */
@@ -255,10 +252,11 @@ body {
   display: flex;
   align-items: center;
   gap: 1.1%;
-  /* No background and no rim of its own: the band in the artwork is the bar. */
   background: none;
   border: 0;
-  font-size: clamp(9px, 1.62vw, 16.5px);
+  /* the type scales with the artwork, not the viewport, so it stays in scale
+     with the band it sits on */
+  font-size: calc(16.5 / 1024 * var(--home-art));
 }
 
 /*
@@ -279,7 +277,7 @@ body {
 /* ==========================================================================
    Pinned nav
    --------------------------------------------------------------------------
-   Once the first section has left the viewport the nav rides the top of the
+   Once the first screen has left the viewport the nav rides the top of the
    screen, so it stops scrolling away while you read the other sections.
    ========================================================================== */
 .nav--pinned {
@@ -294,10 +292,10 @@ body {
    * 4.6% of the artwork — not 4.6% of the whole viewport, which would drift
    * 19px off on a 1440px screen.
    */
-  padding-inline: calc((100% - min(100%, 1024px)) / 2 + min(4.6%, 47.1px));
+  padding-inline: calc((100% - var(--home-art)) / 2 + 4.6% * var(--home-art) / 100);
   /*
    * Docked over the sections, the bar needs a surface of its own — there is no
-   * artwork band behind it any more. It uses the band's own fill at 0.9 with a
+   * artwork band behind it any more. It uses the band's own fill at ~0.9 with a
    * blur, so it reads as the band passing over the page.
    */
   background:
@@ -305,11 +303,7 @@ body {
   -webkit-backdrop-filter: blur(10px) saturate(1.1);
   backdrop-filter: blur(10px) saturate(1.1);
   transform: translateZ(0);
-  /*
-   * Only the artwork's own silhouette comes back: the chamfer on both bottom
-   * corners. No box-shadow — `clip-path` clips it away, so separation comes
-   * from the lime rim in ::before instead.
-   */
+  /* the artwork's own silhouette: the chamfer on both bottom corners */
   clip-path: polygon(0 0, 100% 0, 100% 72%, 96.2% 100%, 3.8% 100%, 0 72%);
   animation: navDrop 220ms ease-out both;
 }
@@ -345,6 +339,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .nav--pinned {
     animation: none;
+  }
+}
+
+/*
+ * On a small screen the artwork is narrow, so a font-size derived from it would
+ * fall to ~6px. The bar keeps a readable minimum and tightens its padding
+ * instead.
+ */
+@media (max-width: 640px) {
+  .nav,
+  .nav--pinned {
+    font-size: clamp(9px, calc(16.5 / 1024 * var(--home-art) * 1.9), 13px);
   }
 }
 
@@ -494,13 +500,12 @@ body {
 
   .nav {
     gap: 0.4em;
-    padding-inline: 5.2%;
-    font-size: clamp(8.4px, 2.0vw, 12px);
+    padding-inline: calc((100% - var(--home-art)) / 2 + 5.2% * var(--home-art) / 100);
   }
 
   .nav__link,
   .nav__cta {
-    padding: 0.34em 0.72em;
+    padding: 0.38em 0.78em;
     font-size: 1em;
   }
 
@@ -510,7 +515,7 @@ body {
 
   .nav--pinned {
     height: 56px;
-    padding-inline: 5.2%;
+    padding-inline: calc((100% - var(--home-art)) / 2 + 5.2% * var(--home-art) / 100);
   }
 
   .nav__title {
