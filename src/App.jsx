@@ -1,34 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-import globe from './assets/globe.png'
 import header from './assets/header.jpg'
 import logo from './assets/logo.png'
 import poster from './assets/poster.jpg'
 import robot from './assets/robot.png'
-import sdgRing from './assets/sdg-ring.png'
-
-const events = [
-  {
-    title: 'Robotics Arena',
-    tag: 'Hardware',
-    blurb: 'Build, wire and drive a bot through an obstacle course against the clock.',
-  },
-  {
-    title: 'Code Sprint',
-    tag: 'Software',
-    blurb: 'Three hours, five problems, one leaderboard. Any language you like.',
-  },
-  {
-    title: 'Circuit Lab',
-    tag: 'Electronics',
-    blurb: 'Read a schematic, solder the board, and light it up before the buzzer.',
-  },
-  {
-    title: 'AI/ML Challenge',
-    tag: 'Data',
-    blurb: 'Train a model on a hidden dataset and pitch your accuracy to the judges.',
-  },
-]
 
 /**
  * College banner in the sky strip, poster below, and a nav bar seated in the
@@ -129,62 +104,22 @@ export default function App() {
               </a>
             </li>
             <li>
-              <a className="nav__link" href="#events">
+              <a className="nav__link" href="#top">
                 Events
               </a>
             </li>
             <li>
-              <a className="nav__link" href="#about">
+              <a className="nav__link" href="#top">
                 About
               </a>
             </li>
           </ul>
 
-          <a className="nav__cta" href="#register">
+          <a className="nav__cta" href="#top">
             Register Now <span aria-hidden="true">→</span>
           </a>
         </nav>
       </div>
-
-      {/*
-        The poster fades into this section, so the page continues below the
-        artwork instead of stopping at a hard edge.
-      */}
-      <section className="events" id="about">
-        <div className="events__deck">
-          <img className="events__globe" src={globe} alt="" aria-hidden="true" width="510" height="340" />
-          <p className="events__eyebrow">
-            <img className="events__ring" src={sdgRing} alt="" aria-hidden="true" width="592" height="592" />
-            Technoholic 6.0
-          </p>
-          <h2 className="events__title">What happens at Technoholic</h2>
-          <p className="events__lead">
-            One day of builds, demos and late-stage debugging on the Karmaveer Bhaurao
-            Patil College campus.
-          </p>
-        </div>
-
-        <ul className="events__grid" id="events">
-          {events.map((event) => (
-            <li className="events__card" key={event.title}>
-              <span className="events__tag">{event.tag}</span>
-              <h3 className="events__name">{event.title}</h3>
-              <p className="events__blurb">{event.blurb}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="join" id="register">
-        <div className="join__inner">
-          <img className="join__ring" src={sdgRing} alt="" aria-hidden="true" width="592" height="592" />
-          <h2 className="join__title">Register now</h2>
-          <p className="join__lead">Entries are open — pick your events when you sign up.</p>
-          <a className="join__cta" href="#top">
-            Register Now <span aria-hidden="true">→</span>
-          </a>
-        </div>
-      </section>
     </main>
   )
 }
