@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
+    // never silently slide to 5174 — the preview proxies 5173 specifically
+    strictPort: true,
     allowedHosts: true,
   },
   preview: {
