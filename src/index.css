@@ -37,16 +37,15 @@ body {
 }
 
 /*
- * The banner sits in the poster's top sky strip, spanning its full width.
+ * The banner sits in the poster's top sky strip.
  *
- * The strip is the top 8.59% of the poster (measured: the dark band starts at
- * y=132 of 1536). The banner is 4.5:1, so at full width it would stand 22.2%
- * of the column tall — nearly twice the strip, which would cover the band.
+ * Measured from the artwork: the dark band starts at y=132 of 1536, so the
+ * strip is the top 8.59% OF THE POSTER'S HEIGHT. Percentage heights resolve
+ * against the wrap, whose height equals the poster's height — so 8.59% is the
+ * correct unit here (a width-based figure would overflow onto the band).
  *
- * Cropping to fit cuts the stacked college text, so instead the banner is
- * scaled down to the strip's height. It still spans the full width; the
- * college name stays complete and undistorted. Strip share of the column is
- * 8.59% x 1.5 = 12.89%.
+ * `contain` keeps the whole wordmark undistorted inside that height; it
+ * centres horizontally with white either side rather than cropping the name.
  */
 .page__banner {
   position: absolute;
@@ -55,8 +54,8 @@ body {
   z-index: 2;
   display: block;
   width: 100%;
-  /* the strip's height, so the banner never touches the dark band */
-  height: 12.89%;
+  /* exactly the sky strip: top of poster down to the dark band */
+  height: 8.59%;
   /* fit the whole wordmark inside that height without stretching it */
   object-fit: contain;
   object-position: center;
