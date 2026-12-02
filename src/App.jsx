@@ -21,22 +21,22 @@ const SECTIONS = [
     id: 'events',
     src: s2,
     width: 1024,
-    height: 292,
+    height: 346,
     alt: 'Sunlit green meadow framed by campus foliage',
   },
   {
     id: 'about',
     src: s3,
     width: 1024,
-    height: 233,
+    height: 327,
     alt: 'Botanical green field with soft daylight',
   },
   {
     id: 'sponsors',
     src: s4,
     width: 1024,
-    height: 415,
-    alt: 'Eco-city valley with wind turbines, rolling green hills and the lower band',
+    height: 353,
+    alt: 'Eco-city valley with wind turbines and rolling green hills',
   },
 ]
 
@@ -199,21 +199,29 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return undefined
-    try {
-      const observer = new IntersectionObserver(
-        entries => {
-          for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id)
-        },
-        { threshold: 0.25 },
-      )
+    const updateActive = () => {
+      const atBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 8
+      if (atBottom) {
+        setActive(SECTIONS[SECTIONS.length - 1].id)
+        return
+      }
+      let current = SECTIONS[0].id
       for (const { id } of SECTIONS) {
         const el = document.getElementById(id)
-        if (el) observer.observe(el)
+        if (el && el.getBoundingClientRect().top <= 140) {
+          current = id
+        }
       }
-      return () => observer.disconnect()
-    } catch {
-      return undefined
+      setActive(current)
+    }
+    updateActive()
+    window.addEventListener('scroll', updateActive, { passive: true })
+    window.addEventListener('resize', updateActive, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', updateActive)
+      window.removeEventListener('resize', updateActive)
     }
   }, [])
 
