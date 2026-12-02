@@ -1,9 +1,17 @@
 /* ==========================================================================
-   Technoholic 6.0 — four snapped full-screen sections, unslopped
+   Technoholic 6.0 — continuous, unstretched four-section layout (unslopped)
    --------------------------------------------------------------------------
-   Each section's clean painted landscape fills 100vw x 100svh with no top or
-   bottom blur bands, while all headings, cards, icons, countdown figures,
-   links and footer copy are rendered in real HTML/CSS on a 4px spacing grid.
+   1. Continuous scrollability: no mandatory scroll-snap and no 100svh lock.
+      The four sections (#home, #events, #about, #sponsors) flow naturally one
+      after another with zero white spaces between or around them.
+   2. Unstretched artwork & components: `object-fit: fill` is gone. Section 1's
+      painted scene renders at its exact 1024:596 native aspect ratio (1.000x),
+      and sections 2–4 size themselves to their real HTML/CSS content in normal
+      document flow over contiguous painted landscape slices (`object-fit:
+      cover`).
+   3. Proper area for every component: generous 4px-grid padding, max-width
+      containers, equal-height cards, nested radii (16px / 12px / 8px) and
+      IBM Plex Sans 400/500/600.
    ========================================================================== */
 * {
   box-sizing: border-box;
@@ -45,22 +53,20 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-snap-type: y mandatory;
-  -webkit-scroll-snap-type: y mandatory;
   scroll-behavior: smooth;
+  scroll-padding-top: 60px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
-    scroll-snap-type: none;
-    -webkit-scroll-snap-type: none;
     scroll-behavior: auto;
   }
 }
 
 body {
   margin: 0;
-  background: var(--paper);
+  /* meadow green fallback so no white or dark subpixel gap can ever appear */
+  background: #38a82b;
   color: var(--ink);
   font-family: "IBM Plex Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   overflow-x: hidden;
@@ -70,42 +76,60 @@ body {
 .page {
   margin: 0;
   width: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 /* ==========================================================================
-   Screen shell (one viewport per section)
+   Section shell — natural document flow, zero white space, zero stretch
    ========================================================================== */
 .screen {
   position: relative;
   width: 100%;
-  height: 100svh;
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  overflow: hidden;
-  background: var(--paper);
+  margin: 0;
+  display: block;
+  background: #38a82b;
 }
 
 .screen__art {
   position: relative;
   width: 100%;
-  height: 100%;
   line-height: 1.4;
+}
+
+/*
+ * Section 1 (#home) uses the exact 1024:596 aspect ratio of its painted scene,
+ * so the college banner, the chamfered green nav band, the robot mascot and
+ * the SDG globe render at 1.000x with zero distortion.
+ */
+.screen--home .screen__art {
+  aspect-ratio: 1024 / 596;
 }
 
 .screen__img {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   display: block;
   width: 100%;
   height: 100%;
   margin: 0;
-  object-fit: fill;
+  object-fit: cover;
+  object-position: center;
   pointer-events: none;
   user-select: none;
   animation: artIn 320ms var(--ease) both;
+}
+
+.screen--events .screen__img,
+.screen--about .screen__img,
+.screen--sponsors .screen__img {
+  top: -1px;
+  height: calc(100% + 2px);
+}
+
+.screen--sponsors .screen__img {
+  object-position: center bottom;
 }
 
 @keyframes artIn {
@@ -375,7 +399,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 22% 28px;
+  padding: 24px 23% 32px;
   text-align: center;
 }
 
@@ -408,7 +432,7 @@ body {
 
 .hero__title {
   margin: 0;
-  font-size: clamp(36px, 5.2vw, 64px);
+  font-size: clamp(32px, 4.6vw, 60px);
   font-weight: 600;
   line-height: 1.04;
   letter-spacing: -0.025em;
@@ -417,7 +441,7 @@ body {
 
 .hero__subtitle {
   margin: 4px 0 0;
-  font-size: clamp(16px, 1.6vw, 20px);
+  font-size: clamp(15px, 1.5vw, 20px);
   font-weight: 500;
   line-height: 1.4;
   color: var(--ink);
@@ -458,7 +482,7 @@ body {
 
 .countdown__value {
   margin: 0;
-  font-size: clamp(24px, 2.5vw, 32px);
+  font-size: clamp(20px, 2.4vw, 32px);
   font-weight: 500;
   line-height: 1;
   color: var(--forest-text);
@@ -474,20 +498,19 @@ body {
 }
 
 /* ==========================================================================
-   Shared section shell for Sections 2 & 3
+   Shared section shell for Sections 2 & 3 (normal flow, generous padding)
    ========================================================================== */
 .section-shell {
   position: relative;
   z-index: 10;
   width: 100%;
-  height: 100%;
   max-width: 1280px;
   margin-inline: auto;
-  padding: 84px 6.5% 32px;
+  padding: 72px 7.5%;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 28px;
+  gap: 36px;
 }
 
 .section-head {
@@ -761,43 +784,38 @@ body {
 }
 
 /* ==========================================================================
-   Section 4 — Sponsors, social handles & seated footer band
+   Section 4 — Sponsors, social handles & footer band (normal document flow)
    ========================================================================== */
 .sponsors-stage {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 70.84%;
+  position: relative;
   z-index: 10;
+  width: 100%;
   max-width: 1280px;
-  right: 0;
   margin-inline: auto;
-  padding: 76px 6.5% 16px;
+  padding: 72px 7.5% 64px;
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  gap: 16px;
+  gap: 48px;
 }
 
 .sponsors-block,
 .socials-block {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
 }
 
 .sponsors-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 20px;
 }
 
 .sponsor-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 20px;
   background: var(--forest-card);
   border: 1px solid var(--forest-hairline);
   box-shadow: inset 0 1px 0 var(--forest-highlight), 0 4px 12px rgba(0, 0, 0, 0.08);
@@ -860,7 +878,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
@@ -902,19 +920,19 @@ body {
   height: 18px;
 }
 
-/* Seated directly in section-4.jpg's chamfered dark-green band (rows 294..358 of 415) */
+/* Full-width dark-green footer band seated flush at the bottom of #sponsors */
 .footer-band {
-  position: absolute;
-  top: 70.84%;
-  left: 0;
-  width: 100%;
-  height: 15.42%;
+  position: relative;
   z-index: 10;
-  padding-inline: 4.6%;
+  width: 100%;
+  min-height: 72px;
+  padding: 20px 4.6%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  background: linear-gradient(180deg, rgba(4, 62, 11, 0.94) 0%, rgba(2, 42, 8, 0.96) 100%);
+  border-top: 1px solid rgba(182, 232, 120, 0.4);
   color: var(--forest-text);
 }
 
@@ -976,36 +994,77 @@ body {
 /* ==========================================================================
    Responsive layout (tablet & mobile)
    ========================================================================== */
-@media (max-width: 960px) {
-  .hero {
-    padding: 16px 12% 20px;
-  }
-
+@media (max-width: 1024px) {
   .events-grid,
   .sponsors-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .event-card {
-    padding: 16px;
-  }
-
-  .event-card__icon {
-    margin-bottom: 12px;
-  }
-
-  .event-card__desc {
-    margin-bottom: 12px;
+    gap: 16px;
   }
 
   .about-split {
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  /*
+   * On phones and portrait tablets, keep `section-1.jpg` at its exact 1024:596
+   * aspect ratio for the painted scene (banner, nav band, robot and SDG globe),
+   * and place `.hero` in normal document flow right below it so both the
+   * artwork and the hero + countdown get their full, unstretched area.
+   */
+  .screen--home .screen__art {
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
   }
 
-  .about-copy {
-    padding: 20px;
+  .screen--home .screen__img {
+    position: relative;
+    aspect-ratio: 1024 / 596;
+    height: auto;
+  }
+
+  .screen__banner-ink {
+    height: calc(100vw * 596 / 1024 * 0.22148);
+  }
+
+  .nav {
+    top: calc(100vw * 596 / 1024 * 0.22148);
+    height: calc(100vw * 596 / 1024 * 0.10738);
+  }
+
+  .nav__sentinel {
+    top: calc(100vw * 596 / 1024 * 0.22148);
+  }
+
+  .hero {
+    position: relative;
+    top: auto;
+    height: auto;
+    padding: 36px 5% 44px;
+    gap: 24px;
+    background: linear-gradient(180deg, #2ca02b 0%, #32a42f 100%);
+  }
+
+  .hero__copy {
+    margin: 0;
+    max-width: 480px;
+  }
+
+  .hero__eyebrow,
+  .hero__meta {
+    color: var(--forest-text-2);
+  }
+
+  .hero__rule {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  .hero__title,
+  .hero__subtitle {
+    color: var(--forest-text);
   }
 }
 
@@ -1041,151 +1100,62 @@ body {
     font-size: clamp(9.5px, 2.65vw, 11px);
   }
 
-  .hero {
-    padding: 12px 21% 16px;
-  }
-
-  .hero__copy {
-    width: 100%;
-    max-width: 220px;
-    margin-top: 4%;
-  }
-
-  .hero__rule {
-    width: 20px;
-  }
-
   .hero__title {
-    font-size: clamp(20px, 5.4vw, 24px);
+    font-size: 32px;
   }
 
   .hero__subtitle {
-    font-size: 12px;
-  }
-
-  .hero__meta {
-    font-size: 11px;
-    line-height: 16px;
+    font-size: 16px;
   }
 
   .countdown__cell {
-    padding: 12px 8px;
+    padding: 12px 10px;
   }
 
   .countdown__value {
-    font-size: 20px;
+    font-size: 22px;
   }
 
   .section-shell {
-    padding: 64px 4.6% 16px;
-    gap: 12px;
+    padding: 48px 5%;
+    gap: 24px;
+  }
+
+  .events-grid,
+  .sponsors-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .event-card {
-    padding: 12px;
-  }
-
-  .event-card__icon {
-    width: 32px;
-    height: 32px;
-    margin-bottom: 8px;
-  }
-
-  .event-card__title {
-    font-size: 15px;
-    line-height: 20px;
-  }
-
-  .event-card__tagline {
-    font-size: 11px;
-    margin-bottom: 4px;
-  }
-
-  .event-card__desc {
-    font-size: 12px;
-    line-height: 16px;
-    margin-bottom: 8px;
-  }
-
-  .event-card__btn {
-    height: 32px;
-    padding-inline: 12px;
-    font-size: 12px;
+    padding: 20px;
   }
 
   .about-copy {
-    padding: 16px;
-  }
-
-  .about-copy__title {
-    font-size: 22px;
-    margin-bottom: 8px;
-  }
-
-  .about-copy__body {
-    font-size: 13px;
-    line-height: 20px;
-    margin-bottom: 12px;
-  }
-
-  .about-copy__btn {
-    height: 36px;
-    padding-inline: 16px;
-    font-size: 13px;
+    padding: 24px;
   }
 
   .sponsors-stage {
-    padding: 60px 4.6% 8px;
-    gap: 8px;
-  }
-
-  .sponsors-block,
-  .socials-block {
-    gap: 8px;
-  }
-
-  .sponsor-card {
-    padding: 10px 12px;
-    gap: 8px;
-  }
-
-  .sponsor-card__icon {
-    width: 28px;
-    height: 28px;
-  }
-
-  .sponsor-card__role {
-    font-size: 12px;
-  }
-
-  .sponsor-card__note {
-    font-size: 11px;
-  }
-
-  .sponsor-card__num {
-    display: none;
-  }
-
-  .social-pill {
-    height: 36px;
-    padding-inline: 12px;
-    font-size: 12px;
+    padding: 48px 5%;
+    gap: 36px;
   }
 
   .footer-band {
-    padding-inline: 4.6%;
+    flex-direction: column;
+    justify-content: center;
+    padding: 20px 5%;
     gap: 8px;
-  }
-
-  .footer-band__sdg,
-  .footer-band__right {
-    display: none;
+    text-align: center;
   }
 
   .footer-band__center {
-    width: 100%;
-    font-size: 11px;
-    gap: 8px;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .footer-band__sep {
+    display: none;
   }
 }
 

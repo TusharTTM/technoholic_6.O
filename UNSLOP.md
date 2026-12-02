@@ -15,8 +15,9 @@ This screen was reviewed and redesigned with
   mascot and SDG globe) and the previous-edition stage preview in About.
 - **Signature.** The navigation seated directly inside the first section's
   chamfered green band with a `1px` hairline rule, pinning to a warm paper bar
-  as you scroll through the four full-screen snapped sections, mirrored by the
-  footer seated inside the fourth section's chamfered lower band.
+  as you scroll continuously through the four seamless sections (`#home`,
+  `#events`, `#about`, `#sponsors`), mirrored by the full-width footer band at
+  the bottom of `#sponsors`.
 
 ## What the nine passes changed across all four sections
 
@@ -50,14 +51,18 @@ This screen was reviewed and redesigned with
    page; headings use weight `500` (`600` only on the hero display title and
    primary CTA), body uses `400`, and countdown figures and slot numbers use
    `font-variant-numeric: tabular-nums`.
-6. **Layout** — Kept all four full-screen snapped sections (`#home`, `#events`,
-   `#about`, `#sponsors`) at `100vw × 100svh` with zero top or bottom blur
-   bands. Each section's background uses the clean text-free landscape slice
-   (`section-1..4.jpg`), while the hero copy + countdown, the 4-column Events
-   grid, the asymmetric About split (copy card on the left, unstretched `16:9`
-   video card on the right), and the Sponsors + Social handles + seated Footer
-   band are rendered in responsive HTML/CSS so no text, card or icon ever
-   stretches when the viewport aspect ratio changes.
+6. **Layout** — Replaced the stretched `100svh` mandatory scroll-snap lock and
+   `object-fit: fill` distortion with a continuous, smoothly scrollable
+   four-section document (`#home`, `#events`, `#about`, `#sponsors`) with zero
+   white spaces between or around sections. Section 1 (`#home`, `1024×596`)
+   renders at its exact `1024:596` native aspect ratio (`1.000×`) so the
+   college banner, chamfered green nav band, robot mascot and SDG globe never
+   stretch; sections 2–4 (`1024×346`, `1024×327`, `1024×353`) size naturally in
+   normal document flow with generous `72px` vertical padding (`48px` on mobile)
+   over contiguous painted landscape slices (`object-fit: cover`), giving full
+   breathing room to the 4-column Events grid, the asymmetric About + `16:9`
+   video split, the 4 Sponsor cards + Social handle pills, and the full-width
+   Footer band.
 7. **Details** — Nested radii across every component: `16px` cards (`--r-card`),
    `12px` panels (`--r-panel`), and `8px` inner controls (`--r-control`, e.g.
    `16px` video card with `8px` padding and `8px` inner frame). Active and
