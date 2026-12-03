@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
 
       - run: npm run build
+        env:
+          VITE_CHATBOT_API_URL: ${{ vars.VITE_CHATBOT_API_URL }}
 
       - uses: actions/configure-pages@v5
 
@@ -46,3 +48,4 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+

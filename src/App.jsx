@@ -8,6 +8,7 @@ import s2 from './assets/section-2.jpg'
 import s3 from './assets/section-3.jpg'
 import s4 from './assets/section-4.jpg'
 import stage from './assets/stage.jpg'
+import ChatWidget from './components/ChatWidget.jsx'
 
 const SECTIONS = [
   {
@@ -49,10 +50,10 @@ const NAV_LINKS = [
 
 const EVENTS = [
   {
-    id: 'vibe-coding',
-    title: 'Vibe coding',
-    tagline: 'Code · Create · Vibe',
-    description: 'Build and ship a working prototype against the clock.',
+    id: 'agent-making',
+    title: 'Agent making',
+    tagline: 'Plan · Build · Automate',
+    description: 'Create an agent that can solve a practical task.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="m16 18 6-6-6-6" />
@@ -63,7 +64,7 @@ const EVENTS = [
   },
   {
     id: 'poster',
-    title: 'Poster',
+    title: 'Poster making',
     tagline: 'Design · Express · Inspire',
     description: 'Present a visual story around sustainable innovation.',
     icon: (
@@ -174,6 +175,8 @@ export default function App() {
   const [pinned, setPinned] = useState(false)
   const [active, setActive] = useState('home')
   const [remaining, setRemaining] = useState(INITIAL_SECONDS)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [registrationRequest, setRegistrationRequest] = useState(0)
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -226,6 +229,10 @@ export default function App() {
   }, [])
 
   const countdown = formatCountdown(remaining)
+  const startRegistration = () => {
+    setChatOpen(true)
+    setRegistrationRequest(request => request + 1)
+  }
 
   const nav = (
     <nav className={pinned ? 'nav nav--pinned' : 'nav'} aria-label="Main">
@@ -252,10 +259,10 @@ export default function App() {
         ))}
       </ul>
 
-      <a className="nav__cta" href="#events">
+      <button className="nav__cta" type="button" onClick={startRegistration}>
         Register now
         <ArrowIcon />
-      </a>
+      </button>
     </nav>
   )
 
@@ -453,6 +460,12 @@ export default function App() {
           </div>
         </section>
       ))}
+      <ChatWidget
+        open={chatOpen}
+        onOpenChange={setChatOpen}
+        registrationRequest={registrationRequest}
+      />
     </main>
   )
 }
+

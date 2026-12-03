@@ -24,6 +24,14 @@ builds the site and publishes `dist/` to Pages.
 
 That's it. No branch folders, no `gh-pages` branch, no build artifacts in git.
 
+## Registration chatbot
+
+The **Register now** button opens the Technoholic chat and starts registration. The chat supports event questions and the registration flow already defined in the API. Website messages use a separate endpoint and cannot request admin Excel exports.
+
+Run the API from `api/` with Python, then run the React site with `npm run dev`. The development site connects to `http://127.0.0.1:8000` by default. See [`api/README.md`](api/README.md) for setup and online hosting requirements.
+
+GitHub Pages does not run the Python API. To make registration work on the published site, deploy the API separately with persistent storage and set the repository variable `VITE_CHATBOT_API_URL` to its public URL. The deployment workflow passes that value into the site build.
+
 ### Publishing your changes
 
 The workflow only runs on `main`, so merge your branch into `main`:
@@ -57,3 +65,4 @@ work there and on a custom domain, with no per-repo config.
 | Blank page, 404s on `/assets/*` | `base` was overridden — keep it `'./'` |
 | Workflow never starts | Pages Source is still "Deploy from a branch" |
 | `Resource not accessible` error | Settings → Actions → General → Workflow permissions → set to *Read and write* |
+
