@@ -215,6 +215,23 @@
     .chat-compose input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--text); font-size: 14px; }
     .chat-compose input::placeholder, .search-wrap input::placeholder { color: var(--muted); opacity: 1; }
     .chat-compose input:focus { border-color: var(--accent); outline: none; }
+    .chat-compose[hidden], .team-entry[hidden] { display: none; }
+    .chat-compose input[aria-invalid="true"], .team-entry input[aria-invalid="true"] { border-color: #ee7777; box-shadow: 0 0 0 2px rgba(238, 119, 119, .18); }
+    .team-entry { display: grid; gap: 12px; padding: 14px 16px 16px; border-top: 1px solid var(--line); background: var(--surface); }
+    .team-entry__leader { display: grid; gap: 4px; }
+    .team-entry__label, .team-entry__field > span { color: var(--muted); font-size: 12px; }
+    .team-entry__leader strong { color: var(--text); font-size: 14px; font-weight: 500; }
+    .team-entry__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+    .team-entry__field { display: grid; min-width: 0; gap: 6px; }
+    .team-entry__field input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--text); font-size: 14px; }
+    .team-entry__field input:focus { border-color: var(--accent); outline: none; }
+    .team-entry__add, .team-entry__submit { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); color: var(--text); cursor: pointer; }
+    .team-entry__submit { width: 100%; border-color: transparent; background: var(--accent); color: #fff; font-weight: 600; }
+    .team-entry__add:disabled, .team-entry__submit:disabled { cursor: not-allowed; opacity: .45; }
+    .team-entry__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .team-entry__member { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--text); font-size: 13px; }
+    .team-entry__remove { flex: 0 0 auto; border: 0; background: transparent; color: var(--secondary); cursor: pointer; font-size: 12px; }
+    .team-entry__remove:hover { color: var(--text); }
     .send-button {
       display: grid;
       place-items: center;
@@ -389,7 +406,19 @@
           </div>
           <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
           <div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div>
-          <form class="chat-compose" id="chat-form">
+          <div class="team-entry" id="team-entry" role="group" aria-label="Project Expo team details" hidden>
+            <div class="team-entry__leader">
+              <span class="team-entry__label">Team leader</span>
+              <strong id="team-leader-name"></strong>
+            </div>
+            <form class="team-entry__form" id="team-member-form" novalidate>
+              <label class="team-entry__field"><span>Team member name</span><input id="team-member-input" type="text" autocomplete="name" minlength="2" maxlength="80" pattern="(?=.*\p{L}.*\p{L})\p{L}[\p{L}\p{M} .'’\-]{1,79}" required /></label>
+              <button class="team-entry__add" id="add-team-member" type="submit" disabled>Add member</button>
+            </form>
+            <ul class="team-entry__list" id="team-member-list" aria-live="polite"></ul>
+            <button class="team-entry__submit" id="submit-team" type="button" disabled>Submit Project Expo team</button>
+          </div>
+          <form class="chat-compose" id="chat-form" novalidate>
             <input id="chat-input" type="text" autocomplete="off" maxlength="80" placeholder="Type a message" aria-label="Chat message" />
             <datalist id="college-options"></datalist>
             <button class="send-button" type="submit" aria-label="Send message" title="Send"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
@@ -552,6 +581,13 @@
       chatForm: document.getElementById('chat-form'),
       chatInput: document.getElementById('chat-input'),
       collegeOptions: document.getElementById('college-options'),
+      teamEntry: document.getElementById('team-entry'),
+      teamLeaderName: document.getElementById('team-leader-name'),
+      teamMemberForm: document.getElementById('team-member-form'),
+      teamMemberInput: document.getElementById('team-member-input'),
+      teamMemberList: document.getElementById('team-member-list'),
+      addTeamMember: document.getElementById('add-team-member'),
+      submitTeam: document.getElementById('submit-team'),
       botStatus: document.getElementById('bot-status'),
       dashboard: document.getElementById('dashboard'),
       workspace: document.querySelector('.workspace'),
@@ -754,13 +790,13 @@
       return /^[6-9]\d{9}$/.test(input) ? input : null;
     }
 
-    function parseTeamMembers(value, teamLeaderName) {
-      const names = String(value ?? '').split(',').map(normalizeFullName);
-      if (!names.length || names.some(name => !isValidFullName(name))) return null;
-      const normalizedNames = names.map(normalizeMatch);
-      if (new Set(normalizedNames).size !== names.length) return null;
-      if (normalizedNames.includes(normalizeMatch(teamLeaderName))) return null;
-      return names;
+    function markChatInputInvalid() {
+      elements.chatInput.setAttribute('aria-invalid', 'true');
+      elements.chatInput.focus();
+    }
+
+    function escapePatternLiteral(value) {
+      return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
 
     function showToast(message) {
@@ -811,21 +847,78 @@
 
     function updateChatInputForStep() {
       const step = botSession?.step;
-      const limits = { 1: 80, 2: 254, 3: 180, 4: 10, 5: 24, 6: 500 };
+      const limits = { 1: 80, 2: 254, 3: 180, 4: 10, 5: 1 };
       const placeholders = {
         1: 'Enter your full name',
         2: 'Enter your email',
         3: 'Type to find your college',
         4: 'Enter 10 digits',
-        5: 'Choose 1–4 or type an event',
-        6: 'Member names, separated by commas'
+        5: 'Choose 1–4'
       };
       elements.chatInput.maxLength = limits[step] || 254;
       elements.chatInput.placeholder = placeholders[step] || 'Type a message';
+      elements.chatInput.type = step === 2 ? 'email' : 'text';
+      elements.chatInput.required = Boolean(step && step !== 6);
+      elements.chatInput.removeAttribute('pattern');
+      elements.chatInput.removeAttribute('aria-invalid');
+      elements.chatInput.setCustomValidity('');
+      if (step === 1) elements.chatInput.setAttribute('pattern', "(?=.*\\p{L}.*\\p{L})\\p{L}[\\p{L}\\p{M} .'’\\-]{1,79}");
+      if (step === 3) elements.chatInput.setAttribute('pattern', `(?:${COLLEGES.map(college => escapePatternLiteral(college.name)).join('|')})`);
+      if (step === 4) elements.chatInput.setAttribute('pattern', '[6-9][0-9]{9}');
+      if (step === 5) elements.chatInput.setAttribute('pattern', '[1-4]');
       if (step === 3) elements.chatInput.setAttribute('list', 'college-options');
       else elements.chatInput.removeAttribute('list');
       if (step === 4) elements.chatInput.setAttribute('inputmode', 'numeric');
       else elements.chatInput.removeAttribute('inputmode');
+      elements.chatForm.hidden = step === 6;
+      elements.teamEntry.hidden = step !== 6;
+      if (step === 6) {
+        elements.teamLeaderName.textContent = botSession.data.teamLeaderName;
+        renderTeamMembers();
+        updateTeamMemberControls();
+      }
+    }
+
+    function clearTeamEntry() {
+      elements.teamLeaderName.textContent = '';
+      elements.teamMemberInput.value = '';
+      elements.teamMemberInput.removeAttribute('aria-invalid');
+      elements.teamMemberList.replaceChildren();
+      elements.addTeamMember.disabled = true;
+      elements.submitTeam.disabled = true;
+    }
+
+    function renderTeamMembers() {
+      const teamMembers = Array.isArray(botSession?.data.teamMembers) ? botSession.data.teamMembers : [];
+      elements.teamMemberList.replaceChildren();
+      teamMembers.forEach((memberName, index) => {
+        const item = document.createElement('li');
+        item.className = 'team-entry__member';
+        const name = document.createElement('span');
+        name.textContent = memberName;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'team-entry__remove';
+        remove.dataset.removeTeamMember = String(index);
+        remove.setAttribute('aria-label', `Remove ${memberName}`);
+        remove.textContent = 'Remove';
+        item.append(name, remove);
+        elements.teamMemberList.append(item);
+      });
+    }
+
+    function updateTeamMemberControls() {
+      const value = normalizeFullName(elements.teamMemberInput.value);
+      const teamMembers = Array.isArray(botSession?.data.teamMembers) ? botSession.data.teamMembers : [];
+      const duplicate = value && (
+        normalizeMatch(value) === normalizeMatch(botSession?.data.teamLeaderName || '') ||
+        teamMembers.some(name => normalizeMatch(name) === normalizeMatch(value))
+      );
+      const valid = botSession?.step === 6 && isValidFullName(value) && !duplicate;
+      elements.addTeamMember.disabled = !valid;
+      elements.submitTeam.disabled = !teamMembers.length;
+      if (value && !valid) elements.teamMemberInput.setAttribute('aria-invalid', 'true');
+      else elements.teamMemberInput.removeAttribute('aria-invalid');
     }
 
     function renderQuickReplies() {
@@ -844,6 +937,7 @@
     }
 
     function startRegistration(updating = false) {
+      clearTeamEntry();
       botSession = { step: 1, data: { source: 'Website Bot' } };
       const greeting = updating
         ? `Welcome back to *Technoholic 6.O*. Let’s get started again.`
@@ -882,7 +976,7 @@
           {
             const fullName = normalizeFullName(message);
             if (!isValidFullName(fullName)) {
-              triggerBotReply('Please enter a name with at least two letters. Letters, spaces, apostrophes, hyphens, and periods are accepted.');
+              markChatInputInvalid();
               return;
             }
             botSession.data.fullName = fullName;
@@ -892,7 +986,7 @@
           break;
         case 2:
           if (!isValidEmail(message)) {
-            triggerBotReply('That email does not look valid. Please enter a valid address like *name@college.edu*.');
+            markChatInputInvalid();
             return;
           }
           botSession.data.email = message.toLowerCase();
@@ -902,7 +996,7 @@
         case 3: {
           const college = findCollege(message);
           if (!college) {
-            triggerBotReply('Please choose a college from the provided list. Start typing its name to find a match.');
+            markChatInputInvalid();
             return;
           }
           botSession.data.collegeName = college.name;
@@ -913,7 +1007,7 @@
         case 4: {
           const phoneNumber = normalizePhone(message);
           if (!phoneNumber) {
-            triggerBotReply('Please enter exactly 10 digits for your mobile number, without a country code or spaces.');
+            markChatInputInvalid();
             return;
           }
           botSession.data.phoneNumber = phoneNumber;
@@ -927,29 +1021,20 @@
         case 5: {
           const selectedEvent = EVENT_MAP[message] || Object.values(EVENT_MAP).find(event => event.toLowerCase() === lower);
           if (!selectedEvent) {
-            triggerBotReply('Please choose *1*, *2*, *3*, or *4* for your event.');
+            markChatInputInvalid();
             return;
           }
           botSession.data.event = selectedEvent;
           if (selectedEvent === 'Project Expo') {
             botSession.data.teamLeaderName = botSession.data.fullName;
+            botSession.data.teamMembers = [];
             botSession.step = 6;
             triggerBotReply(
               `Project Expo is a team event. *${botSession.data.teamLeaderName}* will be the team leader. ` +
-              'Enter the full names of the other team members, separated by commas.'
+              'Add each other team member below, then submit your team.'
             );
             return;
           }
-          await finishRegistration();
-          break;
-        }
-        case 6: {
-          const teamMembers = parseTeamMembers(message, botSession.data.teamLeaderName);
-          if (!teamMembers) {
-            triggerBotReply('Enter at least one valid team member name, separated by commas. Do not repeat the team leader or a member.');
-            return;
-          }
-          botSession.data.teamMembers = teamMembers;
           await finishRegistration();
           break;
         }
@@ -962,6 +1047,7 @@
       const participantDetails = record.event === 'Project Expo'
         ? `*Team leader:* ${record.teamLeaderName}\n*Team members:* ${(record.teamMembers || []).join(', ')}`
         : `*Name:* ${record.fullName}`;
+      clearTeamEntry();
       triggerBotReply(
         `*Registration saved*\n\n` +
         `*Registration ID:* ${record.id}\n${participantDetails}\n*Email:* ${record.email}\n*College:* ${record.collegeName}\n*Event:* ${record.event}`
@@ -972,7 +1058,8 @@
     function sendMessage(value) {
       const message = String(value || '').trim();
       if (!message) return;
-      appendBubble(botSession?.step === 4 ? '••••••••' : message, 'user');
+      elements.chatInput.removeAttribute('aria-invalid');
+      appendBubble(message, 'user');
       elements.chatInput.value = '';
       processBotMessage(message).catch(error => {
         showToast(error.message || 'The registration could not be encrypted and saved.');
@@ -982,6 +1069,7 @@
     function resetBotChat(announce = false) {
       clearTimeout(replyTimer);
       botSession = null;
+      clearTeamEntry();
       updateChatInputForStep();
       elements.botStatus.textContent = 'Registration assistant · online';
       elements.messages.replaceChildren();
@@ -1198,7 +1286,49 @@
 
     elements.chatForm.addEventListener('submit', event => {
       event.preventDefault();
+      if (!elements.chatInput.value.trim()) {
+        if (botSession?.step) markChatInputInvalid();
+        return;
+      }
       sendMessage(elements.chatInput.value);
+    });
+    elements.chatInput.addEventListener('input', () => elements.chatInput.removeAttribute('aria-invalid'));
+    elements.teamMemberInput.addEventListener('input', updateTeamMemberControls);
+    elements.teamMemberForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (botSession?.step !== 6) return;
+      if (!elements.teamMemberInput.value.trim()) {
+        elements.teamMemberInput.setAttribute('aria-invalid', 'true');
+        elements.teamMemberInput.focus();
+        return;
+      }
+      const memberName = normalizeFullName(elements.teamMemberInput.value);
+      const teamMembers = botSession.data.teamMembers;
+      const duplicate = normalizeMatch(memberName) === normalizeMatch(botSession.data.teamLeaderName) ||
+        teamMembers.some(name => normalizeMatch(name) === normalizeMatch(memberName));
+      if (!isValidFullName(memberName) || duplicate) {
+        updateTeamMemberControls();
+        elements.teamMemberInput.focus();
+        return;
+      }
+      teamMembers.push(memberName);
+      elements.teamMemberInput.value = '';
+      elements.teamMemberInput.removeAttribute('aria-invalid');
+      renderTeamMembers();
+      updateTeamMemberControls();
+    });
+    elements.teamMemberList.addEventListener('click', event => {
+      const button = event.target.closest('[data-remove-team-member]');
+      if (!button || botSession?.step !== 6) return;
+      const index = Number(button.dataset.removeTeamMember);
+      if (!Number.isInteger(index) || index < 0 || index >= botSession.data.teamMembers.length) return;
+      botSession.data.teamMembers.splice(index, 1);
+      renderTeamMembers();
+      updateTeamMemberControls();
+    });
+    elements.submitTeam.addEventListener('click', () => {
+      if (botSession?.step !== 6 || !botSession.data.teamMembers.length) return;
+      finishRegistration().catch(error => showToast(error.message || 'The registration could not be saved.'));
     });
     document.getElementById('reset-chat').addEventListener('click', () => resetBotChat(true));
     elements.adminForm.addEventListener('submit', handleAdminLogin);
