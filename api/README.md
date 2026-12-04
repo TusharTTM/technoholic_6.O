@@ -1,6 +1,6 @@
-# Technoholic chatbot API
+# Optional Technoholic chatbot API
 
-This FastAPI service powers the website chat widget and saves confirmed registrations to an Excel workbook.
+This FastAPI service can save registrations to an Excel workbook. The current website widget in `public/registration-bot.html` does not call this API; it stores encrypted records in each browser's local storage. Deploying this service alone does not create shared registrations or connect the website dashboard.
 
 ## Run locally
 
@@ -12,19 +12,17 @@ py -m uvicorn app:app --reload --port 8000
 
 The workbook is written to `OneDrive\Technoholic\registrations.xlsx` when the OneDrive environment variable exists. Otherwise it is written to `api/data/registrations.xlsx`. Set `TECHNOHOLIC_DATA_DIR` to choose another folder.
 
-The React development site defaults to `http://127.0.0.1:8000`, so the API and site can be tried locally together.
+The service listens at `http://127.0.0.1:8000`. It can be exercised independently while developing server-backed registration features.
 
 ## Connect the published site
 
-GitHub Pages can only host the React files; it cannot run this Python API. Deploy this `api` folder to a Python host with persistent storage, then configure:
+GitHub Pages and Vercel can only host the React files; they cannot run this Python API. To move to shared registration storage, deploy this `api` folder to a Python host with persistent storage, then build a server-backed website flow and admin dashboard. Configure:
 
 - `TECHNOHOLIC_ALLOWED_ORIGINS=https://tusharttm.github.io`
 - `TECHNOHOLIC_DATA_DIR` to the host's persistent storage directory
-- GitHub repository variable `VITE_CHATBOT_API_URL` to the public API origin, for example `https://api.example.com`
-
-The Pages workflow reads `VITE_CHATBOT_API_URL` during its build. Until an API URL is configured and deployed, the registration button opens the chat panel and explains that online registration is not connected.
+- `TECHNOHOLIC_ADMIN_API_TOKEN` as a server-side secret; never add it to the React app or GitHub variables exposed to the browser.
 
 ## Admin exports
 
-Website chat cannot request admin exports. The local `/message` endpoint requires an `X-Technoholic-Admin-Token` header for export commands, plus the optional `TECHNOHOLIC_ADMIN_NUMBERS` allowlist. Keep `TECHNOHOLIC_ADMIN_API_TOKEN` secret and never place it in the React app or GitHub Pages variables.
+Website sessions on `/web-message` cannot request admin exports. The `/message` endpoint requires an `X-Technoholic-Admin-Token` header for export commands, plus the optional `TECHNOHOLIC_ADMIN_NUMBERS` allowlist. Keep all admin credentials on the server.
 
