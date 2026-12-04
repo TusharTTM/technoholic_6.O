@@ -6,5 +6,22 @@ dist-ssr
 .vite
 npm-debug.log*
 api/data/
-.env
+.env*
+!.env.example
+
+# Local student records and database exports
+registrations*.csv
+registrations*.xlsx
+registrations*.json
+Technoholic6O_Registrations*.csv
+Technoholic6O_Registrations*.xlsx
+Technoholic6O_Registrations*.json
+technoholic-registrations*.csv
+technoholic-registrations*.xlsx
+technoholic-registrations*.json
+*.sqlite
+*.sqlite3
+*.db
+*.pem
+*.key
 
