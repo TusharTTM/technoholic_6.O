@@ -411,8 +411,8 @@
         </div>
 
         <div class="stats" aria-label="Registration counts">
-          <div class="stat total"><p class="stat-label">Total students</p><p class="stat-value" id="stat-total">0</p></div>
-          <div class="stat"><p class="stat-label">Project Expo</p><p class="stat-value" id="stat-expo">0</p></div>
+          <div class="stat total"><p class="stat-label">Total registrations</p><p class="stat-value" id="stat-total">0</p></div>
+          <div class="stat"><p class="stat-label">Project Expo teams</p><p class="stat-value" id="stat-expo">0</p></div>
           <div class="stat"><p class="stat-label">Reel Making</p><p class="stat-value" id="stat-reel">0</p></div>
           <div class="stat"><p class="stat-label">Agent</p><p class="stat-value" id="stat-agent">0</p></div>
           <div class="stat"><p class="stat-label">Poster</p><p class="stat-value" id="stat-poster">0</p></div>
@@ -675,7 +675,7 @@
         ...entry,
         id: createRegistrationId(entry.event),
         registeredAt: new Date().toISOString(),
-        source: 'WhatsApp Bot'
+        source: 'Website Bot'
       };
       const envelope = await encryptRegistration(record);
       const rows = readEncryptedRows();
@@ -751,10 +751,16 @@
 
     function normalizePhone(value) {
       const input = String(value ?? '').trim();
-      if (!/^\+?[\d\s().-]+$/.test(input)) return null;
-      const digits = input.replace(/\D/g, '');
-      if (digits.length < 10 || digits.length > 15) return null;
-      return `${input.startsWith('+') ? '+' : ''}${digits}`;
+      return /^[6-9]\d{9}$/.test(input) ? input : null;
+    }
+
+    function parseTeamMembers(value, teamLeaderName) {
+      const names = String(value ?? '').split(',').map(normalizeFullName);
+      if (!names.length || names.some(name => !isValidFullName(name))) return null;
+      const normalizedNames = names.map(normalizeMatch);
+      if (new Set(normalizedNames).size !== names.length) return null;
+      if (normalizedNames.includes(normalizeMatch(teamLeaderName))) return null;
+      return names;
     }
 
     function showToast(message) {
@@ -805,19 +811,20 @@
 
     function updateChatInputForStep() {
       const step = botSession?.step;
-      const limits = { 1: 80, 2: 254, 3: 180, 4: 25, 5: 24 };
+      const limits = { 1: 80, 2: 254, 3: 180, 4: 10, 5: 24, 6: 500 };
       const placeholders = {
         1: 'Enter your full name',
         2: 'Enter your email',
         3: 'Type to find your college',
-        4: 'Enter 10–15 digits',
-        5: 'Choose 1–4 or type an event'
+        4: 'Enter 10 digits',
+        5: 'Choose 1–4 or type an event',
+        6: 'Member names, separated by commas'
       };
       elements.chatInput.maxLength = limits[step] || 254;
       elements.chatInput.placeholder = placeholders[step] || 'Type a message';
       if (step === 3) elements.chatInput.setAttribute('list', 'college-options');
       else elements.chatInput.removeAttribute('list');
-      if (step === 4) elements.chatInput.setAttribute('inputmode', 'tel');
+      if (step === 4) elements.chatInput.setAttribute('inputmode', 'numeric');
       else elements.chatInput.removeAttribute('inputmode');
     }
 
@@ -900,13 +907,13 @@
           }
           botSession.data.collegeName = college.name;
           botSession.step = 4;
-          triggerBotReply('Thank you.\n\n4. Please enter your *Phone Number*:');
+          triggerBotReply('Thank you.\n\n4. Enter your *10-digit mobile number* using digits only:');
           break;
         }
         case 4: {
           const phoneNumber = normalizePhone(message);
           if (!phoneNumber) {
-            triggerBotReply('Please enter a valid number using 10–15 digits. You may include a country code, spaces, or hyphens.');
+            triggerBotReply('Please enter exactly 10 digits for your mobile number, without a country code or spaces.');
             return;
           }
           botSession.data.phoneNumber = phoneNumber;
@@ -924,17 +931,42 @@
             return;
           }
           botSession.data.event = selectedEvent;
-          const record = await saveRegistration(botSession.data);
-          botSession = null;
-          triggerBotReply(
-            `*Registration saved*\n\n` +
-            `*Registration ID:* ${record.id}\n*Name:* ${record.fullName}\n*Email:* ${record.email}\n*College:* ${record.collegeName}\n*Event:* ${record.event}\n\n` +
-            `Saved with encryption in this browser. Admins can open the database on this device.`
-          );
-          showToast(`Saved ${record.fullName} · ${record.event}`);
+          if (selectedEvent === 'Project Expo') {
+            botSession.data.teamLeaderName = botSession.data.fullName;
+            botSession.step = 6;
+            triggerBotReply(
+              `Project Expo is a team event. *${botSession.data.teamLeaderName}* will be the team leader. ` +
+              'Enter the full names of the other team members, separated by commas.'
+            );
+            return;
+          }
+          await finishRegistration();
+          break;
+        }
+        case 6: {
+          const teamMembers = parseTeamMembers(message, botSession.data.teamLeaderName);
+          if (!teamMembers) {
+            triggerBotReply('Enter at least one valid team member name, separated by commas. Do not repeat the team leader or a member.');
+            return;
+          }
+          botSession.data.teamMembers = teamMembers;
+          await finishRegistration();
           break;
         }
       }
+    }
+
+    async function finishRegistration() {
+      const record = await saveRegistration(botSession.data);
+      botSession = null;
+      const participantDetails = record.event === 'Project Expo'
+        ? `*Team leader:* ${record.teamLeaderName}\n*Team members:* ${(record.teamMembers || []).join(', ')}`
+        : `*Name:* ${record.fullName}`;
+      triggerBotReply(
+        `*Registration saved*\n\n` +
+        `*Registration ID:* ${record.id}\n${participantDetails}\n*Email:* ${record.email}\n*College:* ${record.collegeName}\n*Event:* ${record.event}`
+      );
+      showToast(`Saved ${record.fullName} · ${record.event}`);
     }
 
     function sendMessage(value) {
@@ -980,7 +1012,8 @@
       const query = searchQuery.toLowerCase();
       const filtered = registrations.filter(record => {
         const matchesEvent = currentFilter === 'All' || record.event === currentFilter;
-        const searchable = [record.fullName, record.email, record.collegeName, record.phoneNumber].join(' ').toLowerCase();
+        const teamMembers = Array.isArray(record.teamMembers) ? record.teamMembers.join(' ') : '';
+        const searchable = [record.fullName, record.teamLeaderName, teamMembers, record.email, record.collegeName, record.phoneNumber].join(' ').toLowerCase();
         return matchesEvent && searchable.includes(query);
       }).sort((a, b) => new Date(b.registeredAt) - new Date(a.registeredAt));
 
@@ -1008,11 +1041,26 @@
         const details = document.createElement('td');
         const name = document.createElement('div');
         name.className = 'student-name';
-        name.textContent = student.fullName;
+        name.textContent = student.event === 'Project Expo'
+          ? (student.teamLeaderName || student.fullName)
+          : student.fullName;
         const email = document.createElement('div');
         email.className = 'student-email';
         email.textContent = student.email;
         details.append(name, email);
+        if (student.event === 'Project Expo') {
+          const role = document.createElement('div');
+          role.className = 'row-secondary';
+          role.textContent = 'Team leader';
+          details.append(role);
+          const teamMembers = Array.isArray(student.teamMembers) ? student.teamMembers : [];
+          if (teamMembers.length) {
+            const members = document.createElement('div');
+            members.className = 'row-secondary';
+            members.textContent = `Members: ${teamMembers.join(', ')}`;
+            details.append(members);
+          }
+        }
 
         const registrationCell = document.createElement('td');
         registrationCell.className = 'registration-cell';
@@ -1067,10 +1115,11 @@
 
     function exportToCSV() {
       if (!adminPrivateKey || !registrations.length) return;
-      const headers = ['Registration ID', 'Full Name', 'Email', 'College', 'Event', 'Phone Number', 'Source', 'Registered At'];
+      const headers = ['Registration ID', 'Name / Team Leader', 'Email', 'College', 'Event', 'Phone Number', 'Team Members', 'Source', 'Registered At'];
       const rows = registrations.map(record => [
         record.id, record.fullName, record.email, record.collegeName, record.event,
-        record.phoneNumber || '', record.source || 'Website Bot', record.registeredAt
+        record.phoneNumber || '', Array.isArray(record.teamMembers) ? record.teamMembers.join('; ') : '',
+        record.source || 'Website Bot', record.registeredAt
       ]);
       const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
