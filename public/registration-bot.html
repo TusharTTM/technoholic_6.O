@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#123b17" />
+  <title>Technoholic 6.O | Registration Bot & Student Database</title>
+  <!-- Visual direction adapted from unslop by Damir Sokolovsky, CC BY 4.0: https://github.com/heydamir/unslop -->
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #000000;
+      --surface: #123b17;
+      --surface-raised: #17451c;
+      --surface-soft: #0d220f;
+      --line: rgba(255, 255, 255, .16);
+      --text: #f2f5f0;
+      --secondary: #d7e3d3;
+      --muted: #c2d1bf;
+      --accent: #2f7a25;
+      --accent-strong: #b5df83;
+      --accent-soft: rgba(181, 223, 131, .15);
+      --incoming: #17451c;
+      --outgoing: #2f7a25;
+      --danger: #ffaaa9;
+      --radius-panel: 16px;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --page: #e9f4e4;
+      --surface: #ffffff;
+      --surface-raised: #f4f9f1;
+      --surface-soft: #e3f0dc;
+      --line: rgba(23, 35, 22, .14);
+      --text: #172316;
+      --secondary: #3b4c39;
+      --muted: #596d55;
+      --accent: #2f7a25;
+      --accent-strong: #24621e;
+      --accent-soft: rgba(47, 122, 37, .12);
+      --incoming: #ffffff;
+      --outgoing: #e4f3dd;
+      --danger: #b93636;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      min-width: 320px;
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font: 14px/1.5 "IBM Plex Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      transition: background-color .16s var(--ease), color .16s var(--ease);
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent-strong);
+      outline-offset: 2px;
+    }
+    .topbar {
+      min-height: 64px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .topbar-inner, main {
+      width: min(1480px, calc(100% - 48px));
+      margin: 0 auto;
+    }
+    .topbar-inner {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    html[data-theme="light"] .brand-mark, html[data-theme="light"] .send-button,
+    html[data-theme="light"] .admin-submit { color: #fff; }
+    .brand-name { font-size: 16px; font-weight: 600; line-height: 20px; }
+    .brand-name span { color: var(--accent-strong); }
+    .brand-subtitle { color: var(--muted); font-size: 12px; line-height: 16px; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .online-pill::before {
+      width: 7px;
+      height: 7px;
+      flex: 0 0 7px;
+      border-radius: 50%;
+      background: var(--accent-strong);
+      content: "";
+    }
+    .theme-button, .export-button, .admin-submit, .admin-cancel {
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease);
+    }
+    .send-button:hover, .admin-submit:hover { background: var(--accent-strong); }
+    .theme-button, .icon-button {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-raised);
+      color: var(--secondary);
+      cursor: pointer;
+      transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease);
+    }
+    .theme-button:hover, .icon-button:hover { border-color: var(--accent); color: var(--text); }
+    .icon { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    main { padding: 32px 0 48px; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 1000px;
+      margin: 0 auto;
+      gap: 24px;
+      align-items: start;
+    }
+    .workspace.admin-unlocked {
+      max-width: none;
+      grid-template-columns: minmax(360px, .84fr) minmax(0, 1.36fr);
+    }
+    .panel {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-panel);
+      background: var(--surface);
+    }
+    .panel-heading { padding: 24px; border-bottom: 1px solid var(--line); }
+    .eyebrow { margin: 0 0 8px; color: var(--secondary); font-size: 12px; font-weight: 500; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2 { margin-bottom: 8px; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: 0; }
+    .panel-intro { max-width: 44rem; margin: 0; color: var(--secondary); font-size: 14px; }
+    .bot-heading-row, .database-title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .online-pill { display: inline-flex; align-items: center; gap: 8px; color: var(--secondary); font-size: 12px; white-space: nowrap; }
+    .online-pill::before { display: inline-block; }
+    .chat-card { background: var(--surface); }
+    .chat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-raised);
+    }
+    .bot-identity { display: flex; align-items: center; min-width: 0; gap: 12px; }
+    .bot-avatar {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .bot-title { overflow: hidden; margin: 0; color: var(--text); font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .bot-status { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .chat-actions { display: flex; align-items: center; gap: 8px; }
+    .chat-body {
+      height: 440px;
+      overflow-y: auto;
+      padding: 24px;
+      background: var(--surface-soft);
+      scrollbar-color: var(--surface-soft) transparent;
+    }
+    .message-row { display: flex; margin: 0 0 12px; animation: appear .18s var(--ease); }
+    .message-row.user { justify-content: flex-end; }
+    .bubble {
+      max-width: min(88%, 620px);
+      padding: 12px 16px 8px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--incoming);
+      color: var(--text);
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    .message-row.bot .bubble { border-top-left-radius: 6px; }
+    .message-row.user .bubble { border-color: transparent; border-top-right-radius: 6px; background: var(--outgoing); }
+    .message-text { line-height: 1.55; }
+    .message-text strong { font-weight: 600; }
+    .message-time { margin-top: 4px; color: var(--muted); font-size: 11px; text-align: right; }
+    .message-row.user .message-time { color: var(--secondary); }
+    .quick-replies { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); scrollbar-width: thin; }
+    .quick-replies:empty { display: none; }
+    .quick-reply { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--secondary); cursor: pointer; font-size: 13px; transition: border-color .14s var(--ease), color .14s var(--ease), background-color .14s var(--ease); }
+    .quick-reply:hover { border-color: var(--accent); color: var(--text); }
+    .chat-compose { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); }
+    .chat-compose input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--text); font-size: 14px; }
+    .chat-compose input::placeholder, .search-wrap input::placeholder { color: var(--muted); opacity: 1; }
+    .chat-compose input:focus { border-color: var(--accent); outline: none; }
+    .send-button {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      transition: background-color .14s var(--ease), transform .14s var(--ease);
+    }
+    .send-button:active { transform: scale(.98); }
+    .database-panel { padding-bottom: 24px; }
+    .database-title-row { align-items: flex-start; }
+    .database-title-row h2 { margin-bottom: 8px; }
+    .export-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; background: var(--surface-raised); color: var(--secondary); font-size: 13px; white-space: nowrap; }
+    .export-button:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+    .export-button:disabled { cursor: not-allowed; opacity: .5; }
+    .local-note { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 12px 0 0 12px; border-top: 1px solid var(--line); color: var(--secondary); font-size: 13px; }
+    .local-note .note-mark { width: 8px; height: 8px; flex: 0 0 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
+    .local-note strong { color: var(--text); font-weight: 500; }
+    .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 20px 24px 0; }
+    .stat { min-width: 0; min-height: 88px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); }
+    .stat-label { min-height: 32px; margin: 0; color: var(--secondary); font-size: 12px; line-height: 16px; }
+    .stat-value { margin: 4px 0 0; color: var(--text); font: 500 28px/1 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .stat.total { grid-column: span 2; border-color: var(--line); background: var(--surface-soft); }
+    .stat.total .stat-value { color: var(--accent-strong); }
+    .dashboard-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 12px; }
+    .filters { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+    .filter-button { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--secondary); cursor: pointer; font-size: 13px; transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease); }
+    .filter-button:hover { background: var(--surface-raised); color: var(--text); }
+    .filter-button[aria-pressed="true"] { border-color: var(--line); background: var(--surface-soft); color: var(--text); }
+    .search-wrap { position: relative; width: min(240px, 34%); flex: 0 0 auto; }
+    .search-wrap .icon { position: absolute; top: 50%; left: 12px; width: 16px; height: 16px; color: var(--muted); transform: translateY(-50%); pointer-events: none; }
+    .search-wrap input { width: 100%; min-height: 36px; padding: 6px 12px 6px 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--text); font-size: 13px; }
+    .search-wrap input:focus { border-color: var(--accent); outline: none; }
+    .table-meta { display: flex; justify-content: space-between; gap: 12px; padding: 0 24px 12px; color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; margin: 0 24px; border: 1px solid var(--line); border-radius: 12px; }
+    table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; }
+    th { padding: 12px; border-bottom: 1px solid var(--line); background: var(--surface-raised); color: var(--secondary); font-size: 12px; font-weight: 500; }
+    td { padding: 12px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 13px; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: var(--surface-raised); }
+    .student-name { margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+    .student-email, .row-secondary { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .registration-cell { white-space: nowrap; }
+    .registration-id { display: inline-block; padding: 6px 8px 6px 10px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--surface-raised); color: var(--text); font: 500 12px/16px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .event-tag { display: inline-block; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--secondary); font-size: 12px; white-space: nowrap; }
+    .delete-button { min-height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease); }
+    .delete-button:hover { border-color: var(--line); background: var(--surface-soft); color: var(--danger); }
+    .empty-cell { padding: 40px 16px; color: var(--secondary); text-align: center; }
+    .empty-title { display: block; margin-bottom: 4px; color: var(--text); font-size: 14px; font-weight: 500; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 5; max-width: min(380px, calc(100vw - 48px)); padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--text); opacity: 0; pointer-events: none; transform: translateY(6px); transition: opacity .16s var(--ease), transform .16s var(--ease); font-size: 13px; }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .admin-overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .68); }
+    .admin-dialog { position: relative; width: min(440px, 100%); padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .admin-dialog h2 { margin-bottom: 8px; }
+    .admin-dialog-intro { margin-bottom: 20px; color: var(--secondary); font-size: 14px; }
+    .admin-field { display: block; margin: 0 0 16px; }
+    .admin-field span { display: block; margin-bottom: 8px; color: var(--secondary); font-size: 13px; font-weight: 500; }
+    .admin-field input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--text); }
+    .admin-error { min-height: 20px; margin: 0 0 12px; color: var(--danger); font-size: 13px; }
+    .admin-dialog-actions { display: flex; gap: 8px; }
+    .admin-submit, .admin-cancel { min-height: 40px; flex: 1; padding: 0 16px; font-size: 13px; font-weight: 500; }
+    .admin-submit { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .admin-cancel { background: var(--surface-raised); color: var(--text); }
+    @keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 1120px) {
+      .workspace.admin-unlocked { grid-template-columns: minmax(0, 1fr); }
+      .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .dashboard-tools { gap: 12px; }
+    }
+    @media (max-width: 720px) {
+      .topbar-inner, main { width: min(100% - 32px, 1480px); }
+      main { padding: 24px 0 32px; }
+      .workspace, .workspace.admin-unlocked { gap: 16px; }
+      .panel-heading { padding: 20px; }
+      .chat-body { height: 380px; padding: 16px; }
+      .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px 20px 0; }
+      .stat.total { grid-column: span 2; }
+      .dashboard-tools { display: block; padding: 16px 20px 12px; }
+      .filters { margin-bottom: 12px; }
+      .search-wrap { width: 100%; }
+      .table-meta { padding-right: 20px; padding-left: 20px; }
+      .table-wrap { margin: 0 20px; }
+      .database-panel { padding-bottom: 20px; }
+    }
+    @media (max-width: 520px) {
+      .topbar-inner { gap: 8px; }
+      .brand { gap: 8px; }
+      .brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
+      .brand-name { font-size: 14px; }
+      .brand-subtitle { font-size: 11px; }
+      .topbar-actions { gap: 4px; }
+      .theme-button { width: 34px; height: 34px; flex-basis: 34px; }
+      .bot-heading-row, .database-title-row { align-items: flex-start; }
+      h1, h2 { font-size: 21px; }
+      .panel-heading { padding: 16px; }
+      .online-pill { gap: 6px; font-size: 11px; }
+      .chat-top { min-height: 60px; padding: 8px 12px; }
+      .bot-avatar { width: 36px; height: 36px; flex-basis: 36px; border-radius: 10px; }
+      .bot-title { font-size: 13px; }
+      .chat-body { height: 360px; padding: 16px 12px; }
+      .bubble { max-width: 92%; padding: 10px 12px 8px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 16px 0; }
+      .stat { min-height: 80px; padding: 12px; }
+      .stat.total { grid-column: span 2; }
+      .stat-value { font-size: 24px; }
+      .dashboard-tools { padding: 16px 16px 12px; }
+      .table-meta { padding-right: 16px; padding-left: 16px; }
+      .table-wrap { margin: 0 16px; }
+      .database-panel { padding-bottom: 16px; }
+      .export-button { gap: 6px; padding: 0 8px; font-size: 12px; }
+      .database-title-row { gap: 8px; }
+      .database-title-row h2 { font-size: 19px; }
+      .local-note { font-size: 12px; }
+      .admin-dialog { padding: 24px; }
+      .toast { right: 16px; bottom: 16px; max-width: calc(100vw - 32px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+    html.embedded .topbar { display: none; }
+    html.embedded main { width: calc(100% - 32px); padding: 16px 0 24px; }
+    html.embedded .workspace { max-width: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" aria-label="Technoholic 6.O Tech Fest">
+        <div class="brand-mark" aria-hidden="true">T</div>
+        <div>
+        <div class="brand-name">Technoholic <span>6.O</span></div>
+          <div class="brand-subtitle">Tech fest · registration desk</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="workspace">
+      <section class="panel" id="bot" aria-labelledby="bot-heading">
+        <div class="panel-heading">
+          <p class="eyebrow">Registration bot</p>
+          <div class="bot-heading-row">
+            <div>
+              <h1 id="bot-heading">Student registration</h1>
+              <p class="panel-intro">Choose an event and share your details through chat.</p>
+            </div>
+            <span class="online-pill">Ready</span>
+          </div>
+        </div>
+        <div class="chat-card">
+          <div class="chat-top">
+            <div class="bot-identity">
+              <div class="bot-avatar" aria-hidden="true">T</div>
+              <div>
+                <p class="bot-title">Technoholic 6.O Registration Bot</p>
+                <p class="bot-status" id="bot-status" aria-live="polite">Registration assistant · online</p>
+              </div>
+            </div>
+            <div class="chat-actions">
+              <button class="icon-button" id="reset-chat" type="button" aria-label="Reset chat" title="Reset chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"></path><path d="M19 12a7 7 0 1 0 1 4"></path></svg></button>
+            </div>
+          </div>
+          <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+          <div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div>
+          <form class="chat-compose" id="chat-form">
+            <input id="chat-input" type="text" autocomplete="off" placeholder="Type a message" aria-label="Chat message" />
+            <button class="send-button" type="submit" aria-label="Send message" title="Send"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel database-panel" id="dashboard" aria-labelledby="dashboard-heading" hidden>
+        <div class="panel-heading">
+          <p class="eyebrow">Admin dashboard</p>
+          <div class="database-title-row">
+            <div>
+              <h2 id="dashboard-heading">Student registrations</h2>
+              <p class="panel-intro">New registrations appear here as students finish the chat.</p>
+            </div>
+            <button class="export-button" id="export-button" type="button" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 19h14"></path></svg> Export CSV</button>
+          </div>
+          <div class="local-note"><span class="note-mark" aria-hidden="true"></span><span><strong>Encrypted browser storage.</strong> Records stay in this browser on this device. There is no cloud sync.</span></div>
+        </div>
+
+        <div class="stats" aria-label="Registration counts">
+          <div class="stat total"><p class="stat-label">Total students</p><p class="stat-value" id="stat-total">0</p></div>
+          <div class="stat"><p class="stat-label">Project Expo</p><p class="stat-value" id="stat-expo">0</p></div>
+          <div class="stat"><p class="stat-label">Reel Making</p><p class="stat-value" id="stat-reel">0</p></div>
+          <div class="stat"><p class="stat-label">Agent</p><p class="stat-value" id="stat-agent">0</p></div>
+          <div class="stat"><p class="stat-label">Poster</p><p class="stat-value" id="stat-poster">0</p></div>
+        </div>
+
+        <div class="dashboard-tools">
+          <div class="filters" id="filters" aria-label="Filter by event">
+            <button class="filter-button" type="button" data-filter="All" aria-pressed="true">All</button>
+            <button class="filter-button" type="button" data-filter="Project Expo" aria-pressed="false">Project Expo</button>
+            <button class="filter-button" type="button" data-filter="Reel Making" aria-pressed="false">Reel Making</button>
+            <button class="filter-button" type="button" data-filter="Agent" aria-pressed="false">Agent</button>
+            <button class="filter-button" type="button" data-filter="Poster" aria-pressed="false">Poster</button>
+          </div>
+          <label class="search-wrap"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg><input id="search-input" type="search" placeholder="Search registrations" aria-label="Search registrations" /></label>
+        </div>
+        <div class="table-meta"><span id="result-count" aria-live="polite">Showing 0 of 0 registrations</span><span>Newest first</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Student</th><th scope="col">Registration ID</th><th scope="col">College</th><th scope="col">Event</th><th scope="col">Phone number</th><th scope="col">Registered</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody id="registrations-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div class="admin-overlay" id="admin-overlay" hidden>
+    <form class="admin-dialog" id="admin-form" aria-labelledby="admin-dialog-title">
+      <p class="eyebrow">Admin access</p>
+      <h2 id="admin-dialog-title">Open the admin board</h2>
+      <p class="admin-dialog-intro">Enter your admin name and 16-character access code to open the encrypted student database on this device.</p>
+      <label class="admin-field"><span>Admin name</span><input id="admin-name" name="admin-name" autocomplete="username" required /></label>
+      <label class="admin-field"><span>16-character access code</span><input id="admin-code" name="admin-code" type="password" autocomplete="off" maxlength="16" pattern="[!-~]{16}" required /></label>
+      <p class="admin-error" id="admin-error" role="status" aria-live="polite"></p>
+      <div class="admin-dialog-actions">
+        <button class="admin-cancel" id="admin-cancel" type="button">Cancel</button>
+        <button class="admin-submit" id="admin-submit" type="submit">Open board</button>
+      </div>
+    </form>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    'use strict';
+    if (window.self !== window.top) document.documentElement.classList.add('embedded');
+    const STORAGE_KEY = 'nexus26_registrations_v1';
+    const COUNTER_KEY = 'technoholic6o_event_sequences_v1';
+    const ENCRYPTION_MIGRATION_KEY = 'technoholic6o_encryption_migration_v1';
+    const ADMIN_NAME = 'Technoholic Admin';
+    const PUBLIC_KEY_JWK = {
+      kty: 'RSA',
+      n: '3U5AxwK7xWjzRCLn7tDgcT4p-y8r7hlDeloybeTf_S4shWmZQIvKN6nRxzxhbEVr5rarAs-5VCLeUnpFRUb7LGO9gQcuil20F_1cZ8sqTmCpBuwhZlw9PlaCgVvfH2VTRwS--H3FtIPtW9uQ2CIFzg3-Tz4krRiWdHzBXFkyaV1MCV_tUMm-bU1uF1gM6A6ZajtorZsO4RKwnaAbPqgJ9YKWA_0WZSeeI_fdFQxkBd-D2DUfgMmLDSbML9lsHXtELOJToDxONKz1zVKPNt38QTB_oISpzD1tL5OARrg3cbiEkGc7ou2kLcsSxP_Q74P5xk-MXuYkvEu1H6FIJI5OoQ',
+      e: 'AQAB',
+      alg: 'RSA-OAEP-256',
+      ext: true
+    };
+    const ENCRYPTED_PRIVATE_KEY = {
+      salt: 'zlNVug9rErkt7Js4wyxRjA==',
+      iv: 'tS7try5tw1iAASD6',
+      iterations: 600000,
+      ciphertext: '+F7/3La7gojUWd5PCraFtyQIV+sJvNTqQKoMz0UJIbLOi8qUHIIwF+n1F+Wy+UFAlQ546wIWHFcvj1WF6zuL6ElkRaIp7zrQTbQv56u0vr2TJjsk1nuxPgZpO8POOjkZ/VqETToCoG3pBg+KpeBbHZw/Ijm7Ngw9uauNDRumuzwmwVLuIeaH8nkKYBI1fDPE/ls+JE5qEtwU8jWZR/joKO/MVEE1Ms7TpYBrnbBTBK9KhT7I4iiesC90l5/7N6iIWI9rO3LCNifVV2LAqkhSv4SF4SW0KHAKoGyosTW5KBLT8hBuOTR3507krKAPQOrgbUS0UwW42/AiwX8+hjLDFh85IOoRcQ7Os7+OOlsubok7jhBtn5i6WTJaMmtJlHycaqzwuXIh2lPcP77t0PB3qL9u5o0m16n/rMDs7aEZFHDxF/vU+J7AxkpcnFdUuJCbMAIPhTUMbYEAzUZ9gyZOpGgiAl3zJIZOeO1O9OQwcxl05bpo9g/cb3Ze7C8FfbSmHMRGJ+jG7Vpo5eb9aOjOuqKvL/ZnMAGMnBwlPWkmkJceJ9nv0EHbpu/Jy3iCxTl429eDmCZTsoPd2wPISwanFhon4uPMwMq5/+WOYW7qGXDnmgP6La3Cvfnj13OSXB2au+4gXGS6cRyuw9fd/TsX/ao+K8eyxAY6wTRbgsSB4KOazcRZnRHG/thmsXCZlvzR8Cqu5Qgo9ThUhwZY0G7NgBfzEUgpl4RaK2XrSPg034j+ujtlMXo4AzH6Wuv4IEbwffynff/pTCDEhBEClZab56KpNdwFU6uZHEaqnEDxyNR/mKbHnsx1N+pOaYyl1mvBOZiAycdmlgX/8SAyMKc4PpF99sdwqJ/KsgZR4HcgHCM67kd7veGf3GFc8puqkj/jKkV6Db96LldHp8ICWukqsc2SuY1CThNLCvHkaUHNfc6h72WuRwzny2isHgitfjyUBudgaNGSXiuMPG726ASXlKY9YNiPs5kE2sh62/D631MsXcB45mbYs+qHPwRMZ/0YzRl2i8VZjrgkNIT7k1xhM1twnzb1nijbBpS+m2Y6stuUH274oqBDzbUMTIA5j967a+RtfskM/MDfd2aN5V49DwX9uh7lxxQsfS+PhyZUZFeOM1skw31mRtZlz0oeGkJ5fPrSeNmYMSo5P+a7ADg37WF3BhVgWQ7alcwUpMEziNBewB4y9/rpvMKYvyjgRoJUGpzfbCaeqB6tLFwieHJcWTKjj6NuNy2kzjRwRW5/DiOQg4THbnamWmjkKFOd81Z6gq/MpZjugqJnu3LsBl+vel/ni/kz0UrMuaMSpg7Tru2RGpoclppTtPlyU9pX1/4/dk6sbJopz05/Hq+tMEHxbxdNC96zzUSW8yz/fBriViDaZ5cEl5U57SYWGKu9cZBwoTX1YvtUnQytyLMHx7JB9iC9Yff+UG1Phq44Wnl6LGkPO3gM457+LNisZYiJ2+9zTatoXCuf4ictQxQL9tfdH16dfdeTjYJ2yB44X2bo4zqK7vYqfot4GzPH2d6/bNvyyw14JfDBTbr0VGejro7y2A2h8lGfvpS4W0kXGXCIV4XQxmmz1HnLr/DYeu6W3kBegC+xSC3nK7QvrTaN9IAm/cwIO43Jyifx/WqAeeoEx2NN'
+    };
+    const EVENT_MAP = {
+      '1': 'Project Expo',
+      '2': 'Reel Making',
+      '3': 'Agent',
+      '4': 'Poster'
+    };
+    const EVENT_PREFIX = {
+      'Project Expo': 'T',
+      'Reel Making': 'R',
+      'Agent': 'A',
+      'Poster': 'P'
+    };
+    let registrations = [];
+    let currentFilter = 'All';
+    let searchQuery = '';
+    let botSession = null;
+    let adminPrivateKey = null;
+    let publicKeyPromise = null;
+    let toastTimer;
+    let replyTimer;
+
+    const elements = {
+      messages: document.getElementById('chat-messages'),
+      quickReplies: document.getElementById('quick-replies'),
+      chatForm: document.getElementById('chat-form'),
+      chatInput: document.getElementById('chat-input'),
+      botStatus: document.getElementById('bot-status'),
+      dashboard: document.getElementById('dashboard'),
+      workspace: document.querySelector('.workspace'),
+      tbody: document.getElementById('registrations-body'),
+      toast: document.getElementById('toast'),
+      exportButton: document.getElementById('export-button'),
+      adminOverlay: document.getElementById('admin-overlay'),
+      adminForm: document.getElementById('admin-form'),
+      adminName: document.getElementById('admin-name'),
+      adminCode: document.getElementById('admin-code'),
+      adminError: document.getElementById('admin-error'),
+      adminSubmit: document.getElementById('admin-submit')
+    };
+    const storageReady = clearLegacyPlaintextOnce();
+
+    function clearLegacyPlaintextOnce() {
+      try {
+        if (localStorage.getItem(ENCRYPTION_MIGRATION_KEY) !== 'done') {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(COUNTER_KEY);
+          localStorage.setItem(ENCRYPTION_MIGRATION_KEY, 'done');
+        }
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function encodeBase64(value) {
+      const bytes = new Uint8Array(value);
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary);
+    }
+
+    function decodeBase64(value) {
+      return Uint8Array.from(atob(value), character => character.charCodeAt(0));
+    }
+
+    function getPublicKey() {
+      if (!publicKeyPromise) {
+        publicKeyPromise = window.crypto.subtle.importKey(
+          'jwk', PUBLIC_KEY_JWK, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']
+        );
+      }
+      return publicKeyPromise;
+    }
+
+    async function encryptRegistration(record) {
+      if (!window.crypto?.subtle) throw new Error('Secure encryption is unavailable in this browser.');
+      const rawKey = window.crypto.getRandomValues(new Uint8Array(32));
+      const aesKey = await window.crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt']);
+      const iv = window.crypto.getRandomValues(new Uint8Array(12));
+      const ciphertext = await window.crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv }, aesKey, new TextEncoder().encode(JSON.stringify(record))
+      );
+      const wrappedKey = await window.crypto.subtle.encrypt({ name: 'RSA-OAEP' }, await getPublicKey(), rawKey);
+      return { version: 1, wrappedKey: encodeBase64(wrappedKey), iv: encodeBase64(iv), ciphertext: encodeBase64(ciphertext) };
+    }
+
+    async function decryptRegistration(envelope, privateKey) {
+      const rawKey = await window.crypto.subtle.decrypt({ name: 'RSA-OAEP' }, privateKey, decodeBase64(envelope.wrappedKey));
+      const aesKey = await window.crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['decrypt']);
+      const plaintext = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: decodeBase64(envelope.iv) }, aesKey, decodeBase64(envelope.ciphertext)
+      );
+      return JSON.parse(new TextDecoder().decode(plaintext));
+    }
+
+    function readEncryptedRows() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const store = JSON.parse(raw);
+      if (store.version !== 1 || !Array.isArray(store.records)) throw new Error('Encrypted registration data is not readable.');
+      return store.records;
+    }
+
+    function writeEncryptedRows(rows) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, records: rows }));
+    }
+
+    async function decryptAllRegistrations(privateKey) {
+      const rows = readEncryptedRows();
+      return Promise.all(rows.map(row => decryptRegistration(row, privateKey)));
+    }
+
+    function readCounters() {
+      try { return JSON.parse(localStorage.getItem(COUNTER_KEY) || '{}'); }
+      catch (error) { return {}; }
+    }
+
+    function createRegistrationId(event) {
+      const prefix = EVENT_PREFIX[event];
+      if (!prefix) throw new Error('Unknown event selected.');
+      const counters = readCounters();
+      const nextNumber = Math.max(6000, Number(counters[prefix]) || 6000) + 1;
+      counters[prefix] = nextNumber;
+      localStorage.setItem(COUNTER_KEY, JSON.stringify(counters));
+      return `${prefix}${nextNumber}`;
+    }
+
+    function reconcileCounters(records) {
+      const counters = readCounters();
+      for (const record of records) {
+        const prefix = EVENT_PREFIX[record.event];
+        const match = prefix && new RegExp(`^${prefix}(\\d+)$`).exec(record.id);
+        if (match) counters[prefix] = Math.max(Number(counters[prefix]) || 6000, Number(match[1]));
+      }
+      localStorage.setItem(COUNTER_KEY, JSON.stringify(counters));
+    }
+
+    async function saveRegistration(entry) {
+      if (!storageReady) throw new Error('Browser storage is unavailable. The registration could not be saved securely.');
+      const record = {
+        ...entry,
+        id: createRegistrationId(entry.event),
+        registeredAt: new Date().toISOString(),
+        source: 'WhatsApp Bot'
+      };
+      const envelope = await encryptRegistration(record);
+      const rows = readEncryptedRows();
+      rows.push(envelope);
+      writeEncryptedRows(rows);
+      if (adminPrivateKey) {
+        registrations.push(record);
+        renderDashboard();
+      }
+      return record;
+    }
+
+    async function deriveAdminPrivateKey(name, code) {
+      if (!window.crypto?.subtle) throw new Error('Secure encryption is unavailable in this browser.');
+      const validCode = code.length === 16 && Array.from(code).every(character => character >= '!' && character <= '~');
+      if (name.trim().toLowerCase() !== ADMIN_NAME.toLowerCase() || !validCode) {
+        throw new Error('The admin name or 16-character code is incorrect.');
+      }
+      const material = await window.crypto.subtle.importKey(
+        'raw', new TextEncoder().encode(`${name.trim().toLowerCase()}:${code}`), 'PBKDF2', false, ['deriveKey']
+      );
+      const wrappingKey = await window.crypto.subtle.deriveKey({
+        name: 'PBKDF2', salt: decodeBase64(ENCRYPTED_PRIVATE_KEY.salt),
+        iterations: ENCRYPTED_PRIVATE_KEY.iterations, hash: 'SHA-256'
+      }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      const pkcs8 = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: decodeBase64(ENCRYPTED_PRIVATE_KEY.iv) },
+        wrappingKey, decodeBase64(ENCRYPTED_PRIVATE_KEY.ciphertext)
+      );
+      return window.crypto.subtle.importKey('pkcs8', pkcs8, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+    }
+
+    async function rewriteEncryptedRegistrations(records) {
+      const rows = await Promise.all(records.map(encryptRegistration));
+      writeEncryptedRows(rows);
+    }
+
+    function normalizePhone(value) { return String(value || '').replace(/\D/g, ''); }
+    function isValidPhone(value) {
+      const digits = normalizePhone(value);
+      return digits.length >= 7 && digits.length <= 15;
+    }
+
+    function showToast(message) {
+      clearTimeout(toastTimer);
+      elements.toast.textContent = message;
+      elements.toast.classList.add('visible');
+      toastTimer = setTimeout(() => elements.toast.classList.remove('visible'), 3000);
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
+    }
+
+    function formatMessage(value) {
+      return escapeHtml(value).replace(/\*([^*]+)\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+    }
+
+    function appendBubble(text, sender = 'bot') {
+      const row = document.createElement('div');
+      row.className = `message-row ${sender}`;
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      const message = document.createElement('div');
+      message.className = 'message-text';
+      message.innerHTML = formatMessage(text);
+      const time = document.createElement('div');
+      time.className = 'message-time';
+      time.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      bubble.append(message, time);
+      row.append(bubble);
+      elements.messages.append(row);
+      elements.messages.scrollTop = elements.messages.scrollHeight;
+    }
+
+    function triggerBotReply(text) {
+      clearTimeout(replyTimer);
+      elements.botStatus.textContent = 'Assistant is typing';
+      renderQuickReplies();
+      replyTimer = setTimeout(() => {
+        elements.botStatus.textContent = 'Registration assistant · online';
+        appendBubble(text, 'bot');
+        renderQuickReplies();
+      }, 260);
+    }
+
+    function renderQuickReplies() {
+      elements.quickReplies.replaceChildren();
+      let options = [];
+      if (!botSession) options = [['Hi', 'Hi']];
+      else if (botSession.step === 5) options = Object.entries(EVENT_MAP).map(([number, event]) => [number, `${number} · ${event}`]);
+      for (const [message, label] of options) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'quick-reply';
+        button.textContent = label;
+        button.addEventListener('click', () => sendMessage(message));
+        elements.quickReplies.append(button);
+      }
+    }
+
+    function startRegistration(updating = false) {
+      botSession = { step: 1, data: { source: 'WhatsApp Bot' } };
+      const greeting = updating
+        ? `Welcome back to *Technoholic 6.O*. Let’s get started again.`
+        : `Hello, welcome to *Technoholic 6.O*. I’ll guide you through the registration.`;
+      triggerBotReply(`${greeting}\n\nFirst, what’s your *Full Name*?`);
+    }
+
+    async function processBotMessage(rawMessage) {
+      const message = rawMessage.trim();
+      const lower = message.toLowerCase();
+
+      if (lower === 'reset') {
+        resetBotChat(true);
+        return;
+      }
+      if (lower === '/admin') {
+        openAdminAccess();
+        return;
+      }
+      if (lower === 'hi' || lower === 'hello' || lower === 'start') {
+        botSession = null;
+        startRegistration();
+        return;
+      }
+      if (lower === 'update') {
+        startRegistration(true);
+        return;
+      }
+      if (!botSession) {
+        triggerBotReply('Send *Hi* to begin your Technoholic 6.O registration.');
+        return;
+      }
+
+      switch (botSession.step) {
+        case 1:
+          if (message.length < 2) {
+            triggerBotReply('Please enter your *Full Name* (at least 2 characters).');
+            return;
+          }
+          botSession.data.fullName = message;
+          botSession.step = 2;
+          triggerBotReply(`Thanks, *${message}*.\n\n2. Please enter your *Email ID*:`);
+          break;
+        case 2:
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(message)) {
+            triggerBotReply('That email does not look valid. Please enter an address like *name@college.edu*.');
+            return;
+          }
+          botSession.data.email = message;
+          botSession.step = 3;
+          triggerBotReply('Got it.\n\n3. Which *College* are you from?');
+          break;
+        case 3:
+          if (message.length < 2) {
+            triggerBotReply('Please enter your *College Name* (at least 2 characters).');
+            return;
+          }
+          botSession.data.collegeName = message;
+          botSession.step = 4;
+          triggerBotReply('Thank you.\n\n4. Please enter your *Phone Number*:');
+          break;
+        case 4:
+          if (!isValidPhone(message)) {
+            triggerBotReply('Please enter a valid phone number (7–15 digits).');
+            return;
+          }
+          botSession.data.phoneNumber = message.trim();
+          botSession.step = 5;
+          triggerBotReply(
+            'Thanks.\n\n5. Choose your *event* by replying with a number:\n\n' +
+            '1. *Project Expo*\n2. *Reel Making*\n3. *Agent*\n4. *Poster*'
+          );
+          break;
+        case 5: {
+          const selectedEvent = EVENT_MAP[message] || Object.values(EVENT_MAP).find(event => event.toLowerCase() === lower);
+          if (!selectedEvent) {
+            triggerBotReply('Please choose *1*, *2*, *3*, or *4* for your event.');
+            return;
+          }
+          botSession.data.event = selectedEvent;
+          const record = await saveRegistration(botSession.data);
+          botSession = null;
+          triggerBotReply(
+            `*Registration saved*\n\n` +
+            `*Registration ID:* ${record.id}\n*Name:* ${record.fullName}\n*Email:* ${record.email}\n*College:* ${record.collegeName}\n*Event:* ${record.event}\n\n` +
+            `Saved with encryption in this browser. Admins can open the database on this device.`
+          );
+          showToast(`Saved ${record.fullName} · ${record.event}`);
+          break;
+        }
+      }
+    }
+
+    function sendMessage(value) {
+      const message = String(value || '').trim();
+      if (!message) return;
+      appendBubble(botSession?.step === 4 ? '••••••••' : message, 'user');
+      elements.chatInput.value = '';
+      processBotMessage(message).catch(error => {
+        showToast(error.message || 'The registration could not be encrypted and saved.');
+      });
+    }
+
+    function resetBotChat(announce = false) {
+      clearTimeout(replyTimer);
+      botSession = null;
+      elements.botStatus.textContent = 'Registration assistant · online';
+      elements.messages.replaceChildren();
+      appendBubble('Hello, welcome to *Technoholic 6.O*.\n\nI can help you register for Project Expo, Reel Making, Agent, or Poster. Send *Hi* to get started.', 'bot');
+      renderQuickReplies();
+      if (announce) showToast('Chat reset. Saved registrations are unchanged.');
+    }
+
+    function makeCell(text, className = '') {
+      const cell = document.createElement('td');
+      if (className) cell.className = className;
+      cell.textContent = text;
+      return cell;
+    }
+
+    function renderDashboard() {
+      const events = [
+        ['Project Expo', 'stat-expo'],
+        ['Reel Making', 'stat-reel'],
+        ['Agent', 'stat-agent'],
+        ['Poster', 'stat-poster']
+      ];
+      document.getElementById('stat-total').textContent = registrations.length;
+      for (const [event, id] of events) {
+        document.getElementById(id).textContent = registrations.filter(record => record.event === event).length;
+      }
+
+      const query = searchQuery.toLowerCase();
+      const filtered = registrations.filter(record => {
+        const matchesEvent = currentFilter === 'All' || record.event === currentFilter;
+        const searchable = [record.fullName, record.email, record.collegeName, record.phoneNumber].join(' ').toLowerCase();
+        return matchesEvent && searchable.includes(query);
+      }).sort((a, b) => new Date(b.registeredAt) - new Date(a.registeredAt));
+
+      document.getElementById('result-count').textContent = `Showing ${filtered.length} of ${registrations.length} registrations`;
+      elements.exportButton.disabled = registrations.length === 0;
+      elements.tbody.replaceChildren();
+      if (!filtered.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 7;
+        cell.className = 'empty-cell';
+        const title = document.createElement('span');
+        title.className = 'empty-title';
+        title.textContent = registrations.length ? 'No matching registrations' : 'No registrations yet';
+        const message = document.createElement('span');
+        message.textContent = registrations.length ? 'Try another search or event filter.' : 'Complete the bot chat to add the first student.';
+        cell.append(title, message);
+        row.append(cell);
+        elements.tbody.append(row);
+        return;
+      }
+
+      for (const student of filtered) {
+        const row = document.createElement('tr');
+        const details = document.createElement('td');
+        const name = document.createElement('div');
+        name.className = 'student-name';
+        name.textContent = student.fullName;
+        const email = document.createElement('div');
+        email.className = 'student-email';
+        email.textContent = student.email;
+        details.append(name, email);
+
+        const registrationCell = document.createElement('td');
+        registrationCell.className = 'registration-cell';
+        const registrationId = document.createElement('span');
+        registrationId.className = 'registration-id';
+        registrationId.textContent = student.id;
+        registrationCell.append(registrationId);
+        const college = makeCell(student.collegeName);
+        const eventCell = document.createElement('td');
+        const tag = document.createElement('span');
+        tag.className = 'event-tag';
+        tag.textContent = student.event;
+        eventCell.append(tag);
+
+        const phoneCell = makeCell(student.phoneNumber || '—');
+        const date = new Date(student.registeredAt);
+        const dateCell = makeCell(Number.isNaN(date.getTime()) ? '—' : date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+
+        const actionCell = document.createElement('td');
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'delete-button';
+        deleteButton.dataset.deleteId = student.id;
+        deleteButton.setAttribute('aria-label', `Delete ${student.fullName}`);
+        deleteButton.textContent = 'Delete';
+        actionCell.append(deleteButton);
+        row.append(details, registrationCell, college, eventCell, phoneCell, dateCell, actionCell);
+        elements.tbody.append(row);
+      }
+    }
+
+    async function deleteRegistration(id) {
+      if (!adminPrivateKey) return;
+      const target = registrations.find(record => record.id === id);
+      const nextRegistrations = registrations.filter(record => record.id !== id);
+      try {
+        await rewriteEncryptedRegistrations(nextRegistrations);
+        registrations = nextRegistrations;
+        renderDashboard();
+      } catch (error) {
+        showToast('The record could not be safely encrypted after deletion.');
+        return;
+      }
+      if (target) showToast(`Removed ${target.fullName} from this browser’s list.`);
+    }
+
+    function csvCell(value) {
+      let text = String(value ?? '');
+      if (/^[=+@\-]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    }
+
+    function exportToCSV() {
+      if (!adminPrivateKey || !registrations.length) return;
+      const headers = ['Registration ID', 'Full Name', 'Email', 'College', 'Event', 'Phone Number', 'Source', 'Registered At'];
+      const rows = registrations.map(record => [
+        record.id, record.fullName, record.email, record.collegeName, record.event,
+        record.phoneNumber || '', record.source || 'WhatsApp Bot', record.registeredAt
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Technoholic6O_Registrations_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Exported ${registrations.length} registration${registrations.length === 1 ? '' : 's'} to CSV.`);
+    }
+
+    function openAdminAccess() {
+      if (adminPrivateKey) {
+        lockAdmin();
+        return;
+      }
+      elements.adminError.textContent = '';
+      elements.adminOverlay.hidden = false;
+      elements.adminName.focus();
+    }
+
+    function lockAdmin() {
+      adminPrivateKey = null;
+      registrations = [];
+      currentFilter = 'All';
+      searchQuery = '';
+      document.getElementById('search-input').value = '';
+      document.querySelectorAll('.filter-button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === 'All')));
+      elements.dashboard.hidden = true;
+      elements.workspace.classList.remove('admin-unlocked');
+      elements.adminName.value = '';
+      elements.adminCode.value = '';
+      elements.adminError.textContent = '';
+      renderDashboard();
+      showToast('Admin board locked.');
+    }
+
+    async function handleAdminLogin(event) {
+      event.preventDefault();
+      elements.adminError.textContent = '';
+      if (!storageReady) {
+        elements.adminError.textContent = 'Browser storage is unavailable. The encrypted database cannot be opened.';
+        return;
+      }
+      elements.adminSubmit.disabled = true;
+      elements.adminSubmit.textContent = 'Decrypting…';
+      try {
+        const privateKey = await deriveAdminPrivateKey(elements.adminName.value, elements.adminCode.value);
+        const decryptedRecords = await decryptAllRegistrations(privateKey);
+        reconcileCounters(decryptedRecords);
+        adminPrivateKey = privateKey;
+        registrations = decryptedRecords;
+        currentFilter = 'All';
+        searchQuery = '';
+        document.getElementById('search-input').value = '';
+        elements.dashboard.hidden = false;
+        elements.workspace.classList.add('admin-unlocked');
+        elements.adminOverlay.hidden = true;
+        elements.adminName.value = '';
+        elements.adminCode.value = '';
+        renderDashboard();
+        showToast('Encrypted admin database unlocked on this device.');
+      } catch (error) {
+        const safeMessage = error.message.includes('Secure encryption')
+          ? error.message
+          : 'Access denied. Check the admin name and 16-character code.';
+        elements.adminError.textContent = safeMessage;
+      } finally {
+        elements.adminCode.value = '';
+        elements.adminSubmit.disabled = false;
+      elements.adminSubmit.textContent = 'Open board';
+      }
+    }
+
+    elements.chatForm.addEventListener('submit', event => {
+      event.preventDefault();
+      sendMessage(elements.chatInput.value);
+    });
+    document.getElementById('reset-chat').addEventListener('click', () => resetBotChat(true));
+    elements.adminForm.addEventListener('submit', handleAdminLogin);
+    document.getElementById('admin-cancel').addEventListener('click', () => {
+      elements.adminOverlay.hidden = true;
+      elements.adminName.value = '';
+      elements.adminCode.value = '';
+      elements.adminError.textContent = '';
+    });
+    elements.tbody.addEventListener('click', event => {
+      const button = event.target.closest('[data-delete-id]');
+      if (button) deleteRegistration(button.dataset.deleteId);
+    });
+    document.getElementById('filters').addEventListener('click', event => {
+      const button = event.target.closest('[data-filter]');
+      if (!button) return;
+      currentFilter = button.dataset.filter;
+      document.querySelectorAll('.filter-button').forEach(filter => filter.setAttribute('aria-pressed', String(filter === button)));
+      renderDashboard();
+    });
+    document.getElementById('search-input').addEventListener('input', event => {
+      searchQuery = event.target.value.trim();
+      renderDashboard();
+    });
+    elements.exportButton.addEventListener('click', exportToCSV);
+    document.getElementById('theme-toggle').addEventListener('click', event => {
+      const html = document.documentElement;
+      const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
+      html.dataset.theme = next;
+      event.currentTarget.setAttribute('aria-label', `Switch to ${next === 'dark' ? 'light' : 'dark'} theme`);
+      event.currentTarget.innerHTML = next === 'dark'
+        ? '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>'
+        : '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"></path></svg>';
+    });
+    window.addEventListener('storage', async event => {
+      if (event.key !== STORAGE_KEY || !adminPrivateKey) return;
+      try {
+        const currentKey = adminPrivateKey;
+        const updated = await decryptAllRegistrations(currentKey);
+        if (currentKey !== adminPrivateKey) return;
+        registrations = updated;
+        reconcileCounters(updated);
+        renderDashboard();
+      } catch (error) {
+        lockAdmin();
+        showToast('The encrypted registration store changed. Unlock admin again to continue.');
+      }
+    });
+
+    if (!storageReady) showToast('Browser storage is unavailable. Registration data cannot be saved securely.');
+    renderDashboard();
+    resetBotChat();
+    if (window.location?.search?.includes('start=1')) {
+      window.setTimeout(() => sendMessage('Hi'), 0);
+    }
+  </script>
+</body>
+</html>

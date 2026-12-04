@@ -26,11 +26,11 @@ That's it. No branch folders, no `gh-pages` branch, no build artifacts in git.
 
 ## Registration chatbot
 
-The **Register now** button opens the Technoholic chat and starts registration. The chat supports event questions and the registration flow already defined in the API. Website messages use a separate endpoint and cannot request admin Excel exports.
+The floating chat button and **Register now** open `public/registration-bot.html`. It collects a student's name, phone, email, college, and event, then assigns the event registration ID.
 
-Run the API from `api/` with Python, then run the React site with `npm run dev`. The development site connects to `http://127.0.0.1:8000` by default. See [`api/README.md`](api/README.md) for setup and online hosting requirements.
+Registration records are encrypted in the browser and saved in that browser's local storage on that device. There is no cloud sync, so registrations made on other devices do not appear in this device's admin dashboard. To open the dashboard, type `/admin` in the chat and enter the admin credentials. The access code is intentionally not stored in this repository.
 
-GitHub Pages does not run the Python API. To make registration work on the published site, deploy the API separately with persistent storage and set the repository variable `VITE_CHATBOT_API_URL` to its public URL. The deployment workflow passes that value into the site build.
+The Python service in `api/` is separate and is not used by this local-storage chatbot. GitHub Pages and Vercel only serve the static site; they do not run the Python service. A shared registration database would require a deployed API and server-side admin access.
 
 ### Publishing your changes
 
