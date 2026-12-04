@@ -390,7 +390,8 @@
           <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
           <div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div>
           <form class="chat-compose" id="chat-form">
-            <input id="chat-input" type="text" autocomplete="off" placeholder="Type a message" aria-label="Chat message" />
+            <input id="chat-input" type="text" autocomplete="off" maxlength="80" placeholder="Type a message" aria-label="Chat message" />
+            <datalist id="college-options"></datalist>
             <button class="send-button" type="submit" aria-label="Send message" title="Send"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
           </form>
         </div>
@@ -442,7 +443,7 @@
       <p class="eyebrow">Admin access</p>
       <h2 id="admin-dialog-title">Open the admin board</h2>
       <p class="admin-dialog-intro">Enter your admin name and 16-character access code to open the encrypted student database on this device.</p>
-      <label class="admin-field"><span>Admin name</span><input id="admin-name" name="admin-name" autocomplete="username" required /></label>
+      <label class="admin-field"><span>Admin name</span><input id="admin-name" name="admin-name" autocomplete="username" maxlength="80" required /></label>
       <label class="admin-field"><span>16-character access code</span><input id="admin-code" name="admin-code" type="password" autocomplete="off" maxlength="16" pattern="[!-~]{16}" required /></label>
       <p class="admin-error" id="admin-error" role="status" aria-live="polite"></p>
       <div class="admin-dialog-actions">
@@ -479,6 +480,57 @@
       '3': 'Agent',
       '4': 'Poster'
     };
+    const COLLEGES = [
+      { name: "A. E. Kalsekar Jr College", location: "Mumbra" },
+      { name: "A. P. Shah Institute of Technology", location: "Thane" },
+      { name: "Anand Vishwa Gurukul Senior Night College", location: "Thane" },
+      { name: "Arya Gurukul International College", location: "Airoli" },
+      { name: "Chandrabhan Sharma College of Arts, Science and Commerce", location: "Powai" },
+      { name: "Datta Meghe College Of Engineering", location: "Airoli" },
+      { name: "DAV College", location: "Bhandup" },
+      { name: "Dnyan Ganga Education Trust's College", location: "Thane" },
+      { name: "EB Madhavi College", location: "Dombivli" },
+      { name: "G.E.I.S,M.H. High school and junior college", location: "Thane" },
+      { name: "G.R. Patil College Of Arts, Science & Commerce,bms & Junior College", location: "Dombivli" },
+      { name: "Guardian Degree College of Arts, Commerce & Science", location: "Dombivli" },
+      { name: "Guru Nanak College", location: "Bhandup" },
+      { name: "Gyanodaya B.Sc.IT College", location: "Thane" },
+      { name: "Gyanodaya Vidya Mandir and Jr.College", location: "Thane" },
+      { name: "Jai Bharat College Of Commerce", location: "Bhandup" },
+      { name: "Jnan Vikas Mandal's Mehta Degree College", location: "Airoli" },
+      { name: "K. M. Agrawal College", location: "Dombivli" },
+      { name: "K.V.Pendharkar College of Arts, Science and Commerce", location: "Dombivli" },
+      { name: "Keraleeya Samajam's Model College", location: "Dombivli" },
+      { name: "Keraleeya Samajam's Model Jr College", location: "Dombivli" },
+      { name: "Kirti M. Doongursee College of Arts, Science and Commerce", location: "Dadar" },
+      { name: "Mahatma Phule College", location: "Parel" },
+      { name: "Manisha Vidyalaya Jr. College Of Commerce, Science And Arts", location: "Kalwa" },
+      { name: "Muchhala Polytechnic College", location: "Thane" },
+      { name: "Mulund College of Commerce", location: "Mulund" },
+      { name: "Navodaya English High School & Junior College", location: "Thane" },
+      { name: "New Girls School & Jr. College", location: "Thane" },
+      { name: "New Kalwa High School & Junior College Kalwa", location: "Kalwa" },
+      { name: "Pragati College of Artsand Commerce", location: "Dombivli" },
+      { name: "R J Thakur Jr College", location: "Thane" },
+      { name: "Ramniranjan Jhunjhunwala College of Arts. Science & Commerce", location: "Ghatkopar" },
+      { name: "Royal College of Science & Commerce", location: "Dombivli" },
+      { name: "Sahyog College of Management Studies", location: "Thane" },
+      { name: "Satish Pradhan Dnyanasadhana College", location: "Thane" },
+      { name: "Sheth N.KT.T College Of Commerce And Sheth J.T.T College Of Science And Arts", location: "Thane" },
+      { name: "Shivai Vidyalaya English Medium School and Jr college of science and commerce", location: "Thane" },
+      { name: "Shri Ram college of commerce and science", location: "Bhandup" },
+      { name: "Smt. Janakibai Rama Salvi College", location: "Kalwa" },
+      { name: "Smt. Savitridevi Thirani Highschool", location: "Thane" },
+      { name: "St Lawrence High School", location: "Thane" },
+      { name: "St. John The Baptist High School and Jr. College", location: "Thane" },
+      { name: "St. Xaviers' English High School & Jr. College", location: "Thane" },
+      { name: "Universal MSG-SGKM College of Arts, Science & Commerce", location: "Ghatkopar" },
+      { name: "V K Krishna Menon College", location: "Bhandup" },
+      { name: "V.P.M's R. Z. Shah College Mulund", location: "Mulund" },
+      { name: "Vande Mataram College of Arts, Commerce and Science", location: "Dombivli" },
+      { name: "Vidya Prasarak Mandal’s B. N. Bandodkar College of Science", location: "Thane" },
+      { name: "VPM's Polytechnic, Thane", location: "Thane" }
+    ];
     const EVENT_PREFIX = {
       'Project Expo': 'T',
       'Reel Making': 'R',
@@ -499,6 +551,7 @@
       quickReplies: document.getElementById('quick-replies'),
       chatForm: document.getElementById('chat-form'),
       chatInput: document.getElementById('chat-input'),
+      collegeOptions: document.getElementById('college-options'),
       botStatus: document.getElementById('bot-status'),
       dashboard: document.getElementById('dashboard'),
       workspace: document.querySelector('.workspace'),
@@ -512,6 +565,12 @@
       adminError: document.getElementById('admin-error'),
       adminSubmit: document.getElementById('admin-submit')
     };
+    for (const college of COLLEGES) {
+      const option = document.createElement('option');
+      option.value = college.name;
+      option.label = `${college.name} — ${college.location}`;
+      elements.collegeOptions.append(option);
+    }
     const storageReady = clearLegacyPlaintextOnce();
 
     function clearLegacyPlaintextOnce() {
@@ -654,10 +713,48 @@
       writeEncryptedRows(rows);
     }
 
-    function normalizePhone(value) { return String(value || '').replace(/\D/g, ''); }
-    function isValidPhone(value) {
-      const digits = normalizePhone(value);
-      return digits.length >= 7 && digits.length <= 15;
+    function normalizeMatch(value) {
+      return String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    function normalizeFullName(value) {
+      return String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+    }
+
+    function isValidFullName(value) {
+      const letters = value.match(/\p{L}/gu) || [];
+      return value.length <= 80 && letters.length >= 2 && /^[\p{L}][\p{L}\p{M} .'’\-]*$/u.test(value);
+    }
+
+    function isValidEmail(value) {
+      const email = String(value ?? '').trim();
+      if (email.length > 254) return false;
+      const separator = email.lastIndexOf('@');
+      if (separator <= 0 || separator !== email.indexOf('@')) return false;
+      const local = email.slice(0, separator);
+      const domain = email.slice(separator + 1);
+      if (local.length > 64 || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+      if (!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) return false;
+      const labels = domain.split('.');
+      return labels.length >= 2 && labels[labels.length - 1].length >= 2 && labels.every(label =>
+        label.length >= 1 && label.length <= 63 && /^[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?$/i.test(label)
+      );
+    }
+
+    function findCollege(value) {
+      const target = normalizeMatch(value);
+      return COLLEGES.find(college =>
+        target === normalizeMatch(college.name) ||
+        target === normalizeMatch(`${college.name} — ${college.location}`)
+      );
+    }
+
+    function normalizePhone(value) {
+      const input = String(value ?? '').trim();
+      if (!/^\+?[\d\s().-]+$/.test(input)) return null;
+      const digits = input.replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 15) return null;
+      return `${input.startsWith('+') ? '+' : ''}${digits}`;
     }
 
     function showToast(message) {
@@ -696,6 +793,7 @@
 
     function triggerBotReply(text) {
       clearTimeout(replyTimer);
+      updateChatInputForStep();
       elements.botStatus.textContent = 'Assistant is typing';
       renderQuickReplies();
       replyTimer = setTimeout(() => {
@@ -703,6 +801,24 @@
         appendBubble(text, 'bot');
         renderQuickReplies();
       }, 260);
+    }
+
+    function updateChatInputForStep() {
+      const step = botSession?.step;
+      const limits = { 1: 80, 2: 254, 3: 180, 4: 25, 5: 24 };
+      const placeholders = {
+        1: 'Enter your full name',
+        2: 'Enter your email',
+        3: 'Type to find your college',
+        4: 'Enter 10–15 digits',
+        5: 'Choose 1–4 or type an event'
+      };
+      elements.chatInput.maxLength = limits[step] || 254;
+      elements.chatInput.placeholder = placeholders[step] || 'Type a message';
+      if (step === 3) elements.chatInput.setAttribute('list', 'college-options');
+      else elements.chatInput.removeAttribute('list');
+      if (step === 4) elements.chatInput.setAttribute('inputmode', 'tel');
+      else elements.chatInput.removeAttribute('inputmode');
     }
 
     function renderQuickReplies() {
@@ -721,7 +837,7 @@
     }
 
     function startRegistration(updating = false) {
-      botSession = { step: 1, data: { source: 'WhatsApp Bot' } };
+      botSession = { step: 1, data: { source: 'Website Bot' } };
       const greeting = updating
         ? `Welcome back to *Technoholic 6.O*. Let’s get started again.`
         : `Hello, welcome to *Technoholic 6.O*. I’ll guide you through the registration.`;
@@ -756,44 +872,51 @@
 
       switch (botSession.step) {
         case 1:
-          if (message.length < 2) {
-            triggerBotReply('Please enter your *Full Name* (at least 2 characters).');
-            return;
+          {
+            const fullName = normalizeFullName(message);
+            if (!isValidFullName(fullName)) {
+              triggerBotReply('Please enter a name with at least two letters. Letters, spaces, apostrophes, hyphens, and periods are accepted.');
+              return;
+            }
+            botSession.data.fullName = fullName;
+            botSession.step = 2;
+            triggerBotReply(`Thanks, *${fullName}*.\n\n2. Please enter your *Email ID*:`);
           }
-          botSession.data.fullName = message;
-          botSession.step = 2;
-          triggerBotReply(`Thanks, *${message}*.\n\n2. Please enter your *Email ID*:`);
           break;
         case 2:
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(message)) {
-            triggerBotReply('That email does not look valid. Please enter an address like *name@college.edu*.');
+          if (!isValidEmail(message)) {
+            triggerBotReply('That email does not look valid. Please enter a valid address like *name@college.edu*.');
             return;
           }
-          botSession.data.email = message;
+          botSession.data.email = message.toLowerCase();
           botSession.step = 3;
-          triggerBotReply('Got it.\n\n3. Which *College* are you from?');
+          triggerBotReply('Got it.\n\n3. Which *College* are you from? Type a few letters and choose a match from the list.');
           break;
-        case 3:
-          if (message.length < 2) {
-            triggerBotReply('Please enter your *College Name* (at least 2 characters).');
+        case 3: {
+          const college = findCollege(message);
+          if (!college) {
+            triggerBotReply('Please choose a college from the provided list. Start typing its name to find a match.');
             return;
           }
-          botSession.data.collegeName = message;
+          botSession.data.collegeName = college.name;
           botSession.step = 4;
           triggerBotReply('Thank you.\n\n4. Please enter your *Phone Number*:');
           break;
-        case 4:
-          if (!isValidPhone(message)) {
-            triggerBotReply('Please enter a valid phone number (7–15 digits).');
+        }
+        case 4: {
+          const phoneNumber = normalizePhone(message);
+          if (!phoneNumber) {
+            triggerBotReply('Please enter a valid number using 10–15 digits. You may include a country code, spaces, or hyphens.');
             return;
           }
-          botSession.data.phoneNumber = message.trim();
+          botSession.data.phoneNumber = phoneNumber;
           botSession.step = 5;
           triggerBotReply(
             'Thanks.\n\n5. Choose your *event* by replying with a number:\n\n' +
             '1. *Project Expo*\n2. *Reel Making*\n3. *Agent*\n4. *Poster*'
           );
           break;
+        }
         case 5: {
           const selectedEvent = EVENT_MAP[message] || Object.values(EVENT_MAP).find(event => event.toLowerCase() === lower);
           if (!selectedEvent) {
@@ -827,6 +950,7 @@
     function resetBotChat(announce = false) {
       clearTimeout(replyTimer);
       botSession = null;
+      updateChatInputForStep();
       elements.botStatus.textContent = 'Registration assistant · online';
       elements.messages.replaceChildren();
       appendBubble('Hello, welcome to *Technoholic 6.O*.\n\nI can help you register for Project Expo, Reel Making, Agent, or Poster. Send *Hi* to get started.', 'bot');
@@ -946,7 +1070,7 @@
       const headers = ['Registration ID', 'Full Name', 'Email', 'College', 'Event', 'Phone Number', 'Source', 'Registered At'];
       const rows = registrations.map(record => [
         record.id, record.fullName, record.email, record.collegeName, record.event,
-        record.phoneNumber || '', record.source || 'WhatsApp Bot', record.registeredAt
+        record.phoneNumber || '', record.source || 'Website Bot', record.registeredAt
       ]);
       const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
