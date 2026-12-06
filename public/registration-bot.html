@@ -204,6 +204,14 @@
     }
     .message-row.bot .bubble { border-top-left-radius: 6px; }
     .message-row.user .bubble { border-color: transparent; border-top-right-radius: 6px; background: var(--outgoing); }
+    .review-bubble { width: min(100%, 620px); padding: 18px; }
+    .review-title { display: block; margin: 0 0 14px; color: var(--text); font-size: 16px; line-height: 1.4; }
+    .review-list { margin: 0; display: grid; gap: 0; }
+    .review-item { display: grid; grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.2fr); gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .review-item dt { color: var(--muted); font-size: 12px; font-weight: 500; }
+    .review-item dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+    .review-hint { margin: 14px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.5; }
+    @media (max-width: 480px) { .review-item { grid-template-columns: 1fr; gap: 2px; } }
     .message-text { line-height: 1.55; }
     .message-text strong { font-weight: 600; }
     .message-time { margin-top: 4px; color: var(--muted); font-size: 11px; text-align: right; }

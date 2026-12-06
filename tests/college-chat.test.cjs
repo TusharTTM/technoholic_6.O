@@ -24,6 +24,12 @@ test('college question uses the supplied list and supports corrections', async (
   await vm.runInContext("handle('Science')",context);
   await vm.runInContext("handle('Devibes AI')",context);
   await vm.runInContext("handle('No')",context);
+  const reviewRow = elements['#chat-messages'].children.at(-1);
+  const review = reviewRow.children[0];
+  assert.equal(review.children[0].textContent, 'Please review your details');
+  assert.equal(review.children[1].children.length, 7);
+  assert.equal(review.children[1].children[2].children[0].textContent, 'College');
+  assert.equal(review.children[1].children[2].children[1].textContent, 'New Girls School & Jr. College');
   await vm.runInContext("handle('Change college')",context);
   assert.equal(elements['#college-select'].hidden,false);
   await vm.runInContext("handle('Royal College of Science & Commerce')",context);

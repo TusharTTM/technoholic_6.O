@@ -32,6 +32,22 @@ const names = ['Devibes AI','Prompt4Planet','EcoHype','Project Expo'];
 const labels = {name:'full name',email:'email address',college:'college name',year:'class or academic year',stream:'academic stream',event:'selected event',expo:'Project Expo participation (Yes/No)',head:'confirmation that you are the Team Head (Yes/No)',project:'project name',size:'total team size, including you',member2:'Member 2 name',member3:'Member 3 name',member4:'Member 4 name'};
 let state, data, mode, id, events = [], busy = false;
 function say(message, outgoing = false) { const el = document.createElement('div'); el.className = 'message-row ' + (outgoing ? 'user' : 'bot'); const bubble=document.createElement('div'); bubble.className='bubble'; bubble.textContent=message; el.appendChild(bubble); messages.appendChild(el); messages.scrollTop = messages.scrollHeight; }
+function showReview() {
+  const row = document.createElement('div'); row.className = 'message-row bot';
+  const bubble = document.createElement('div'); bubble.className = 'bubble review-bubble';
+  const title = document.createElement('strong'); title.className = 'review-title'; title.textContent = 'Please review your details'; bubble.appendChild(title);
+  const list = document.createElement('dl'); list.className = 'review-list';
+  const reviewLabels = {name:'Full name', email:'Email address', college:'College', year:'Class / academic year', stream:'Academic stream', event:'Selected event', expo:'Project Expo', head:'Team Head', project:'Project name', size:'Team size', member2:'Member 2', member3:'Member 3', member4:'Member 4'};
+  fields().forEach(key => {
+    const item = document.createElement('div'); item.className = 'review-item';
+    const term = document.createElement('dt'); term.textContent = reviewLabels[key];
+    const value = document.createElement('dd'); value.textContent = key === 'head' ? data.name : key === 'expo' ? (data.expo ? 'Yes' : 'No') : String(data[key]);
+    item.appendChild(term); item.appendChild(value); list.appendChild(item);
+  });
+  bubble.appendChild(list);
+  const hint = document.createElement('p'); hint.className = 'review-hint'; hint.textContent = 'Confirm if everything is correct. To make a change, choose Change college or type a correction, such as year: Second year.'; bubble.appendChild(hint);
+  row.appendChild(bubble); messages.appendChild(row); messages.scrollTop = messages.scrollHeight;
+}
 function buttons(values) { quick.replaceChildren(); values.forEach(v => { const b = document.createElement('button'); b.type='button'; b.className='quick-reply'; b.textContent=v; b.onclick=()=>handle(v); quick.appendChild(b); }); }
 function reset() { showCollegeSelect(false); state='menu'; mode=''; id=''; data={}; messages.replaceChildren(); say('Hi! What would you like to do?'); buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); }
 function fail(message) { say(message); }
@@ -46,7 +62,7 @@ function validate(key, raw) { const v=String(raw).trim(); if(!v || v.length>200)
   if(key==='expo') { if(!/^(yes|no)$/i.test(v)) throw Error('Please answer Yes or No.'); if(data.event==='Project Expo' && /^no$/i.test(v)) throw Error('Project Expo participation must be Yes when Project Expo is selected.'); return /^yes$/i.test(v); }
   if(key==='size') { if(!/^[1-4]$/.test(v)) throw Error('Project Expo allows a maximum of 4 members per team, including the Team Head. Please provide the correct team details.'); return Number(v); } return v;
 }
-function next() { let missing=fields().find(k=>data[k] === undefined || data[k] === ''); if(missing) { state=missing; showCollegeSelect(missing==='college'); say(missing==='college' ? 'Please select your college from the list.' : 'What is your '+labels[missing]+'?'); buttons(missing==='event'?names:(missing==='expo'||missing==='head')?['Yes','No']:missing==='college'?['Start over']:[]); return; } showCollegeSelect(false); state='confirm'; const members = data.expo ? [data.name,...[2,3,4].slice(0,data.size-1).map(i=>data['member'+i])].join(', ') : ''; say('Please review: '+fields().filter(k=>!/^member/.test(k)).map(k=>labels[k]+': '+((k==='expo'||k==='head')?(data[k]?'Yes':'No'):data[k])).join(' | ')+(members?' | Team members: '+members:'')+'. Confirm, choose Change college, or type a correction like "year: Second year".'); buttons(['Confirm','Change college','Start over']); }
+function next() { let missing=fields().find(k=>data[k] === undefined || data[k] === ''); if(missing) { state=missing; showCollegeSelect(missing==='college'); say(missing==='college' ? 'Please select your college from the list.' : 'What is your '+labels[missing]+'?'); buttons(missing==='event'?names:(missing==='expo'||missing==='head')?['Yes','No']:missing==='college'?['Start over']:[]); return; } showCollegeSelect(false); state='confirm'; showReview(); buttons(['Confirm','Change college','Start over']); }
 function applyPairs(message) { const pairs=message.split(/[;\n]/).map(x=>x.trim()).filter(Boolean); if(!pairs.length || !pairs.every(x=>x.includes(':'))) return false; const aliases={name:'name','full name':'name',email:'email','email address':'email',college:'college','college name':'college',year:'year','class':'year','class year':'year',stream:'stream','academic stream':'stream',event:'event','selected event':'event',expo:'expo','project expo participation':'expo',head:'head','team head':'head',project:'project','project name':'project',size:'size','team size':'size',member2:'member2','member 2':'member2',member3:'member3','member 3':'member3',member4:'member4','member 4':'member4'};
   const parsed=pairs.map(p=>{const i=p.indexOf(':'); const k=aliases[p.slice(0,i).trim().toLowerCase()]; if(!k) throw Error('Unknown detail: '+p.slice(0,i)); return [k,p.slice(i+1)];});
   const previous={...data}; try { for(const [k,v] of parsed) { if(mode==='update' && (k==='event'||k==='expo')) throw Error('To change events, cancel this registration and register again.'); data[k]=validate(k,v); } if(data.event==='Project Expo' && data.expo===false) throw Error('Project Expo participation must be Yes when Project Expo is selected.'); } catch(e) { data=previous; throw e; } return true; }
