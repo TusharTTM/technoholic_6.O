@@ -30,6 +30,11 @@ test('expo team limits, head, linked rows and counts',()=>{
   const a=post('register',{data:d}); assert.equal(a.ok,true); assert.equal(sheets['Project Expo'].rows[1][1],a.result.id); assert.equal(sheets['Project Expo'].rows[1][6],2); assert.equal(sheets['Project Expo'].rows[1][7],'Alice Smith'); assert.equal(sheets['Project Expo'].rows[1][9],''); assert.equal(sheets.Events.rows[3][9],1); assert.equal(sheets.Events.rows[4][9],1);
   assert.equal(post('register',{data:{...d,event:'Project Expo'}}).ok,false); assert.equal(post('cancel',{id:a.result.id}).ok,true); assert.equal(sheets.Events.rows[4][9],0);
 });
+test('blank capacity allows registrations but invalid limits fail closed',()=>{
+  const {post,sheets}=setup(); const event=sheets.Events.rows[1]; event[8]='';
+  assert.equal(post('register',{data:student()}).ok,true);
+  event[8]='invalid'; assert.equal(post('register',{data:student('second@example.com')}).ok,false);
+});
 test('unconfigured, closed, expired, full, and individual restrictions fail closed',()=>{
   const {post,sheets}=setup(); const e=sheets.Events.rows[1]; e[7]=''; assert.equal(post('register',{data:student()}).ok,false); e[7]='Open'; e[11]='2020-01-01'; assert.equal(post('register',{data:student()}).ok,false); e[11]='2099-01-01'; e[8]=1; assert.equal(post('register',{data:student()}).ok,true); assert.equal(post('register',{data:student('other@example.com')}).ok,false);
   sheets.Events.rows[4][6]='Individual projects not permitted'; assert.equal(post('register',{data:{...student('expo@b.co','Project Expo',true),members:['Alice Smith']}}).ok,false);
