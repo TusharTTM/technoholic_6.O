@@ -1,6 +1,9 @@
 'use strict';
 if (window.self !== window.top) document.documentElement.classList.add('embedded');
 const url = window.TECHNOHOLIC_SHEETS_CONFIG.WEB_APP_URL;
+const rulebook = window.TECHNOHOLIC_EVENT_RULES;
+const ruleSearch = window.TECHNOHOLIC_RULES_SEARCH;
+const MENU = ['Register','Event information','Rules help','Check registration','Update registration','Cancel registration'];
 const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), status = document.querySelector('#bot-status');
 const collegeSelect = document.querySelector('#college-select');
 const colleges = [
@@ -30,8 +33,8 @@ colleges.forEach(name => { const option = document.createElement('option'); opti
 function showCollegeSelect(show) { input.hidden = show; input.disabled = show; input.required = !show; collegeSelect.hidden = !show; collegeSelect.disabled = !show; collegeSelect.required = show; if (show) collegeSelect.value = ''; }
 const names = ['Devibes AI','Prompt4Planet','EcoHype','Project Expo'];
 const labels = {name:'full name',email:'email address',college:'college name',year:'class or academic year',stream:'academic stream',event:'selected event',expo:'Project Expo participation (Yes/No)',head:'confirmation that you are the Team Head (Yes/No)',project:'project name',size:'total team size, including you',member2:'Member 2 name',member3:'Member 3 name',member4:'Member 4 name'};
-let state, data, mode, id, events = [], busy = false;
-function say(message, outgoing = false) { const el = document.createElement('div'); el.className = 'message-row ' + (outgoing ? 'user' : 'bot'); const bubble=document.createElement('div'); bubble.className='bubble'; bubble.textContent=message; el.appendChild(bubble); messages.appendChild(el); messages.scrollTop = messages.scrollHeight; }
+let state, data, mode, id, infoEventName = '', events = [], busy = false;
+function say(message, outgoing = false) { const el = document.createElement('div'); el.className = 'message-row ' + (outgoing ? 'user' : 'bot'); const bubble=document.createElement('div'); bubble.className = message.indexOf('\n') === -1 ? 'bubble' : 'bubble bubble--block'; bubble.textContent=message; el.appendChild(bubble); messages.appendChild(el); messages.scrollTop = messages.scrollHeight; }
 function showReview() {
   const row = document.createElement('div'); row.className = 'message-row bot';
   const bubble = document.createElement('div'); bubble.className = 'bubble review-bubble';
@@ -49,7 +52,7 @@ function showReview() {
   row.appendChild(bubble); messages.appendChild(row); messages.scrollTop = messages.scrollHeight;
 }
 function buttons(values) { quick.replaceChildren(); values.forEach(v => { const b = document.createElement('button'); b.type='button'; b.className='quick-reply'; b.textContent=v; b.onclick=()=>handle(v); quick.appendChild(b); }); }
-function reset() { showCollegeSelect(false); state='menu'; mode=''; id=''; data={}; messages.replaceChildren(); say('Hi! What would you like to do?'); buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); }
+function reset() { showCollegeSelect(false); state='menu'; mode=''; id=''; data={}; messages.replaceChildren(); say('Hi! What would you like to do?'); buttons(MENU); }
 function fail(message) { say(message); }
 async function request(payload) { if (!url) throw Error('Registration is not connected yet. Please contact the organisers.'); const r = await fetch(url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(payload), redirect:'follow'}); if (!r.ok) throw Error('The service could not be reached. Please contact the organisers.'); const result = await r.json(); if (!result.ok) throw Error(result.error || 'Request failed.'); return result.result; }
 async function loadEvents() { if (!url) { status.textContent='Not connected'; return; } try { const r=await fetch(url); const j=await r.json(); if(!j.ok) throw Error(); events=j.events; status.textContent='Connected'; } catch (_) { status.textContent='Connection unavailable'; } }
@@ -64,6 +67,53 @@ function validate(key, raw) { const v=String(raw).trim(); if(!v || v.length>200)
   if(key==='head') { if(!/^yes$/i.test(v)) throw Error('Project Expo registration must be submitted by the Team Head.'); return true; }
   if(key==='expo') { if(!/^(yes|no)$/i.test(v)) throw Error('Please answer Yes or No.'); if(data.event==='Project Expo' && /^no$/i.test(v)) throw Error('Project Expo participation must be Yes when Project Expo is selected.'); return /^yes$/i.test(v); }
   if(key==='size') { if(!/^[1-4]$/.test(v)) throw Error('Project Expo allows a maximum of 4 members per team, including the Team Head. Please provide the correct team details.'); return Number(v); } return v;
+}
+const ruleConfig = window.TECHNOHOLIC_EVENT_RULES && window.TECHNOHOLIC_EVENT_RULES.config ? window.TECHNOHOLIC_EVENT_RULES.config : [];
+// Event -> rulebook mapping used by the bot: Devibes AI is the vibe coding / AI-agent
+// competition, Prompt4Planet is the poster (AI image generation) competition and
+// EcoHype is the reel making competition. Labels come from public/event-rules.js.
+const ruleLabels = ruleConfig.map(row => row.buttonLabel);
+const RULE_NAMES = ruleLabels.length ? ruleLabels : ['Devibes AI', 'Prompt4Planet', 'EcoHype'];
+const ruleSummary = ruleConfig.map(row => row.shortName + ' — ' + row.event + ' (' + row.rulebook + ')').join('; ');
+function ruleEventNames() { return RULE_NAMES.slice(); }
+function ruleEvent(name) { if (!rulebook) return null; return rulebook.find(String(name)); }
+function ruleLine(e) { return e.name + (e.shortName ? ' · ' + e.shortName : '') + ' — ' + e.rulesTitle; }
+function ruleDetails(e) { return [ruleLine(e), '', e.summary, '', ...e.meta.map(m => m.label + ': ' + m.value)].join('\n'); }
+function ruleDocument(e) {
+  const lines = [ruleLine(e), '', e.summary, ''];
+  e.sections.forEach((section, i) => {
+    lines.push((i + 1) + '. ' + section.title);
+    section.lines.forEach(line => lines.push('   • ' + line));
+    lines.push('');
+  });
+  if (e.notes && e.notes.length) lines.push(...e.notes, '');
+  lines.push('The organisers\' decision is final.');
+  return lines.join('\n').replace(/\n+$/, '');
+}
+function ruleAnswer(query, eventName) {
+  const scope = eventName ? eventName + ' ' + query : query;
+  const results = typeof ruleSearch === 'function' ? ruleSearch(scope, 4) : [];
+  if (!results.length) {
+    say('I could not find a rule that matches that. Try other words, or choose an event below to read its full rulebook. The organisers can confirm anything the rulebook does not cover.');
+    state = 'rulesMenu';
+    buttons([...ruleEventNames(), 'Main menu']);
+    return false;
+  }
+  const lines = ['Here is what the rulebook says:'];
+  results.forEach((result, i) => {
+    const owner = ruleEvent(result.eventName);
+    lines.push('', (i + 1) + '. ' + (owner ? owner.shortName + ' — ' : '') + result.eventName + ' · ' + result.sectionTitle, '   ' + result.line);
+  });
+  lines.push('', 'This is a direct quotation from the official rulebook. The organisers\' decision is final.');
+  say(lines.join('\n'));
+  state = 'rulesView';
+  buttons(['Ask another question', 'Main menu']);
+  return true;
+}
+function rulePrompt() {
+  state = 'rulesView';
+  say('Which event\'s rules do you need? Choose an event to read its full rulebook, or type your question — for example: how long should the reel be?');
+  buttons([...ruleEventNames(), 'Main menu']);
 }
 function next() {
   let missing=fields().find(k=>data[k] === undefined || data[k] === '');
@@ -89,15 +139,24 @@ function submitData() { return {...data, members: data.expo ? [data.name,...[2,3
 async function handle(raw) { if(busy) return; const value=raw.trim(); if(!value) return; say(value, true); input.value=''; buttons([]);
  try {
   if(value.toLowerCase()==='start over') { reset(); return; }
-  if(state==='menu') { const v=value.toLowerCase(); if(v==='register') {mode='register'; data={}; say('You can also provide several details as name: ...; email: ...; college: ...'); next();} else if(v==='event information') { state='info'; say('Which event would you like to know about?'); buttons(names); } else if(['check registration','update registration','cancel registration'].includes(v)) { mode=v.split(' ')[0]; state='id'; say('Please enter your private access code. Anyone with this code can manage your registration, so keep it secret.'); } else {say('Please choose an option.'); buttons(['Register','Event information','Check registration','Update registration','Cancel registration']);} return; }
-  if(state==='info') { const n=names.find(x=>x.toLowerCase()===value.toLowerCase()), e=events.find(x=>x.name===n); if(!n) {say('Please choose a listed event.'); buttons(names); return;} say(e ? [e.name, ...['description','date','time','venue','eligibility','status','deadline'].map(k=>k+': '+(e[k]||'not provided'))].join(' | ') : 'Official event information is not available yet.'); state='menu'; buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); return; }
-  if(state==='id') { busy=true; id=value; const r=await request({action:'lookup',id}); busy=false; if(mode==='check') {say('Registration: '+JSON.stringify(r)+'. Keep your access code private.'); state='menu'; buttons(['Register','Event information','Check registration','Update registration','Cancel registration']);} else if(mode==='cancel') {state='cancelConfirm'; say('Cancel your '+r.event+' registration'+(r.expo?' and Project Expo entry':'')+'?'); buttons(['Confirm cancellation','Start over']);} else {if(r.status!=='Confirmed') throw Error('This registration is not active.'); data={...r, head:r.expo ? true : undefined, size:r.members.length, member2:r.members[1], member3:r.members[2], member4:r.members[3]}; say('You can correct details before confirming. To change events, cancel and register again.'); next();} return; }
-  if(state==='cancelConfirm') {if(value.toLowerCase()!=='confirm cancellation') {say('Please confirm cancellation or start over.'); buttons(['Confirm cancellation','Start over']); return;} busy=true; await request({action:'cancel',id}); busy=false; say('Your registration has been cancelled.'); state='menu'; buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); return;}
+  if(state==='menu') { const v=value.toLowerCase(); if(v==='register') {mode='register'; data={}; say('You can also provide several details as name: ...; email: ...; college: ...'); next();} else if(v==='event information') { state='info'; say('Which event would you like to know about?'); buttons(names); } else if(v==='rules help' || v==='rules' || v==='rulebook' || v==='rulebooks') { say('These events each have an official rulebook: ' + (ruleSummary || 'Devibes AI (vibe coding), Prompt4Planet (poster) and EcoHype (reel making)') + '.'); rulePrompt(); } else if(['check registration','update registration','cancel registration'].includes(v)) { mode=v.split(' ')[0]; state='id'; say('Please enter your private access code. Anyone with this code can manage your registration, so keep it secret.'); } else if(value.length>3 && ruleSearch && ruleSearch(value, 1).length) { ruleAnswer(value); } else {say('Please choose an option.'); buttons(MENU);} return; }
+  if(state==='rulesMenu' || state==='rulesView') {
+    const chosen = ruleEvent(value);
+    if(value.toLowerCase()==='main menu') { state='menu'; say('What would you like to do?'); buttons(MENU); return; }
+    if(chosen) { say(ruleDocument(chosen)); state='rulesView'; buttons(['Ask another question', 'Main menu']); return; }
+    if(value.toLowerCase()==='ask another question') { rulePrompt(); return; }
+    ruleAnswer(value);
+    return;
+  }
+  if(state==='info') { const n=names.find(x=>x.toLowerCase()===value.toLowerCase()); if(!n) {say('Please choose a listed event.'); buttons(names); return;} const e=events.find(x=>x.name===n), ruled=ruleEvent(n); infoEventName=n; if(e) say([e.name, ...['description','date','time','venue','eligibility','status','deadline'].map(k=>k+': '+(e[k]||'not provided'))].join(' | ')); if(ruled) { if(!e) say(ruled.name + ' — ' + ruled.rulesTitle); say(ruleDetails(ruled)); state='infoRules'; buttons(['Read full rules','Main menu']); } else { if(!e) say('Official event information is not available yet.'); state='menu'; buttons(MENU); } return; }
+  if(state==='infoRules') { const v=value.toLowerCase(); if(v==='read full rules') { const ruled=infoEventName ? ruleEvent(infoEventName) : null; if(ruled) { say(ruleDocument(ruled)); state='rulesView'; buttons(['Ask another question','Main menu']); return; } say('That rulebook is not available here. Please ask the organisers.'); state='menu'; buttons(MENU); return; } if(v==='main menu') { state='menu'; say('What would you like to do?'); buttons(MENU); return; } ruleAnswer(value); return; }
+  if(state==='id') { busy=true; id=value; const r=await request({action:'lookup',id}); busy=false; if(mode==='check') {say('Registration: '+JSON.stringify(r)+'. Keep your access code private.'); state='menu'; buttons(MENU);} else if(mode==='cancel') {state='cancelConfirm'; say('Cancel your '+r.event+' registration'+(r.expo?' and Project Expo entry':'')+'?'); buttons(['Confirm cancellation','Start over']);} else {if(r.status!=='Confirmed') throw Error('This registration is not active.'); data={...r, head:r.expo ? true : undefined, size:r.members.length, member2:r.members[1], member3:r.members[2], member4:r.members[3]}; say('You can correct details before confirming. To change events, cancel and register again.'); next();} return; }
+  if(state==='cancelConfirm') {if(value.toLowerCase()!=='confirm cancellation') {say('Please confirm cancellation or start over.'); buttons(['Confirm cancellation','Start over']); return;} busy=true; await request({action:'cancel',id}); busy=false; say('Your registration has been cancelled.'); state='menu'; buttons(MENU); return;}
   if(state==='confirm' && value.toLowerCase()==='change college') { state='college'; showCollegeSelect(true); say('Please select your college from the list.'); buttons(['Start over']); return; }
   if(state==='confirm' && value.toLowerCase()==='change team') { delete data.size; delete data.member2; delete data.member3; delete data.member4; say('Let’s update your team members.'); next(); return; }
   if(/^member[234]$/.test(state) && value.toLowerCase()==='done') { data.size=memberCount(); next(); return; }
-  if(state==='confirm' && value.toLowerCase()==='confirm') { busy=true; const r=await request({action:mode==='update'?'update':'register', id, data:submitData()}); busy=false; say(mode==='update'?'Your update was saved.':'Registration confirmed. Registration ID: '+r.id+'. '+(r.accessCode ? 'Private access code: '+r.accessCode+'. Keep it safe; you need it to check, update or cancel your registration.' : 'Keep this ID private; you need it to check, update or cancel your registration.')); state='menu'; buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); return; }
+  if(state==='confirm' && value.toLowerCase()==='confirm') { busy=true; const r=await request({action:mode==='update'?'update':'register', id, data:submitData()}); busy=false; say(mode==='update'?'Your update was saved.':'Registration confirmed. Registration ID: '+r.id+'. '+(r.accessCode ? 'Private access code: '+r.accessCode+'. Keep it safe; you need it to check, update or cancel your registration.' : 'Keep this ID private; you need it to check, update or cancel your registration.')); state='menu'; buttons(MENU); return; }
   if(!applyPairs(value)) { if(state==='confirm') {say('Use a correction like "year: Second year", choose Change college, or choose Confirm.'); buttons(reviewButtons()); return;} data[state]=validate(state,value); } if(data.expo && data.size===undefined && !memberPrompt()) data.size=memberCount(); next();
- } catch(e) {busy=false; fail(e.message || 'Something went wrong. Please try again.'); if(state==='confirm') buttons(reviewButtons()); else if(state==='menu') buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); else if(state==='id') buttons(['Start over']); else if(state==='cancelConfirm') buttons(['Confirm cancellation','Start over']); else buttons(state==='event'?names:(state==='expo'||state==='head')?['Yes','No']:/^member[234]$/.test(state)?['Done','Start over']:[]); }
+ } catch(e) {busy=false; fail(e.message || 'Something went wrong. Please try again.'); if(state==='confirm') buttons(reviewButtons()); else if(state==='menu') buttons(MENU); else if(state==='id') buttons(['Start over']); else if(state==='cancelConfirm') buttons(['Confirm cancellation','Start over']); else if(state==='rulesView'||state==='rulesMenu') buttons(['Ask another question','Main menu']); else if(state==='infoRules') buttons(['Read full rules','Main menu']); else buttons(state==='event'?names:(state==='expo'||state==='head')?['Yes','No']:/^member[234]$/.test(state)?['Done','Start over']:[]); }
 }
 form.addEventListener('submit', e=>{e.preventDefault(); handle(state === 'college' ? collegeSelect.value : input.value);}); document.querySelector('#reset-chat').onclick=reset; document.querySelector('#theme-toggle').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='light'?'dark':'light';}; reset(); loadEvents();
