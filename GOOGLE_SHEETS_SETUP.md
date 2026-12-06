@@ -1,94 +1,23 @@
-# Google Sheets sync — setup guide
+# Registration database setup
 
-Every registration made through the website bot is automatically appended as a
-row in a Google Sheet, so organisers see all registrations in one place —
-even though each visitor's browser is separate.
+The database is the existing [Technoholic 6.0 — Registrations](https://docs.google.com/spreadsheets/d/1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI/edit). The original `Registrations` tab is preserved alongside the three updated tabs. Legacy entries are not migrated: some required fields were not collected by the old system. Restrict access to organisers: the sheets contain personal data and registration IDs grant access to records.
 
-```
-Student's browser  ──POST──▶  Apps Script Web App  ──▶  Google Sheet
-                     (registration-bot.html)      (Code.gs)      (Registrations tab)
-```
+## Required before opening registration
 
-The sheet is already created for you:
+1. In **Events**, fill the official details for all four existing event rows. Keep the exact headers and event names. Set `Registration_Status` to `Open` only when ready; enter a positive integer `Maximum_Participants` and a valid future `Registration_Deadline` (include a time and timezone, or use a Sheets date/time in the spreadsheet timezone). Missing, invalid, expired or full events fail closed. Fill description, date, time, venue and eligibility with verified information. Event information is public through the API, so do not put private information there.
+2. For a single-person Project Expo entry, put the exact text `Individual projects permitted` on its own line in the Project Expo Eligibility cell. Otherwise, individual entries are rejected. The head submits the whole team, up to four including the head. Capacity for Project Expo counts teams; other capacities count individual entries. A student choosing another event and answering Yes to Project Expo consumes one entry in each.
+3. In the existing spreadsheet select **Extensions → Apps Script**, replace the script with `google-apps-script/Code.gs`, save and deploy as a **Web app**, executing as the sheet owner and accessible to anyone. Authorise it as prompted. This deployment must be bound to the existing spreadsheet. Do not use the old deployment unchanged; it implements a different API. The repository cannot deploy an Apps Script with the Sheets connector.
+4. Paste the deployment's `/exec` URL into `WEB_APP_URL` in `public/google-sheets-config.js`, build and deploy the website. Until then the chat fails closed; it never pretends a local entry is registered. Redeploy the Apps Script as a new version after future server changes.
+5. Test with an organiser-controlled registration: check duplicate rejection, team sizes, capacity, update, cancellation and counts. Cancel the test entry afterwards. Confirm direct editor access is limited and that the site's hosting is HTTPS.
 
-- **Technoholic 6.0 — Registrations**
-  https://docs.google.com/spreadsheets/d/1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI/edit
-- Tab: `Registrations` — columns: Registration ID, Name / Team Leader, Email,
-  College, Event, Phone Number, Team Members, Source, Registered At.
+## Operations and security
 
-The website cannot write to Google Sheets directly (that needs a Google
-login), so a tiny Apps Script sits in between. It takes about 5 minutes to
-deploy, once.
+The chat displays a long, private registration ID after a confirmed write. This ID is a **bearer credential**: anyone who has it can read, change or cancel that entry. Ask students to save it securely. There is no email verification, rate limiting, account login, or recovery flow; organisers must verify identity independently before assisting with lost IDs. Never publish the sheet or IDs. For production with stronger privacy, implement verified identity, abuse protection and a private server before opening registration.
 
-## Step 1 — Open the Apps Script editor
+The Apps Script serializes its own writes with a script lock and checks active email/event duplicates and live counts under the lock. Manual edits, a second script deployment/project, or other writers bypass that lock and can create conflicts. Use one deployment and restrict edits while registration is open. The API uses `Confirmed`, `Cancelled`, and `Incomplete` statuses; incomplete rows require organiser review and are not counted. Counts are recalculated after writes, not maintained by spreadsheet formulas. If a write fails or times out, students should contact organisers rather than resubmit blindly; check and reconcile both sheets and the Events counts. Partial update/cancellation failures can require manual reconciliation. Keep backups and review access regularly.
 
-1. Open the spreadsheet above.
-2. Menu: **Extensions → Apps Script**. (This opens a script bound to this
-   sheet, so it can write to it without extra permissions.)
-3. Delete whatever is in `Code.gs` and paste the full contents of
-   [`google-apps-script/Code.gs`](google-apps-script/Code.gs).
-4. Save (Ctrl/Cmd + S). Name the project `Technoholic Sheets Receiver`.
+Event changes require cancelling and making a new registration. Other details and the team can be updated with the private ID. The assistant requires confirmation before registering or cancelling. Google Sheets is the source of truth; browser-local legacy records and the old sync endpoint are not used by the new chat.
 
-## Step 2 — Deploy as a Web App
+The API treats entries in the preserved `Registrations` tab as active for duplicate checks and capacity **only when the event name matches a current event** (case-insensitive). Old event names are not assumed to be equivalent to current names. Legacy records cannot be managed using the new chat; organisers must verify identity and handle them manually. Review the legacy records and event mappings before opening registrations. Avoid running the old writer at the same time: its writes bypass the new lock and may invalidate counts or duplicate checks.
 
-1. **Deploy → New deployment** (type: *Web app*).
-2. **Execute as:** *Me* (your Google account).
-3. **Who has access:** *Anyone* — this is required, because students submit
-   from their own browsers without signing in.
-4. Click **Deploy**, authorise when Google asks (it will warn the app is
-   unverified — click **Advanced → Go to project (unsafe)** → **Allow**).
-5. Copy the **Web App URL**. It looks like:
-   `https://script.google.com/macros/s/AKfycb.../exec`
-
-> Redeploying later (after editing `Code.gs`)? Use **Deploy → Manage
-> deployments → Edit → New version** so the URL stays the same.
-
-## Step 3 — Connect the website
-
-Paste the Web App URL into **one** of these (first match wins):
-
-1. **Admin dashboard (no redeploy):** open the site → type `/admin` in the
-   chat → unlock → *Google Sheets sync* panel → paste the URL → **Save &
-   test**. This saves it on that device only.
-2. **Config file (every visitor):** edit
-   [`public/google-sheets-config.js`](public/google-sheets-config.js) and set
-   `WEB_APP_URL` to the URL, then commit + push. This is the one to use for
-   the live site.
-3. **URL parameter (testing):** open
-   `registration-bot.html?sheetsUrl=<web-app-url>`.
-
-The dashboard panel shows the connection state, a **Sync all registrations**
-button (pushes every locally stored record — safe to re-run, duplicates are
-skipped by Registration ID), and an **Open spreadsheet** link.
-
-## How syncing behaves
-
-- Each completed registration is sent to the sheet immediately. The student
-  sees "Saved ✓ · Sent to Google Sheets" (or "sync queued" if offline).
-- If the network fails, the record is queued on the device (encrypted) and
-  retried automatically on the next visit and whenever the browser comes
-  back online.
-- Deleting a registration in the admin dashboard also removes its row from
-  the sheet (best-effort).
-- The local encrypted browser store and CSV export keep working exactly as
-  before — Sheets is an additional copy, not a replacement.
-
-## Optional: shared secret
-
-To stop random people spamming the sheet with the Web App URL:
-
-1. In the Apps Script editor: **Project Settings → Script properties** →
-   add `SHEETS_SECRET` with a random value (e.g. `technoholic-2026-xxxx`).
-2. Put the same value in `SECRET` in `public/google-sheets-config.js`
-   (or the admin dashboard override). Keep the real value out of public
-   commits if you care — the URL alone is already hard to guess.
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| Dashboard says "Not connected" | Paste the Web App URL (Step 3) and click **Save & test**. |
-| "Save & test" fails | Open the Web App URL in a browser tab — you should see `{"ok":true,...}`. If you see a Google sign-in page, the deployment's access is not *Anyone*. If you see an error page, redeploy with **New version**. |
-| Registrations save locally but never reach the sheet | Check the sheet's **Extensions → Apps Script → Executions** log for errors. Common cause: the script was deployed *before* pasting `Code.gs`, or the sheet tab was renamed (it must be `Registrations`). |
-| Duplicate rows | Should not happen — rows are de-duplicated by Registration ID. If you see them, the old script version is still deployed; redeploy with **New version**. |
-| Sheet shows old columns | The script adds headers automatically on first write. If the tab already has different headers, clear row 1 and let the script recreate them. |
+**Legacy header needs review:** during setup, `Registrations!A1` changed from `Registration ID` to a registration-like value while no change to that tab was requested. The new API deliberately fails closed if the legacy headers do not match. An organiser should investigate concurrent legacy writers and restore the correct header only after checking whether any data was overwritten; do not discard possible registration data. Stop the old writer before bringing the updated service online.

@@ -57,7 +57,7 @@ export default function ChatWidget({ open, onOpenChange, registrationRequest = 0
               key={frameUrl}
               className="chat-portal__frame"
               src={frameUrl}
-              title="Technoholic registration chatbot and admin dashboard"
+              title="Technoholic registration chat"
               loading="eager"
               referrerPolicy="no-referrer"
             />
