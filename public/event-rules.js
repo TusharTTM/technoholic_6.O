@@ -19,10 +19,48 @@
     tagline: 'Recode the future, Rebuild the planet.',
   };
 
+  /*
+   * Registration event ⇄ rulebook mapping. This is the bot's config: one row
+   * per competition, in registration order. `ruleId` is the key the site and
+   * the chat use, `shortName` is the printed event name from the rulebook and
+   * `buttonLabel` is what the registration chat shows and accepts.
+   */
+  var CONFIG = [
+    {
+      event: 'Devibes AI',
+      ruleId: 'devibes-ai',
+      shortName: 'Vibe coding',
+      buttonLabel: 'Devibes AI · Vibe coding',
+      rulebook: 'Vibe Coding Competition',
+      file: 'RulebookofVibecodingg.pdf',
+      asks: ['vibe coding', 'vibecoding', 'vibe', 'devibe', 'devibes', 'devibes ai', 'ai agent'],
+    },
+    {
+      event: 'Prompt4Planet',
+      ruleId: 'prompt4planet',
+      shortName: 'Poster · AI image',
+      buttonLabel: 'Prompt4Planet · Poster',
+      rulebook: 'AI Image Generation Competition',
+      file: 'Rule for poster event.pdf',
+      asks: ['poster', 'poster event', 'poster making', 'prompt for planet', 'prompt4planet', 'ai image generation'],
+    },
+    {
+      event: 'EcoHype',
+      ruleId: 'ecohype',
+      shortName: 'Reel making',
+      buttonLabel: 'EcoHype · Reel',
+      rulebook: 'Reel Making Competition',
+      file: 'Rule book for reel event.pdf',
+      asks: ['reel', 'reel event', 'reel making', 'reel making competition', 'ecohype', 'eco hype'],
+    },
+  ];
+
   var EVENTS = [
     {
       id: 'devibes-ai',
       name: 'Devibes AI',
+      shortName: 'Vibe coding',
+      buttonLabel: 'Devibes AI · Vibe coding',
       aliases: ['vibe coding', 'vibe coding competition', 'devibes', 'devibes ai', 'coding', 'ai agent', 'ai agents'],
       rulesTitle: 'Vibe Coding Competition',
       summary:
@@ -111,6 +149,8 @@
     {
       id: 'prompt4planet',
       name: 'Prompt4Planet',
+      shortName: 'Poster · AI image',
+      buttonLabel: 'Prompt4Planet · Poster',
       aliases: ['prompt4planet', 'prompt 4 planet', 'poster', 'poster making', 'poster competition', 'ai image generation', 'image generation', 'image', 'sankalp'],
       rulesTitle: 'AI Image Generation Competition',
       summary:
@@ -203,6 +243,8 @@
     {
       id: 'ecohype',
       name: 'EcoHype',
+      shortName: 'Reel making',
+      buttonLabel: 'EcoHype · Reel',
       aliases: ['ecohype', 'eco hype', 'reel', 'reel making', 'reel making competition', 'video', 'short video'],
       rulesTitle: 'Reel Making Competition',
       summary:
@@ -586,19 +628,37 @@
     return lines;
   }
 
+  /*
+   * Resolve anything a student might call an event to its rulebook: the event
+   * name ("Prompt4Planet"), the printed rulebook name ("AI Image Generation
+   * Competition"), the short form ("poster", "reel", "vibe coding") or the
+   * chat button label ("EcoHype · Reel").
+   */
+  function namesFor(event) {
+    var config = CONFIG.filter(function (row) {
+      return row.ruleId === event.id;
+    })[0];
+    var names = [event.id, event.name, event.rulesTitle, event.shortName, event.buttonLabel];
+    if (config) names = names.concat([config.event, config.rulebook, config.shortName, config.buttonLabel], config.asks || []);
+    return names.concat(event.aliases || []).filter(Boolean);
+  }
+
   function find(id) {
     var wanted = normaliseLine(id);
+    if (!wanted) return null;
     return EVENTS.filter(function (event) {
-      return event.id === id || normaliseLine(event.name) === wanted || (event.aliases || []).some(function (alias) {
-        return normaliseLine(alias) === wanted;
+      return namesFor(event).some(function (name) {
+        return normaliseLine(name) === wanted;
       });
     })[0] || null;
   }
 
   window.TECHNOHOLIC_EVENT_RULES = {
     theme: THEME,
+    config: CONFIG,
     events: EVENTS,
     find: find,
+    namesFor: namesFor,
     allRuleLines: ruleLines,
     normaliseLine: normaliseLine,
   };

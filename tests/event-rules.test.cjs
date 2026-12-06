@@ -34,6 +34,31 @@ test('every published rulebook is transcribed with its details', () => {
   assert.ok(reel.sections.some(section => section.id === 'evaluation'));
 });
 
+test('the bot maps each registration event to its rulebook', () => {
+  const window = loadRules();
+  const rules = window.TECHNOHOLIC_EVENT_RULES;
+  assert.deepEqual(
+    Array.from(rules.config, row => [row.event, row.ruleId, row.rulebook]),
+    [
+      ['Devibes AI', 'devibes-ai', 'Vibe Coding Competition'],
+      ['Prompt4Planet', 'prompt4planet', 'AI Image Generation Competition'],
+      ['EcoHype', 'ecohype', 'Reel Making Competition'],
+    ],
+  );
+
+  // The bot accepts the event name, the plain-language name and the chat label.
+  for (const said of ['Devibes AI', 'vibe coding', 'Devibe', 'Devibes AI · Vibe coding']) {
+    assert.equal(rules.find(said).id, 'devibes-ai', said);
+  }
+  for (const said of ['Prompt4Planet', 'poster', 'poster event', 'Prompt for planet', 'Prompt4Planet · Poster']) {
+    assert.equal(rules.find(said).id, 'prompt4planet', said);
+  }
+  for (const said of ['EcoHype', 'reel', 'reel event', 'EcoHype · Reel']) {
+    assert.equal(rules.find(said).id, 'ecohype', said);
+  }
+  assert.equal(rules.find('Project Expo'), null);
+});
+
 test('rule questions return the matching rulebook line', () => {
   const window = loadRules();
   const search = window.TECHNOHOLIC_RULES_SEARCH;

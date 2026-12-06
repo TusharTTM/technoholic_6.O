@@ -40,13 +40,32 @@ test('the menu offers rules help and the rulebooks are reachable', async () => {
 
   await vm.runInContext("handle('Rules help')", context);
   assert.equal(vm.runInContext('state', context), 'rulesView');
-  assert.deepEqual(Array.from(quickReplies()), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Main menu']);
+  assert.deepEqual(Array.from(quickReplies()), [
+    'Devibes AI · Vibe coding', 'Prompt4Planet · Poster', 'EcoHype · Reel', 'Main menu',
+  ]);
 
-  await vm.runInContext("handle('EcoHype')", context);
+  await vm.runInContext("handle('EcoHype · Reel')", context);
   const text = (await vm.runInContext('messages.children.map(r => r.children[0].textContent).join("\\n")', context));
   assert.match(text, /Reel Making Competition/);
   assert.match(text, /30–50 seconds/);
   assert.match(text, /RegistrationNo_CollegeName/);
+});
+
+test('an event can be named the way students say it: vibe coding, poster, reel', async () => {
+  const { context } = setup();
+  for (const [said, expected] of [
+    ['vibe coding', /Vibe Coding Competition/],
+    ['poster', /AI Image Generation Competition/],
+    ['reel', /Reel Making Competition/],
+    ['Devibes AI · Vibe coding', /Vibe Coding Competition/],
+  ]) {
+    await vm.runInContext("handle('Rules help')", context);
+    await vm.runInContext('handle(' + JSON.stringify(said) + ')', context);
+    const text = await vm.runInContext('messages.children.at(-1).children[0].textContent', context);
+    assert.match(text, expected, said);
+    assert.equal(vm.runInContext('state', context), 'rulesView');
+    await vm.runInContext("handle('Main menu')", context);
+  }
 });
 
 test('a free-text rule question is answered from the rulebook', async () => {

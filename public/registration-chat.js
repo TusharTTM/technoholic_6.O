@@ -68,11 +68,19 @@ function validate(key, raw) { const v=String(raw).trim(); if(!v || v.length>200)
   if(key==='expo') { if(!/^(yes|no)$/i.test(v)) throw Error('Please answer Yes or No.'); if(data.event==='Project Expo' && /^no$/i.test(v)) throw Error('Project Expo participation must be Yes when Project Expo is selected.'); return /^yes$/i.test(v); }
   if(key==='size') { if(!/^[1-4]$/.test(v)) throw Error('Project Expo allows a maximum of 4 members per team, including the Team Head. Please provide the correct team details.'); return Number(v); } return v;
 }
-function ruleEventNames() { return rulebook ? rulebook.events.map(e => e.name) : []; }
-function ruleEvent(name) { if (!rulebook) return null; const wanted = String(name).toLowerCase(); return rulebook.events.find(e => e.name.toLowerCase() === wanted || (e.aliases || []).includes(wanted)) || null; }
-function ruleDetails(e) { return [e.name + ' — ' + e.rulesTitle, '', e.summary, '', ...e.meta.map(m => m.label + ': ' + m.value)].join('\n'); }
+const ruleConfig = window.TECHNOHOLIC_EVENT_RULES && window.TECHNOHOLIC_EVENT_RULES.config ? window.TECHNOHOLIC_EVENT_RULES.config : [];
+// Event -> rulebook mapping used by the bot: Devibes AI is the vibe coding / AI-agent
+// competition, Prompt4Planet is the poster (AI image generation) competition and
+// EcoHype is the reel making competition. Labels come from public/event-rules.js.
+const ruleLabels = ruleConfig.map(row => row.buttonLabel);
+const RULE_NAMES = ruleLabels.length ? ruleLabels : ['Devibes AI', 'Prompt4Planet', 'EcoHype'];
+const ruleSummary = ruleConfig.map(row => row.shortName + ' — ' + row.event + ' (' + row.rulebook + ')').join('; ');
+function ruleEventNames() { return RULE_NAMES.slice(); }
+function ruleEvent(name) { if (!rulebook) return null; return rulebook.find(String(name)); }
+function ruleLine(e) { return e.name + (e.shortName ? ' · ' + e.shortName : '') + ' — ' + e.rulesTitle; }
+function ruleDetails(e) { return [ruleLine(e), '', e.summary, '', ...e.meta.map(m => m.label + ': ' + m.value)].join('\n'); }
 function ruleDocument(e) {
-  const lines = [e.name + ' — ' + e.rulesTitle, '', e.summary, ''];
+  const lines = [ruleLine(e), '', e.summary, ''];
   e.sections.forEach((section, i) => {
     lines.push((i + 1) + '. ' + section.title);
     section.lines.forEach(line => lines.push('   • ' + line));
@@ -93,7 +101,8 @@ function ruleAnswer(query, eventName) {
   }
   const lines = ['Here is what the rulebook says:'];
   results.forEach((result, i) => {
-    lines.push('', (i + 1) + '. ' + result.eventName + ' · ' + result.sectionTitle, '   ' + result.line);
+    const owner = ruleEvent(result.eventName);
+    lines.push('', (i + 1) + '. ' + (owner ? owner.shortName + ' — ' : '') + result.eventName + ' · ' + result.sectionTitle, '   ' + result.line);
   });
   lines.push('', 'This is a direct quotation from the official rulebook. The organisers\' decision is final.');
   say(lines.join('\n'));
@@ -130,7 +139,7 @@ function submitData() { return {...data, members: data.expo ? [data.name,...[2,3
 async function handle(raw) { if(busy) return; const value=raw.trim(); if(!value) return; say(value, true); input.value=''; buttons([]);
  try {
   if(value.toLowerCase()==='start over') { reset(); return; }
-  if(state==='menu') { const v=value.toLowerCase(); if(v==='register') {mode='register'; data={}; say('You can also provide several details as name: ...; email: ...; college: ...'); next();} else if(v==='event information') { state='info'; say('Which event would you like to know about?'); buttons(names); } else if(v==='rules help' || v==='rules' || v==='rulebook' || v==='rulebooks') { say('The official rulebooks are published for Devibes AI (vibe coding), Prompt4Planet (AI image generation) and EcoHype (reel making).'); rulePrompt(); } else if(['check registration','update registration','cancel registration'].includes(v)) { mode=v.split(' ')[0]; state='id'; say('Please enter your private access code. Anyone with this code can manage your registration, so keep it secret.'); } else if(value.length>3 && ruleSearch && ruleSearch(value, 1).length) { ruleAnswer(value); } else {say('Please choose an option.'); buttons(MENU);} return; }
+  if(state==='menu') { const v=value.toLowerCase(); if(v==='register') {mode='register'; data={}; say('You can also provide several details as name: ...; email: ...; college: ...'); next();} else if(v==='event information') { state='info'; say('Which event would you like to know about?'); buttons(names); } else if(v==='rules help' || v==='rules' || v==='rulebook' || v==='rulebooks') { say('These events each have an official rulebook: ' + (ruleSummary || 'Devibes AI (vibe coding), Prompt4Planet (poster) and EcoHype (reel making)') + '.'); rulePrompt(); } else if(['check registration','update registration','cancel registration'].includes(v)) { mode=v.split(' ')[0]; state='id'; say('Please enter your private access code. Anyone with this code can manage your registration, so keep it secret.'); } else if(value.length>3 && ruleSearch && ruleSearch(value, 1).length) { ruleAnswer(value); } else {say('Please choose an option.'); buttons(MENU);} return; }
   if(state==='rulesMenu' || state==='rulesView') {
     const chosen = ruleEvent(value);
     if(value.toLowerCase()==='main menu') { state='menu'; say('What would you like to do?'); buttons(MENU); return; }

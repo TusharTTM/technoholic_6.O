@@ -166,7 +166,7 @@ export default function Rulebook({ open, onOpenChange, initialEvent }) {
               }}
             >
               <span className="rulebook__tab-name">{event.name}</span>
-              <span className="rulebook__tab-event">{event.rulesTitle}</span>
+              <span className="rulebook__tab-event">{event.shortName || event.rulesTitle}</span>
             </button>
           ))}
         </div>
