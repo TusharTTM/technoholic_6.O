@@ -28,6 +28,11 @@ The chat accepts the event name, the plain-language name in either column or the
 
 When a rulebook is revised, edit only `public/event-rules.js` — the dialog and the chat update together. Keep the wording faithful to the issued document; the search tool (`window.TECHNOHOLIC_RULES_SEARCH`) only quotes existing rule lines and never invents a rule. `npm test` checks that every rulebook is present and that common questions resolve to the right line.
 
+**Registration is currently not connected**: `WEB_APP_URL` in
+`public/google-sheets-config.js` is empty until the new Apps Script is deployed, so the
+chat shows the steps and the rulebooks but refuses to save and never issues an ID. Set it
+when the spreadsheet is ready (see [GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md)).
+
 The chat follows the organisers' *Registration Chatbot — System Instructions*: it asks
 one question at a time, never asks Student/Teacher, collects Degree/Junior college type
 before showing the official college list, lets students pick several events or "No Event",

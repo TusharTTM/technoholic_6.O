@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 
 /* Drives public/registration-chat.js with a stub DOM and a scripted backend. */
-function setup(backend = {}) {
+function setup(backend = {}, options = {}) {
   function element() {
     return {
       children: [], value: '', hidden: false, disabled: false, required: false,
@@ -33,7 +33,7 @@ function setup(backend = {}) {
     const result = handler ? handler(payload) : { ok: true, result: {} };
     return { ok: true, json: async () => result };
   };
-  const window = { TECHNOHOLIC_SHEETS_CONFIG: { WEB_APP_URL: 'https://example.test/exec' }, fetch };
+  const window = { TECHNOHOLIC_SHEETS_CONFIG: { WEB_APP_URL: options.offline ? '' : 'https://example.test/exec' }, fetch };
   window.self = window.top = window;
   const context = vm.createContext({ window, document, console, fetch });
   for (const file of ['public/event-rules.js', 'public/colleges.js', 'public/registration-chat.js']) {
@@ -262,4 +262,33 @@ test('unknown answers get the confirmed-information fallback, never invented fac
   await send('FAQ / Help');
   await send('xyzzy plugh');
   assert.match(lastSaid(), /I'm sorry, I don't have confirmed information about that yet\. Please contact the TECHNOHOLIC 6\.O organizing team\./);
+});
+
+test('without the sheets backend the bot shows steps but never saves or invents IDs', async () => {
+  const { send, context, transcript, elements } = setup({}, { offline: true });
+  await send('Register for the Fest');
+  assert.match(transcript(), /cannot save anything/);
+  assert.match(elements['#bot-status'].textContent, /Not connected/);
+  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
+  assert.equal(vm.runInContext('state', context), 'confirm');
+  await send('Confirm registration');
+  assert.match(transcript(), /not connected.*Nothing has been saved and no event ID has been issued/s);
+  assert.doesNotMatch(transcript(), /confirmed! 🎉/);
+  assert.doesNotMatch(transcript(), /• EcoHype: E\d/);
+
+  await send('Check registration');
+  await send('c'.repeat(64));
+  assert.match(transcript(), /not connected yet, so nothing can be saved/);
+  assert.match(transcript(), /Nothing has been changed/);
+});
+
+test('without the sheets backend the rulebooks still answer questions', async () => {
+  const { send, transcript } = setup({}, { offline: true });
+  await send('Event Information');
+  await send('Prompt4Planet');
+  assert.match(transcript(), /only show the official rulebook details below/);
+  assert.match(transcript(), /AI Image Generation Competition/);
+  await send('Read full rules');
+  assert.match(transcript(), /Image requirements/);
+  assert.match(transcript(), /Aspect ratio: 3:4/);
 });

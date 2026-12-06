@@ -363,8 +363,9 @@ function applyPairs(message) {
 
 /* -------------------------------------------------------------------- submit */
 
+const NOT_CONNECTED = 'Registration is not connected yet, so nothing can be saved. Please contact the TECHNOHOLIC 6.O organizing team.';
 async function request(payload) {
-  if (!url) throw Error('Registration is not connected yet. Please contact the organisers.');
+  if (!url) throw Error(NOT_CONNECTED);
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
   if (!response.ok) throw Error('The service could not be reached. Please contact the organisers.');
   const result = await response.json();
@@ -429,6 +430,7 @@ async function handle(raw) {
         mode = 'register';
         data = { events: null, expo: null };
         hideCollegePicker();
+        if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
         say("Let's collect your details. You can also send several at once, like name: ...; email: ...");
         askNext();
       } else if (lower === 'event information' || lower === '2') {
@@ -461,6 +463,7 @@ async function handle(raw) {
       const official = events.find(entry => entry.name === chosen);
       const ruled = ruleEvent(chosen);
       infoEventName = chosen;
+      if (!url) say('The live event status is not connected yet, so I can only show the official rulebook details below.');
       if (official && (official.description || official.date || official.venue)) {
         say([chosen, ...['description', 'date', 'time', 'venue', 'eligibility', 'status', 'deadline'].map(key => key + ': ' + (official[key] || 'not provided'))].join('\n'));
       }
@@ -499,6 +502,7 @@ async function handle(raw) {
     }
 
     if (state === 'id') {
+      if (!url) { say(NOT_CONNECTED + ' Nothing has been changed.'); backToMenu(); return; }
       busy = true;
       code = value;
       const result = await request({ action: 'lookup', id: code });
@@ -589,6 +593,12 @@ async function handle(raw) {
         return;
       }
       if (lower === 'confirm registration' || lower === 'confirm') {
+        if (!url) {
+          say('I can\'t save your registration yet because the registration system is not connected. Nothing has been saved and no event ID has been issued. Please contact the TECHNOHOLIC 6.O organizing team, or come back once registration opens.');
+          buttons(['Main menu']);
+          state = 'menu';
+          return;
+        }
         busy = true;
         const result = await request({ action: mode === 'update' ? 'update' : 'register', id: code, data: submitPayload() });
         busy = false;
