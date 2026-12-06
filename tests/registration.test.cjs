@@ -19,7 +19,7 @@ function setup() {
 }
 const student=(email='alice@example.com',event='Devibes AI',expo=false)=>({name:'Alice Smith',email,college:'College',year:'Second',stream:'Science',event,expo,head:true,project:'A project',members:['Alice Smith','Bob']});
 test('registration, duplicate, lookup, update, cancel and counts',()=>{
-  const {post,sheets}=setup(); const a=post('register',{data:student()}); assert.equal(a.ok,true); assert.equal(a.result.status,'Confirmed'); const id=a.result.id; assert.equal(id.length,64); assert.equal(sheets.Events.rows[1][9],1); assert.equal(sheets.Events.rows[1][10],1);
+  const {post,sheets}=setup(); const a=post('register',{data:student()}); assert.equal(a.ok,true); assert.equal(a.result.status,'Confirmed'); const id=a.result.accessCode; assert.equal(a.result.id,'D6001'); assert.equal(id.length,64); assert.equal(sheets.Events.rows[1][9],1); assert.equal(sheets.Events.rows[1][10],1);
   assert.equal(post('register',{data:student()}).ok,false); assert.equal(post('lookup',{id}).result.name,'Alice Smith'); assert.equal(post('lookup',{id:'bad'}).ok,false);
   assert.equal(post('update',{id,data:{college:'New College'}}).ok,true); assert.equal(post('lookup',{id}).result.college,'New College');
   assert.equal(post('cancel',{id}).ok,true); assert.equal(post('lookup',{id}).result.status,'Cancelled'); assert.equal(sheets.Events.rows[1][9],0); assert.equal(post('cancel',{id}).ok,false);
@@ -28,7 +28,7 @@ test('expo team limits, head, linked rows and counts',()=>{
   const {post,sheets}=setup(); const d=student('a@b.co','EcoHype',true);
   assert.equal(post('register',{data:{...d,head:false}}).ok,false); assert.equal(post('register',{data:{...d,members:['Alice Smith','B','C','D','E']}}).ok,false); assert.equal(post('register',{data:{...d,members:['Alice Smith','Alice Smith']}}).ok,false);
   const a=post('register',{data:d}); assert.equal(a.ok,true); assert.equal(sheets['Project Expo'].rows[1][1],a.result.id); assert.equal(sheets['Project Expo'].rows[1][6],2); assert.equal(sheets['Project Expo'].rows[1][7],'Alice Smith'); assert.equal(sheets['Project Expo'].rows[1][9],''); assert.equal(sheets.Events.rows[3][9],1); assert.equal(sheets.Events.rows[4][9],1);
-  assert.equal(post('register',{data:{...d,event:'Project Expo'}}).ok,false); assert.equal(post('cancel',{id:a.result.id}).ok,true); assert.equal(sheets.Events.rows[4][9],0);
+  assert.equal(post('register',{data:{...d,event:'Project Expo'}}).ok,false); assert.equal(post('cancel',{id:a.result.accessCode}).ok,true); assert.equal(sheets.Events.rows[4][9],0);
 });
 test('blank capacity allows registrations but invalid limits fail closed',()=>{
   const {post,sheets}=setup(); const event=sheets.Events.rows[1]; event[8]='';
@@ -45,4 +45,10 @@ test('legacy registrations are preserved and counted for matching events',()=>{
  const result=post('register',{data:student('new@example.com','Project Expo',true)}); assert.equal(result.ok,true);
  assert.equal(sheets.Events.rows[4][9],2); assert.equal(post('register',{data:student('third@example.com','Project Expo',true)}).ok,false);
  assert.equal(sheets.Registrations.rows.length,2);
+});
+
+test('short IDs use event prefixes and never grant access',()=>{
+ const {post,sheets}=setup(); sheets.Events.rows[2][8]=''; sheets.Events.rows[4][8]='';
+ const a=post('register',{data:student('one@b.co','Prompt4Planet')}); const b=post('register',{data:student('two@b.co','Project Expo',true)});
+ assert.equal(a.result.id,'P6001'); assert.equal(b.result.id,'T6001'); assert.equal(post('lookup',{id:a.result.id}).ok,false); assert.equal(post('lookup',{id:a.result.accessCode}).ok,true);
 });
