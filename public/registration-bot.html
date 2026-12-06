@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#123b17" />
   <title>Technoholic 6.O | Registration Bot & Student Database</title>
+  <script src="google-sheets-config.js"></script>
   <!-- Visual direction adapted from unslop by Damir Sokolovsky, CC BY 4.0: https://github.com/heydamir/unslop -->
   <style>
     :root {
@@ -255,6 +256,28 @@
     .local-note { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 12px 0 0 12px; border-top: 1px solid var(--line); color: var(--secondary); font-size: 13px; }
     .local-note .note-mark { width: 8px; height: 8px; flex: 0 0 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
     .local-note strong { color: var(--text); font-weight: 500; }
+    .sync-panel { margin: 16px 24px 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+    .sync-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .sync-status { display: flex; align-items: center; gap: 10px; }
+    .sync-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: var(--muted); }
+    .sync-dot.connected { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .sync-dot.error { background: var(--danger); }
+    .sync-status-text { margin: 0; color: var(--secondary); font-size: 12px; }
+    .sync-panel-body { margin-top: 12px; }
+    .sync-field { display: block; margin-bottom: 12px; }
+    .sync-field span { display: block; margin-bottom: 6px; color: var(--secondary); font-size: 12px; }
+    .sync-field input { width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--text); font: 400 13px/1 inherit; }
+    .sync-field input:focus { border-color: var(--accent); outline: 2px solid var(--accent-soft); }
+    .sync-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .sync-button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--text); cursor: pointer; font-size: 13px; transition: border-color .14s var(--ease), color .14s var(--ease); }
+    .sync-button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); }
+    .sync-button:disabled { cursor: not-allowed; opacity: .5; }
+    .sync-link { color: var(--accent-strong); font-size: 13px; text-decoration: none; }
+    .sync-link:hover { text-decoration: underline; }
+    .sync-hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+    @media (max-width: 720px) {
+      .sync-panel { margin-left: 16px; margin-right: 16px; }
+    }
     .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 20px 24px 0; }
     .stat { min-width: 0; min-height: 88px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); }
     .stat-label { min-height: 32px; margin: 0; color: var(--secondary); font-size: 12px; line-height: 16px; }
@@ -436,7 +459,28 @@
             </div>
             <button class="export-button" id="export-button" type="button" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 19h14"></path></svg> Export CSV</button>
           </div>
-          <div class="local-note"><span class="note-mark" aria-hidden="true"></span><span><strong>Encrypted browser storage.</strong> Records stay in this browser on this device. There is no cloud sync.</span></div>
+          <div class="local-note"><span class="note-mark" aria-hidden="true"></span><span><strong>Encrypted browser storage.</strong> Records stay in this browser on this device. When Google Sheets sync is connected, every registration is also copied to the sheet.</span></div>
+
+        <div class="sync-panel" id="sync-panel" aria-labelledby="sync-heading">
+          <div class="sync-panel-heading">
+            <div class="sync-status">
+              <span class="sync-dot" id="sync-dot" aria-hidden="true"></span>
+              <div>
+                <p class="eyebrow" id="sync-heading">Google Sheets sync</p>
+                <p class="sync-status-text" id="sync-status" aria-live="polite">Checking connection…</p>
+              </div>
+            </div>
+          </div>
+          <div class="sync-panel-body">
+            <label class="sync-field"><span>Web App URL</span><input id="sync-url" type="url" inputmode="url" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" /></label>
+            <div class="sync-actions">
+              <button class="sync-button" id="sync-save" type="button">Save &amp; test</button>
+              <button class="sync-button" id="sync-all" type="button" disabled>Sync all registrations</button>
+              <a class="sync-link" id="sync-sheet-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open spreadsheet</a>
+            </div>
+            <p class="sync-hint">Paste the Apps Script Web App URL once to connect (see GOOGLE_SHEETS_SETUP.md). Records are sent automatically; failed sends are retried on the next visit.</p>
+          </div>
+        </div>
         </div>
 
         <div class="stats" aria-label="Registration counts">
@@ -599,7 +643,14 @@
       adminName: document.getElementById('admin-name'),
       adminCode: document.getElementById('admin-code'),
       adminError: document.getElementById('admin-error'),
-      adminSubmit: document.getElementById('admin-submit')
+      adminSubmit: document.getElementById('admin-submit'),
+      syncPanel: document.getElementById('sync-panel'),
+      syncDot: document.getElementById('sync-dot'),
+      syncStatus: document.getElementById('sync-status'),
+      syncUrl: document.getElementById('sync-url'),
+      syncSave: document.getElementById('sync-save'),
+      syncAll: document.getElementById('sync-all'),
+      syncSheetLink: document.getElementById('sync-sheet-link')
     };
     for (const college of COLLEGES) {
       const option = document.createElement('option');
@@ -703,6 +754,207 @@
         if (match) counters[prefix] = Math.max(Number(counters[prefix]) || 6000, Number(match[1]));
       }
       localStorage.setItem(COUNTER_KEY, JSON.stringify(counters));
+    }
+
+    /* ---------------- Google Sheets sync ----------------
+     * The site is static, so registrations are pushed to a Google Apps
+     * Script Web App (see google-apps-script/Code.gs + GOOGLE_SHEETS_SETUP.md),
+     * which writes each record as a row in the Registrations tab. Requests
+     * are sent as text/plain so they work cross-origin without preflight;
+     * the response is opaque, so "connected" means "the request was
+     * delivered". Records whose send fails are queued and retried on the
+     * next visit / when the browser comes back online.
+     */
+    const SHEETS_URL_KEY = 'technoholic6o_sheets_url_v1';
+    const SHEETS_QUEUE_KEY = 'technoholic6o_sheets_queue_v1';
+    let sheetsConfig = { url: '', secret: '', enabled: true, sheetUrl: '' };
+    let sheetsBusy = false;
+
+    function loadSheetsConfig() {
+      const config = window.TECHNOHOLIC_SHEETS_CONFIG || {};
+      const urlParam = new URLSearchParams(window.location.search).get('sheetsUrl');
+      const stored = (() => { try { return localStorage.getItem(SHEETS_URL_KEY) || ''; } catch (error) { return ''; } })();
+      sheetsConfig = {
+        url: urlParam || stored || config.WEB_APP_URL || '',
+        secret: config.SECRET || '',
+        enabled: config.ENABLED !== false,
+        sheetUrl: config.SHEET_URL || ''
+      };
+      if (sheetsConfig.sheetUrl) {
+        elements.syncSheetLink.href = sheetsConfig.sheetUrl;
+        elements.syncSheetLink.hidden = false;
+      }
+      elements.syncUrl.value = sheetsConfig.url;
+      if (sheetsConfig.url) {
+        refreshSheetsStatus();
+      } else {
+        setSheetsStatus('Not connected. Paste the Web App URL to enable sync.', 'idle');
+      }
+    }
+
+    function setSheetsStatus(text, state) {
+      elements.syncStatus.textContent = text;
+      elements.syncDot.className = `sync-dot ${state === 'connected' ? 'connected' : state === 'error' ? 'error' : ''}`;
+    }
+
+    function getSyncQueue() {
+      try {
+        const queue = JSON.parse(localStorage.getItem(SHEETS_QUEUE_KEY) || '[]');
+        return Array.isArray(queue) ? queue : [];
+      } catch (error) { return []; }
+    }
+
+    function saveSyncQueue(queue) {
+      try {
+        if (queue.length) localStorage.setItem(SHEETS_QUEUE_KEY, JSON.stringify(queue));
+        else localStorage.removeItem(SHEETS_QUEUE_KEY);
+      } catch (error) { /* storage full — keep sending from memory only */ }
+    }
+
+    async function postToSheets(payload) {
+      if (!sheetsConfig.enabled || !sheetsConfig.url) throw new Error('Sheets sync is not configured.');
+      const response = await fetch(sheetsConfig.url, {
+        method: 'POST',
+        mode: 'no-cors',
+        keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok && response.type !== 'opaque') throw new Error('Sheets request rejected.');
+    }
+
+    function recordsForSync(record) {
+      if (record.event === 'Project Expo') {
+        return {
+          id: record.id,
+          fullName: record.fullName,
+          teamLeaderName: record.teamLeaderName || record.fullName,
+          teamMembers: Array.isArray(record.teamMembers) ? record.teamMembers : [],
+          email: record.email,
+          collegeName: record.collegeName,
+          event: record.event,
+          phoneNumber: record.phoneNumber,
+          source: record.source || 'Website Bot',
+          registeredAt: record.registeredAt
+        };
+      }
+      return {
+        id: record.id,
+        fullName: record.fullName,
+        email: record.email,
+        collegeName: record.collegeName,
+        event: record.event,
+        phoneNumber: record.phoneNumber,
+        source: record.source || 'Website Bot',
+        registeredAt: record.registeredAt
+      };
+    }
+
+    async function syncOneToSheets(record) {
+      try {
+        await postToSheets({ action: 'append', record: recordsForSync(record), secret: sheetsConfig.secret });
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    async function syncRecordToSheets(record) {
+      if (!sheetsConfig.enabled || !sheetsConfig.url) return false;
+      if (await syncOneToSheets(record)) return true;
+      const queue = getSyncQueue();
+      if (!queue.some(item => item.id === record.id)) queue.push(recordsForSync(record));
+      saveSyncQueue(queue);
+      updateSheetsQueueStatus();
+      return false;
+    }
+
+    async function flushSyncQueue() {
+      if (!sheetsConfig.enabled || !sheetsConfig.url || sheetsBusy) return;
+      const queue = getSyncQueue();
+      if (!queue.length) return;
+      sheetsBusy = true;
+      const remaining = [];
+      for (const record of queue) {
+        if (await syncOneToSheets(record)) continue;
+        remaining.push(record);
+      }
+      saveSyncQueue(remaining);
+      sheetsBusy = false;
+      updateSheetsQueueStatus();
+    }
+
+    function updateSheetsQueueStatus() {
+      const queued = getSyncQueue().length;
+      if (sheetsConfig.url && queued) setSheetsStatus(`Connected · ${queued} registration${queued === 1 ? '' : 's'} queued for retry`, 'connected');
+      else if (sheetsConfig.url) setSheetsStatus('Connected · in sync', 'connected');
+    }
+
+    async function refreshSheetsStatus() {
+      if (!sheetsConfig.enabled || !sheetsConfig.url) {
+        setSheetsStatus('Not connected. Paste the Web App URL to enable sync.', 'idle');
+        elements.syncAll.disabled = true;
+        return;
+      }
+      elements.syncAll.disabled = !adminPrivateKey;
+      try {
+        const response = await fetch(`${sheetsConfig.url}?action=ping`, { mode: 'no-cors' });
+        if (response.type === 'opaque' || response.ok) {
+          await flushSyncQueue();
+          setSheetsStatus('Connected · in sync', 'connected');
+        } else {
+          setSheetsStatus('Connection problem — check the Web App URL.', 'error');
+        }
+      } catch (error) {
+        setSheetsStatus('Connection problem — check the Web App URL.', 'error');
+      }
+    }
+
+    async function handleSyncSave() {
+      const url = elements.syncUrl.value.trim();
+      if (!url) {
+        setSheetsStatus('Paste the Web App URL first.', 'error');
+        return;
+      }
+      elements.syncSave.disabled = true;
+      elements.syncSave.textContent = 'Testing…';
+      try {
+        localStorage.setItem(SHEETS_URL_KEY, url);
+        sheetsConfig.url = url;
+        await refreshSheetsStatus();
+        await flushSyncQueue();
+        if (elements.syncStatus.textContent.startsWith('Connected')) {
+          showToast('Google Sheets connected.');
+        } else {
+          showToast('Could not reach Google Sheets — see the sync panel.');
+        }
+      } finally {
+        elements.syncSave.disabled = false;
+        elements.syncSave.textContent = 'Save & test';
+      }
+    }
+
+    async function handleSyncAll() {
+      if (!adminPrivateKey || !sheetsConfig.url) return;
+      elements.syncAll.disabled = true;
+      elements.syncAll.textContent = 'Syncing…';
+      try {
+        const payload = {
+          action: 'batch',
+          records: registrations.map(recordsForSync),
+          secret: sheetsConfig.secret
+        };
+        const sent = await postToSheets(payload);
+        await flushSyncQueue();
+        showToast(sent ? `Pushed ${registrations.length} registration${registrations.length === 1 ? '' : 's'} to Google Sheets.` : 'Some registrations were not delivered — retrying later.');
+        await refreshSheetsStatus();
+      } catch (error) {
+        showToast('Google Sheets is unreachable right now — records will retry later.');
+        await refreshSheetsStatus();
+      } finally {
+        elements.syncAll.disabled = false;
+        elements.syncAll.textContent = 'Sync all registrations';
+      }
     }
 
     async function saveRegistration(entry) {
@@ -1053,6 +1305,11 @@
         `*Registration ID:* ${record.id}\n${participantDetails}\n*Email:* ${record.email}\n*College:* ${record.collegeName}\n*Event:* ${record.event}`
       );
       showToast(`Saved ${record.fullName} · ${record.event}`);
+      void syncRecordToSheets(record).then(sent => {
+        if (sent && sheetsConfig.enabled && sheetsConfig.url) {
+          showToast(`Synced ${record.id} to Google Sheets`);
+        }
+      });
     }
 
     function sendMessage(value) {
@@ -1193,6 +1450,11 @@
         return;
       }
       if (target) showToast(`Removed ${target.fullName} from this browser’s list.`);
+      // Best-effort: remove the row from the sheet too.
+      if (sheetsConfig.enabled && sheetsConfig.url) {
+        postToSheets({ action: 'delete', id: target ? target.id : id, secret: sheetsConfig.secret })
+          .catch(() => { /* offline — the row stays in the sheet */ });
+      }
     }
 
     function csvCell(value) {
@@ -1378,7 +1640,17 @@
       }
     });
 
+    window.addEventListener('online', () => {
+      if (sheetsConfig.url) {
+        void refreshSheetsStatus();
+      }
+    });
+
+    elements.syncSave.addEventListener('click', handleSyncSave);
+    elements.syncAll.addEventListener('click', handleSyncAll);
+
     if (!storageReady) showToast('Browser storage is unavailable. Registration data cannot be saved securely.');
+    loadSheetsConfig();
     renderDashboard();
     resetBotChat();
     if (window.location?.search?.includes('start=1')) {
