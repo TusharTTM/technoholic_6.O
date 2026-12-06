@@ -6,7 +6,7 @@ var STUDENTS = 'Student Registrations', PROJECTS = 'Project Expo', EVENTS = 'Eve
 var EVENT_NAMES = ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo'];
 var HEADERS = {};
 HEADERS[LEGACY] = ['Registration ID','Name / Team Leader','Email','College','Event','Phone Number','Team Members','Source','Registered At'];
-HEADERS[STUDENTS] = ['Registration_ID','Full_Name','Email_Address','College_Name','Class_Year','Academic_Stream','Selected_Event','Project_Expo_Participation','Registration_Date','Registration_Status','Last_Updated'];
+HEADERS[STUDENTS] = ['Registration_ID','Full_Name','Email_Address','College_Name','Class_Year','Academic_Stream','Selected_Event','Project_Expo_Participation','Registration_Date','Registration_Status','Last_Updated','Private_Access_Code'];
 HEADERS[PROJECTS] = ['Project_Registration_ID','Main_Registration_ID','Team_Head_Name','Team_Head_Email','College_Name','Project_Name','Number_Of_Members','Member_1_Name','Member_2_Name','Member_3_Name','Member_4_Name','Registration_Date','Registration_Status','Last_Updated'];
 HEADERS[EVENTS] = ['Event_ID','Event_Name','Event_Description','Event_Date','Event_Time','Venue','Eligibility','Registration_Status','Maximum_Participants','Current_Registrations','Available_Seats','Registration_Deadline'];
 
@@ -78,10 +78,16 @@ function sameRow(actual, expected) { return expected.every(function(v, i) { retu
 function token() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); }
 function registration(id) {
   id = text(id); if (!/^[a-f0-9]{64}$/i.test(id)) throw Error('Registration not found.');
-  var s = sheet(STUDENTS), all = rows(s, 11), index = all.findIndex(function(r) { return text(r[0]) === id; });
+  var s = sheet(STUDENTS), all = rows(s, 12), index = all.findIndex(function(r) { return text(r[11]) === id || (!text(r[11]) && text(r[0]) === id); });
   if (index < 0) throw Error('Registration not found.');
-  var ps = sheet(PROJECTS), pr = rows(ps, 14), pi = pr.findIndex(function(r) { return text(r[1]) === id; });
+  var ps = sheet(PROJECTS), pr = rows(ps, 14), pi = pr.findIndex(function(r) { return text(r[1]) === text(all[index][0]); });
   return {s:s, row:all[index], index:index+2, ps:ps, project:pi < 0 ? null : pr[pi], projectIndex:pi+2};
+}
+function shortId(event, studentRows) {
+  var prefix = event === 'Project Expo' ? 'T' : event.charAt(0).toUpperCase(), used = studentRows.concat(legacyRows());
+  var max = 6000;
+  used.forEach(function(r) { var match = text(r[0]).toUpperCase().match(/^([A-Z])(\d+)$/); if (match && match[1] === prefix) max = Math.max(max, Number(match[2])); });
+  return prefix + (max + 1);
 }
 function register(data) {
   var d = validateStudent(data || {}), s = sheet(STUDENTS), ps = sheet(PROJECTS), sr = rows(s, 11), pr = rows(ps, 14);
@@ -89,19 +95,19 @@ function register(data) {
   if (legacyDuplicate(d.email, targets)) throw Error('An existing registration may already exist for this email and event. Please contact the organisers.');
   if (sr.some(function(r) { return text(r[2]).toLowerCase() === d.email && text(r[9]).toLowerCase() === 'confirmed' && (text(r[6]) === d.event || (d.expo && text(r[7]).toLowerCase() === 'yes')); })) throw Error('An active registration already exists for this email and event.');
   targets.forEach(function(n) { availability(n, sr, pr); });
-  var id = token(), now = new Date().toISOString(), student = [id,safe(d.name),safe(d.email),safe(d.college),safe(d.year),safe(d.stream),d.event,d.expo ? 'Yes':'No',now,'Confirmed',now];
+  var id = shortId(d.event, sr), accessCode = token(), now = new Date().toISOString(), student = [id,safe(d.name),safe(d.email),safe(d.college),safe(d.year),safe(d.stream),d.event,d.expo ? 'Yes':'No',now,'Confirmed',now,accessCode];
   var project = d.expo ? [token(),id,safe(d.name),safe(d.email),safe(d.college),safe(d.project),d.members.length,safe(d.members[0]),safe(d.members[1]),safe(d.members[2]),safe(d.members[3]),now,'Confirmed',now] : null;
   var studentRow = s.getLastRow()+1, projectRow = ps.getLastRow()+1;
   try {
-    s.getRange(studentRow,1,1,11).setValues([student]); if (project) ps.getRange(projectRow,1,1,14).setValues([project]); SpreadsheetApp.flush();
-    if (!sameRow(s.getRange(studentRow,1,1,11).getValues()[0], student) || (project && !sameRow(ps.getRange(projectRow,1,1,14).getValues()[0], project))) throw Error('Could not verify registration.');
+    s.getRange(studentRow,1,1,12).setValues([student]); if (project) ps.getRange(projectRow,1,1,14).setValues([project]); SpreadsheetApp.flush();
+    if (!sameRow(s.getRange(studentRow,1,1,12).getValues()[0], student) || (project && !sameRow(ps.getRange(projectRow,1,1,14).getValues()[0], project))) throw Error('Could not verify registration.');
     updateCounts(); SpreadsheetApp.flush();
   } catch (err) {
     // Keep a trace rather than deleting possibly-written rows. Never count incomplete submissions.
     try { if (text(s.getRange(studentRow,1).getValue()) === id) s.getRange(studentRow,10).setValue('Incomplete'); if (project && text(ps.getRange(projectRow,2).getValue()) === id) ps.getRange(projectRow,13).setValue('Incomplete'); updateCounts(); } catch (_) {}
     throw Error('Registration could not be confirmed. Please contact the organisers before retrying.');
   }
-  return {id:id, status:'Confirmed'};
+  return {id:id, accessCode:accessCode, status:'Confirmed'};
 }
 function lookup(id) {
   var x = registration(id), r = x.row, p = x.project;
@@ -120,11 +126,11 @@ function update(id, data) {
   var old = lookup(id), d = validateStudent(Object.assign({}, old, {head:old.expo}, data || {}, {event:old.event, expo:old.expo}));
   var targets = d.event === 'Project Expo' ? ['Project Expo'] : d.expo ? [d.event, 'Project Expo'] : [d.event];
   if (legacyDuplicate(d.email, targets)) throw Error('An existing registration may already exist for this email and event. Please contact the organisers.');
-  var others = rows(x.s,11); if (others.some(function(r) { return text(r[0]) !== id && text(r[2]).toLowerCase() === d.email && text(r[9]).toLowerCase() === 'confirmed' && (text(r[6]) === d.event || (d.expo && text(r[7]) === 'Yes')); })) throw Error('An active registration already exists for this email and event.');
+  var others = rows(x.s,11); if (others.some(function(r) { return text(r[0]) !== text(x.row[0]) && text(r[2]).toLowerCase() === d.email && text(r[9]).toLowerCase() === 'confirmed' && (text(r[6]) === d.event || (d.expo && text(r[7]) === 'Yes')); })) throw Error('An active registration already exists for this email and event.');
   var now = new Date().toISOString(), row = x.row.slice(); row[1]=safe(d.name); row[2]=safe(d.email); row[3]=safe(d.college); row[4]=safe(d.year); row[5]=safe(d.stream); row[10]=now;
   var project = x.project && x.project.slice(); if (d.expo && !project) throw Error('Project record is missing. Please contact the organisers.');
   if (project) { project[2]=safe(d.name); project[3]=safe(d.email); project[4]=safe(d.college); project[5]=safe(d.project); project[6]=d.members.length; for (var i=0;i<4;i++) project[7+i]=safe(d.members[i]); project[13]=now; }
-  try { x.s.getRange(x.index,1,1,11).setValues([row]); if (project) x.ps.getRange(x.projectIndex,1,1,14).setValues([project]); SpreadsheetApp.flush(); if (!sameRow(x.s.getRange(x.index,1,1,11).getValues()[0], row) || (project && !sameRow(x.ps.getRange(x.projectIndex,1,1,14).getValues()[0], project))) throw Error('Verification failed'); }
-  catch(e) { try { x.s.getRange(x.index,1,1,11).setValues([x.row]); if (x.project) x.ps.getRange(x.projectIndex,1,1,14).setValues([x.project]); SpreadsheetApp.flush(); } catch (_) {} throw Error('Update could not be verified. Please contact the organisers.'); }
+  try { x.s.getRange(x.index,1,1,12).setValues([row]); if (project) x.ps.getRange(x.projectIndex,1,1,14).setValues([project]); SpreadsheetApp.flush(); if (!sameRow(x.s.getRange(x.index,1,1,12).getValues()[0], row) || (project && !sameRow(x.ps.getRange(x.projectIndex,1,1,14).getValues()[0], project))) throw Error('Verification failed'); }
+  catch(e) { try { x.s.getRange(x.index,1,1,12).setValues([x.row]); if (x.project) x.ps.getRange(x.projectIndex,1,1,14).setValues([x.project]); SpreadsheetApp.flush(); } catch (_) {} throw Error('Update could not be verified. Please contact the organisers.'); }
   return lookup(id);
 }
