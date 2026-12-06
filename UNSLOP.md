@@ -24,8 +24,8 @@ This screen was reviewed and redesigned with
 1. **Spacing** — Every section sits on a `4px` spacing grid (`4, 8, 12, 16, 20,
    24, 28, 32, 40`). The navigation bar uses one `8px` gap in both resting and
    pinned states; all four event cards share one height, `24px` padding and
-   `20px` gap; countdown cells share `16px 20px` padding separated by `1px`
-   vertical hairlines; sponsor cards share `16px 20px` padding and `16px` gap.
+   `20px` gap; the registration notice shares the card rhythm (`16px 20px`
+   padding); sponsor cards share `16px 20px` padding and `16px` gap.
 2. **Color** — Two coordinated neutral ramps: a warm paper ramp (`#f4f2ec`,
    `#eae7de`, ink `#172316`, secondary `#3d4b3c`, hairline `rgba(23, 35, 22,
    0.1)`) for the pinned bar and sky copy, and a quiet dark forest ramp
@@ -43,13 +43,13 @@ This screen was reviewed and redesigned with
    `PROJECT EXPO`, `DETAILS`, `ABOUT`, `SPONSORS`, `SOCIAL MEDIA HANDLES`) to
    sentence case without trailing periods on short labels. Replaced the fake
    baked `69 Days | 88 Hours | 88 Minutes | 88 Seconds` values with a real live
-   countdown (`69 Days, 14 Hours, 38 Minutes, 24 Seconds` ticking down every
-   second) and replaced `YOUR LOGO HERE` placeholders with numbered partner
+   registration notice (`Student registration` · `Four events. One
+   registration chat.`) and replaced `YOUR LOGO HERE` placeholders with numbered partner
    slots (`Title partner`, `Associate partner`, `Technology partner`, `Campus
    partner` — `Sponsorship open`).
 5. **Type** — Bundled `IBM Plex Sans` (Latin `400`, `500`, `600`) for the whole
    page; headings use weight `500` (`600` only on the hero display title and
-   primary CTA), body uses `400`, and countdown figures and slot numbers use
+   primary CTA), body uses `400`, and slot numbers use
    `font-variant-numeric: tabular-nums`.
 6. **Layout** — Replaced the stretched `100svh` mandatory scroll-snap lock and
    `object-fit: fill` distortion with a continuous, smoothly scrollable

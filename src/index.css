@@ -390,7 +390,7 @@ body {
 }
 
 /* ==========================================================================
-   Section 1 — Hero & live countdown (seated in the calm center space)
+   Section 1 — Hero & registration notice (seated in the calm center space)
    ========================================================================== */
 .hero {
   position: absolute;
@@ -459,47 +459,6 @@ body {
   color: var(--ink-2);
 }
 
-.countdown {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: min(100%, 520px);
-  background: var(--forest-card);
-  border: 1px solid var(--forest-hairline);
-  box-shadow: inset 0 1px 0 var(--forest-highlight), 0 8px 24px rgba(0, 0, 0, 0.12);
-  border-radius: var(--r-panel);
-  overflow: hidden;
-}
-
-.countdown__cell {
-  padding: 16px 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-
-.countdown__cell + .countdown__cell {
-  border-left: 1px solid var(--forest-hairline);
-}
-
-.countdown__value {
-  margin: 0;
-  font-size: clamp(20px, 2.4vw, 32px);
-  font-weight: 500;
-  line-height: 1;
-  color: var(--forest-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.countdown__label {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 16px;
-  color: var(--forest-text-2);
-}
 
 /* ==========================================================================
    Shared section shell for Sections 2 & 3 (normal flow, generous padding)
@@ -1136,7 +1095,7 @@ body {
    * On phones and portrait tablets, keep `section-1.jpg` at its exact 1024:596
    * aspect ratio for the painted scene (banner, nav band, robot and SDG globe),
    * and place `.hero` in normal document flow right below it so both the
-   * artwork and the hero + countdown get their full, unstretched area.
+   * artwork and the hero notice get their full, unstretched area.
    */
   .screen--home .screen__art {
     aspect-ratio: auto;
@@ -1238,14 +1197,6 @@ body {
     font-size: 16px;
   }
 
-  .countdown__cell {
-    padding: 12px 10px;
-  }
-
-  .countdown__value {
-    font-size: 22px;
-  }
-
   .section-shell {
     padding: 48px 5%;
     gap: 24px;
@@ -1336,7 +1287,7 @@ body {
 
 
 
-/* Registration information replaces the previous placeholder countdown. */
+/* Registration call-to-action (replaced the old static countdown). */
 .hero-notice {
   width: min(100%, 520px);
   display: grid;
