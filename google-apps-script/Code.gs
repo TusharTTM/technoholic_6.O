@@ -34,7 +34,8 @@ function activeCounts(studentRows, projectRows, name) {
 }
 function availability(name, studentRows, projectRows) {
   var e = findEvent(name), max = Number(e[8]), count = activeCounts(studentRows, projectRows, name), deadline = e[11] instanceof Date ? e[11] : new Date(e[11]);
-  if (text(e[7]).toLowerCase() !== 'open' || text(e[8]) === '' || !Number.isInteger(max) || max < 1 || !text(e[11]) || isNaN(deadline.getTime()) || deadline.getTime() < Date.now() || count >= max) throw Error(name + ' registration is not currently available. Please contact the organisers.');
+  var hasMax = text(e[8]) !== '';
+  if (text(e[7]).toLowerCase() !== 'open' || (hasMax && (!Number.isInteger(max) || max < 1 || count >= max)) || !text(e[11]) || isNaN(deadline.getTime()) || deadline.getTime() < Date.now()) throw Error(name + ' registration is not currently available. Please contact the organisers.');
   return e;
 }
 function updateCounts() {
