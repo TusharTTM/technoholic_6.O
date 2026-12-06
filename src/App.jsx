@@ -50,10 +50,10 @@ const NAV_LINKS = [
 
 const EVENTS = [
   {
-    id: 'agent-making',
-    title: 'Agent making',
-    tagline: 'Plan · Build · Automate',
-    description: 'Create an agent that can solve a practical task.',
+    id: 'devibes-ai',
+    title: 'Devibes AI',
+    tagline: 'Competition',
+    description: 'Official details will be announced by the organisers.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="m16 18 6-6-6-6" />
@@ -63,10 +63,10 @@ const EVENTS = [
     ),
   },
   {
-    id: 'poster',
-    title: 'Poster making',
-    tagline: 'Design · Express · Inspire',
-    description: 'Present a visual story around sustainable innovation.',
+    id: 'prompt4planet',
+    title: 'Prompt4Planet',
+    tagline: 'Competition',
+    description: 'Official details will be announced by the organisers.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
@@ -76,10 +76,10 @@ const EVENTS = [
     ),
   },
   {
-    id: 'reel-making',
-    title: 'Reel making',
-    tagline: 'Shoot · Edit · Impress',
-    description: 'Direct and cut a short film capturing technology in action.',
+    id: 'ecohype',
+    title: 'EcoHype',
+    tagline: 'Competition',
+    description: 'Official details will be announced by the organisers.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
@@ -91,9 +91,9 @@ const EVENTS = [
   },
   {
     id: 'project-expo',
-    title: 'Project expo',
+    title: 'Project Expo',
     tagline: 'Build · Showcase · Innovate',
-    description: 'Demonstrate hardware and software builds to the jury.',
+    description: 'Official details will be announced by the organisers.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
@@ -153,36 +153,39 @@ const ArrowIcon = () => (
   </svg>
 )
 
-// Plausible live countdown: 69 days, 14 hours, 38 minutes, 24 seconds
-const INITIAL_SECONDS = ((69 * 24 + 14) * 60 + 38) * 60 + 24
-
-function formatCountdown(totalSeconds) {
-  const clamped = Math.max(0, totalSeconds)
-  const days = Math.floor(clamped / 86400)
-  const hours = Math.floor((clamped % 86400) / 3600)
-  const minutes = Math.floor((clamped % 3600) / 60)
-  const seconds = clamped % 60
-  return [
-    { label: 'Days', value: String(days).padStart(2, '0') },
-    { label: 'Hours', value: String(hours).padStart(2, '0') },
-    { label: 'Minutes', value: String(minutes).padStart(2, '0') },
-    { label: 'Seconds', value: String(seconds).padStart(2, '0') },
-  ]
+function formatEventValue(value, kind) {
+  // Apps Script returns Sheets dates as ISO timestamps; leave other text as entered.
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return value
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const options = kind === 'date'
+    ? { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }
+    : { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }
+  return new Intl.DateTimeFormat('en-IN', options).format(date)
 }
 
 export default function App() {
   const navSentinel = useRef(null)
   const [pinned, setPinned] = useState(false)
   const [active, setActive] = useState('home')
-  const [remaining, setRemaining] = useState(INITIAL_SECONDS)
+  const [officialEvents, setOfficialEvents] = useState([])
   const [chatOpen, setChatOpen] = useState(false)
   const [registrationRequest, setRegistrationRequest] = useState(0)
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setRemaining(prev => (prev > 0 ? prev - 1 : 0))
-    }, 1000)
-    return () => clearInterval(timer)
+    const url = window.TECHNOHOLIC_SHEETS_CONFIG?.WEB_APP_URL
+    if (!url) return undefined
+    const controller = new AbortController()
+    fetch(url, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error('Event information unavailable')
+        return response.json()
+      })
+      .then(result => {
+        if (result.ok && Array.isArray(result.events)) setOfficialEvents(result.events)
+      })
+      .catch(() => {})
+    return () => controller.abort()
   }, [])
 
   useEffect(() => {
@@ -228,7 +231,6 @@ export default function App() {
     }
   }, [])
 
-  const countdown = formatCountdown(remaining)
   const startRegistration = () => {
     setChatOpen(true)
     setRegistrationRequest(request => request + 1)
@@ -307,14 +309,12 @@ export default function App() {
                     <p className="hero__meta">Powered by SDGs — innovating for a better tomorrow</p>
                   </div>
 
-                  <dl className="countdown" aria-label="Countdown to Technoholic 6.0">
-                    {countdown.map(({ label, value }) => (
-                      <div className="countdown__cell" key={label}>
-                        <dd className="countdown__value">{value}</dd>
-                        <dt className="countdown__label">{label}</dt>
-                      </div>
-                    ))}
-                  </dl>
+                  <div className="hero-notice">
+                    <span className="hero-notice__label">Student registration</span>
+                    <strong>Four events. One registration chat.</strong>
+                    <span>Check the events below for official details and availability.</span>
+                    <button type="button" onClick={startRegistration}>Open registration chat <ArrowIcon /></button>
+                  </div>
                 </div>
               </>
             )}
@@ -328,18 +328,31 @@ export default function App() {
                 </header>
 
                 <div className="events-grid">
-                  {EVENTS.map(({ id: eventId, title, tagline, description, icon }) => (
-                    <article className="event-card" key={eventId}>
-                      <div className="event-card__icon">{icon}</div>
-                      <h3 className="event-card__title">{title}</h3>
-                      <p className="event-card__tagline">{tagline}</p>
-                      <p className="event-card__desc">{description}</p>
-                      <a className="event-card__btn" href="#about">
-                        Details
-                        <ArrowIcon />
-                      </a>
-                    </article>
-                  ))}
+                  {EVENTS.map(({ id: eventId, title, tagline, description, icon }) => {
+                    const info = officialEvents.find(event => event.name === title)
+                    return (
+                      <article className="event-card" key={eventId}>
+                        <div className="event-card__icon">{icon}</div>
+                        <h3 className="event-card__title">{title}</h3>
+                        <p className="event-card__tagline">{tagline}</p>
+                        <p className="event-card__desc">{info?.description || description}</p>
+                        {eventId === 'project-expo' && (
+                          <p className="event-card__team">Team Head registers the whole team · Maximum 4 members, including the Team Head.</p>
+                        )}
+                        {info && (info.date || info.time || info.venue || info.status) && (
+                          <div className="event-card__details">
+                            {info.date && <span>Date: {formatEventValue(info.date, 'date')}</span>}
+                            {info.time && <span>Time: {formatEventValue(info.time, 'time')}</span>}
+                            {info.venue && <span>Venue: {info.venue}</span>}
+                            {info.status && <span>Registration: {info.status}</span>}
+                          </div>
+                        )}
+                        <button className="event-card__btn" type="button" onClick={startRegistration}>
+                          Open chat <ArrowIcon />
+                        </button>
+                      </article>
+                    )
+                  })}
                 </div>
               </div>
             )}
@@ -352,8 +365,9 @@ export default function App() {
                     <p className="about-copy__body">
                       Technoholic is more than just an event — it is a celebration of creativity,
                       technology and talent. Join us for an exciting lineup of competitions,
-                      workshops and exhibitions where ideas turn into innovation, all in the spirit
-                      of the SDGs.
+                      and Project Expo. Explore the four events and use the registration chat
+                      to register, check, update or cancel your entry. Project Expo teams are
+                      registered by their Team Head, with up to four members in total.
                     </p>
                     <div className="about-copy__actions">
                       <a className="about-copy__btn" href="#sponsors">
