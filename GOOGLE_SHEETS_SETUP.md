@@ -17,6 +17,25 @@ There is **no general registration ID**: the `Registration` tab holds one column
 event (`Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`) plus a
 private access code that lets a student check, edit or cancel their own entry.
 
+## Current status of the live spreadsheet
+
+The organisers' spreadsheet — `Technoholic 6.0 — Registrations`, ID
+`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` — has already been restructured to the
+five tabs below, with the released headers and the existing entries carried over. The
+only step left is deploying the Apps Script web app (steps 3–5).
+
+Tabs now in the spreadsheet:
+
+| Tab | State |
+| --- | --- |
+| `Registration` | released headers, existing entries |
+| `Devibes AI` | released headers, existing entries |
+| `Prompt4Planet` | released headers, existing entries |
+| `EcoHype` | released headers, no entries yet |
+| `Project Expo` | released headers, existing entries |
+| `Events` | four event rows, all `Open`, deadline 19 December 2026 |
+| `Legacy - Registrations`, `Legacy - Student Registrations`, `Legacy - Project Expo` | untouched read-only backups of the superseded layout |
+
 ## Required before opening registration
 
 1. Create the five tabs with these exact headers (row 1, same order). The API fails
@@ -69,9 +88,20 @@ private access code that lets a student check, edit or cancel their own entry.
 
 Earlier versions used `Student Registrations`, `Registrations` (legacy) and other extra
 tabs. The instructions now require exactly five tabs, so this API no longer reads them.
-Keep them as read-only backups until you have reconciled them by hand, then delete them
-from the live spreadsheet. They are ignored by the chat: nothing in the removed tabs is
-counted, checked for duplicates or shown to students.
+In the live spreadsheet those three tabs were renamed `Legacy - Registrations`,
+`Legacy - Student Registrations` and `Legacy - Project Expo` and their contents were
+left exactly as they were. Every row that was already a real registration was also
+migrated into the new tabs, keeping its existing keys:
+
+| Migrated entry | `Registration` row | Event tab row |
+| --- | --- | --- |
+| Tushar, `tusharttm@gmail.com`, Devibes AI team | access code `2aa9958e…cff81f`, `D1` | `Devibes AI` row `D1`, `Project Expo` row `E1` |
+| Tushar, `ttm@gmail.com`, Prompt4Planet | access code `180eb694…2c2a8`, `P6001` | `Prompt4Planet` row `P6001`, `Project Expo` row `E2` |
+
+Those two entries therefore keep the event IDs the students may already have been
+given, and their private access codes still work. The `Legacy - *` tabs are ignored by
+the chat: nothing in them is counted, checked for duplicates or shown to students.
+Reconcile them by hand and delete them once you are satisfied.
 
 ## Operations and security
 

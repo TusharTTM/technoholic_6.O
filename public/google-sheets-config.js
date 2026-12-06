@@ -6,7 +6,8 @@
 // write wrong-shaped rows and show wrong IDs.
 //
 // Leave WEB_APP_URL empty until the new google-apps-script/Code.gs is deployed
-// (see GOOGLE_SHEETS_SETUP.md). While it is empty the chat stays honest:
+// (see DEPLOY_REGISTRATION_API.md). The spreadsheet itself is already configured.
+// While it is empty the chat stays honest:
 // - registration collects the details but refuses to save and never invents an ID;
 // - "Event Information" shows only the uploaded rulebooks;
 // - check/edit/cancel report that the service is not connected.
