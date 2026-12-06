@@ -1,0 +1,265 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+
+/* Drives public/registration-chat.js with a stub DOM and a scripted backend. */
+function setup(backend = {}) {
+  function element() {
+    return {
+      children: [], value: '', hidden: false, disabled: false, required: false,
+      appendChild(x) { this.children.push(x); if (x.tagName === 'OPTION') this.children = this.children; },
+      replaceChildren() { this.children = []; },
+      addEventListener(type, fn) { this.handlers = this.handlers || {}; this.handlers[type] = fn; },
+      classList: { add() {} },
+      focus() {},
+    };
+  }
+  const elements = Object.fromEntries(
+    ['#chat-messages', '#chat-form', '#chat-input', '#quick-replies', '#bot-status', '#college-select', '#reset-chat', '#theme-toggle']
+      .map(key => [key, element()]),
+  );
+  const document = {
+    querySelector: key => elements[key],
+    createElement: element,
+    documentElement: { classList: { add() {} }, dataset: {} },
+  };
+  const calls = [];
+  const fetch = async (url, options) => {
+    const payload = options && options.body ? JSON.parse(options.body) : null;
+    calls.push(payload || { action: 'GET' });
+    if (!payload) return { ok: true, json: async () => ({ ok: true, events: [] }) };
+    const handler = backend[payload.action];
+    const result = handler ? handler(payload) : { ok: true, result: {} };
+    return { ok: true, json: async () => result };
+  };
+  const window = { TECHNOHOLIC_SHEETS_CONFIG: { WEB_APP_URL: 'https://example.test/exec' }, fetch };
+  window.self = window.top = window;
+  const context = vm.createContext({ window, document, console, fetch });
+  for (const file of ['public/event-rules.js', 'public/colleges.js', 'public/registration-chat.js']) {
+    vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+  }
+  // Text of one bubble: plain messages use textContent, the review bubble builds
+  // a title, a definition list and a hint.
+  const bubbleText = row => {
+    if (!row) return '';
+    const bubble = row.children[0];
+    if (!bubble) return '';
+    if (typeof bubble.textContent === 'string' && bubble.textContent) return bubble.textContent;
+    const parts = [];
+    const walk = node => {
+      if (!node) return;
+      if (typeof node.textContent === 'string' && node.textContent) parts.push(node.textContent);
+      (node.children || []).forEach(walk);
+    };
+    walk(bubble);
+    return parts.join(' ');
+  };
+  const transcript = () => elements['#chat-messages'].children.map(bubbleText).join('\n');
+  const lastSaid = () => bubbleText(elements['#chat-messages'].children.at(-1));
+  const replies = () => elements['#quick-replies'].children.map(button => button.textContent);
+  // The quick replies are the only clickable answers; feed them in one at a time.
+  const send = text => vm.runInContext('handle(' + JSON.stringify(text) + ')', context);
+  return { context, elements, calls, transcript, lastSaid, replies, send };
+}
+
+const registration = (overrides = {}) => ({
+  ok: true,
+  result: {
+    accessCode: 'a'.repeat(64), status: 'Confirmed', attendingOnly: false,
+    events: [{ event: 'EcoHype', id: 'E7' }], ...overrides,
+  },
+});
+
+test('first message and menu follow the organisers\' instructions', async () => {
+  const { transcript, replies } = setup();
+  assert.match(transcript(), /Welcome to TECHNOHOLIC 6\.O! 🎉/);
+  assert.match(transcript(), /Sankalp: Recode the Future, Rebuild the Planet 🌍/);
+  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Event Information', 'FAQ / Help']);
+});
+
+test('registration asks one question at a time and never asks Student or Teacher', async () => {
+  const { send, transcript, replies, context, calls } = setup({ register: () => registration({ events: [{ event: 'Devibes AI', id: 'D3' }] }) });
+  await send('Register for the Fest');
+  assert.match(transcript(), /What is your full name\?/);
+  await send('Alice Smith');
+  assert.match(transcript(), /What is your email address\?/);
+  await send('alice@example.com');
+  assert.match(transcript(), /Are you studying in a Degree College or a Junior College\?/);
+  assert.deepEqual(Array.from(replies()), ['Degree College', 'Junior College']);
+  await send('Degree College');
+  assert.match(transcript(), /select your college from the list/);
+  assert.equal(vm.runInContext('data.college', context), undefined);
+
+  // Choosing from the list is the official path.
+  await send('Royal College of Science & Commerce');
+  assert.match(transcript(), /Which class or year are you in\?/);
+  await send('Second year');
+  assert.match(transcript(), /What is your department or stream\?/);
+  await send('Computer Science');
+  assert.match(transcript(), /Which events would you like to participate in\?/);
+
+  const all = transcript().toLowerCase();
+  assert.doesNotMatch(all, /student or teacher|are you a student|are you a teacher/);
+  // nothing is written to the backend before confirmation
+  assert.equal(calls.filter(call => call.action === 'register').length, 0);
+});
+
+test('the college list offers the official names plus Other College', async () => {
+  const { send, elements } = setup();
+  await send('Register for the Fest');
+  await send('Alice');
+  await send('a@b.co');
+  await send('Junior College');
+  const options = elements['#college-select'].children.map(option => option.value);
+  assert.equal(options[1], 'New Girls School & Jr. College');
+  assert.ok(options.includes('Other College — Please enter your college name'));
+  assert.ok(options.includes('Arya Gurukul International College'));
+  assert.equal(elements['#chat-input'].hidden, true, 'the message box steps aside for the list');
+});
+
+test('Other College lets the student type any college name', async () => {
+  const { send, context, elements, transcript } = setup();
+  await send('Register for the Fest');
+  await send('Alice');
+  await send('a@b.co');
+  await send('Degree College');
+  await send('Other College — Please enter your college name');
+  assert.match(transcript(), /Please type your college name\./);
+  assert.equal(elements['#chat-input'].hidden, false);
+  await send('Vivekanand College, Chembur');
+  assert.equal(vm.runInContext('data.college', context), 'Vivekanand College, Chembur');
+});
+
+test('several events can be chosen at once, or none', async () => {
+  const { send, context, replies } = setup();
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Third year', 'BSc IT']) await send(answer);
+  assert.deepEqual(Array.from(replies()), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo', 'No Event — Attending the fest only']);
+  await send('Devibes AI, EcoHype');
+  assert.deepEqual(Array.from(vm.runInContext('data.events', context)), ['Devibes AI', 'EcoHype']);
+  assert.equal(vm.runInContext('state', context), 'confirm');
+});
+
+test('attending only skips event questions and event IDs', async () => {
+  const { send, context, transcript, lastSaid, calls } = setup({ register: () => ({ ok: true, result: { accessCode: 'b'.repeat(64), status: 'Confirmed', attendingOnly: true, events: [] } }) });
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Junior College', 'R J Thakur Jr College', 'First year', 'Commerce']) await send(answer);
+  await send('No Event — Attending the fest only');
+  assert.deepEqual(Array.from(vm.runInContext('data.events', context)), []);
+  assert.equal(vm.runInContext('state', context), 'confirm');
+  await send('Confirm registration');
+  const payload = calls.find(call => call.action === 'register');
+  assert.deepEqual(Array.from(payload.data.events), []);
+  assert.match(transcript(), /attending the fest only, so no event ID was issued/);
+  assert.doesNotMatch(transcript(), /• .*: [DPE]\d/);
+});
+
+test('Project Expo asks only the Team Head for team details, maximum four', async () => {
+  const { send, context, transcript, replies } = setup();
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Final year', 'CS', 'Project Expo']) await send(answer);
+  assert.match(transcript(), /Are you the Team Head\?/);
+  await send('Yes, I am the Team Head');
+  assert.match(transcript(), /What is your project name\?/);
+  await send('Solar tracker');
+  assert.match(transcript(), /How many members/);
+  assert.deepEqual(Array.from(replies()), ['1', '2', '3', '4']);
+  await send('3');
+  await send('Bob Jones');
+  await send('Cara Lee');
+  assert.deepEqual(Array.from(vm.runInContext('data.expo.members', context)), ['Alice', 'Bob Jones', 'Cara Lee']);
+  assert.equal(vm.runInContext('state', context), 'confirm');
+
+  const size = vm.runInContext('(async () => { state = "expoSize"; data.expo = { project: "x", members: [] }; try { await handle("5"); } catch (e) {} return state; })()', context);
+  assert.equal(await size, 'expoSize', 'more than four members is refused');
+});
+
+test('the summary is shown and nothing saves until the student confirms', async () => {
+  const { send, transcript, replies, calls, lastSaid } = setup({ register: () => registration() });
+  await send('Register for the Fest');
+  for (const answer of ['Alice Smith', 'alice@example.com', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) await send(answer);
+  assert.match(transcript(), /Please check your details\. Would you like to confirm your registration or edit anything\?/);
+  for (const expected of ['Alice Smith', 'alice@example.com', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) {
+    assert.ok(transcript().includes(expected), expected);
+  }
+  assert.deepEqual(Array.from(replies()), ['Confirm registration', 'Edit details', 'Start over']);
+  assert.equal(calls.filter(call => call.action === 'register').length, 0);
+
+  await send('Confirm registration');
+  assert.equal(calls.filter(call => call.action === 'register').length, 1);
+  assert.match(transcript(), /Your registration for TECHNOHOLIC 6\.O is confirmed! 🎉/);
+  assert.match(transcript(), /EcoHype: E7/);
+  assert.match(transcript(), /Private access code/);
+});
+
+test('details can be corrected before confirming', async () => {
+  const { send, context, transcript } = setup();
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
+  await send('stream: Information Technology');
+  assert.equal(vm.runInContext('data.stream', context), 'Information Technology');
+  await send('Edit details');
+  await send('Class / year');
+  await send('Third year');
+  assert.equal(vm.runInContext('data.year', context), 'Third year');
+  assert.match(transcript(), /Please check your details/);
+});
+
+test('a failed save is never reported as success', async () => {
+  const { send, lastSaid } = setup({ register: () => ({ ok: false, error: 'Registration could not be completed. No confirmation was saved for you — please contact the organisers before trying again.' }) });
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
+  await send('Confirm registration');
+  const said = lastSaid();
+  assert.doesNotMatch(said, /confirmed! 🎉/);
+  assert.match(said, /could not be completed/i);
+});
+
+test('check, edit and cancel use the private access code', async () => {
+  const existing = {
+    name: 'Alice', email: 'a@b.co', collegeType: 'Degree College', college: 'Royal College of Science & Commerce',
+    year: 'Second year', stream: 'CS', attendingOnly: false, status: 'Confirmed',
+    events: [{ event: 'Devibes AI', id: 'D4' }], expo: null,
+  };
+  const { send, calls, transcript, lastSaid } = setup({
+    lookup: () => ({ ok: true, result: existing }),
+    update: () => ({ ok: true, result: existing }),
+    cancel: () => ({ ok: true, result: { status: 'Cancelled' } }),
+  });
+  await send('Check registration');
+  await send('c'.repeat(64));
+  assert.match(transcript(), /Devibes AI D4/);
+
+  await send('Edit registration');
+  await send('c'.repeat(64));
+  assert.match(transcript(), /You can correct any detail/);
+  await send('year: Third year');
+  await send('Confirm registration');
+  const update = calls.find(call => call.action === 'update');
+  assert.equal(update.data.year, 'Third year');
+  assert.equal(update.id, 'c'.repeat(64));
+});
+
+test('FAQ and rule questions quote the uploaded rulebooks only', async () => {
+  const { send, lastSaid, transcript } = setup();
+  await send('FAQ / Help');
+  assert.match(transcript(), /official rulebook/);
+  await send('EcoHype · Reel');
+  assert.match(lastSaid(), /Reel Making Competition/);
+  await send('Ask another question');
+  await send('how long should the reel be');
+  assert.match(lastSaid(), /30–50 seconds long/);
+
+  await send('Main menu');
+  await send('Event Information');
+  await send('Prompt4Planet');
+  assert.match(lastSaid(), /AI Image Generation Competition/);
+});
+
+test('unknown answers get the confirmed-information fallback, never invented facts', async () => {
+  const { send, lastSaid } = setup();
+  await send('FAQ / Help');
+  await send('xyzzy plugh');
+  assert.match(lastSaid(), /I'm sorry, I don't have confirmed information about that yet\. Please contact the TECHNOHOLIC 6\.O organizing team\./);
+});

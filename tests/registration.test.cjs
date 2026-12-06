@@ -1,54 +1,223 @@
-const {test} = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-function setup() {
+
+/* Minimal in-memory SpreadsheetApp matching the API Code.gs relies on. */
+function setup(options = {}) {
   class Sheet {
-    constructor(rows) { this.rows=rows; }
+    constructor(rows) { this.rows = rows; }
     getLastRow() { return this.rows.length; }
-    getLastColumn() { return Math.max(...this.rows.map(r=>r.length)); }
-    getRange(row,col,height=1,width=1) { const self=this; return {getValues() { return Array.from({length:height},(_,i)=>Array.from({length:width},(_,j)=>self.rows[row-1+i]?.[col-1+j] ?? '')); },getValue() {return this.getValues()[0][0];}, setValues(values) { for(let i=0;i<height;i++) { self.rows[row-1+i] ||= []; for(let j=0;j<width;j++) self.rows[row-1+i][col-1+j]=values[i][j]; } return this; },setValue(value) {return this.setValues([[value]]);} }; }
+    getLastColumn() { return Math.max(...this.rows.map(r => r.length)); }
+    getRange(row, col, height = 1, width = 1) {
+      const self = this;
+      return {
+        getValues() {
+          return Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => self.rows[row - 1 + i]?.[col - 1 + j] ?? ''));
+        },
+        getValue() { return this.getValues()[0][0]; },
+        setValues(values) {
+          for (let i = 0; i < height; i += 1) {
+            self.rows[row - 1 + i] ||= [];
+            for (let j = 0; j < width; j += 1) self.rows[row - 1 + i][col - 1 + j] = values[i][j];
+          }
+          return this;
+        },
+        setValue(value) { return this.setValues([[value]]); },
+      };
+    }
   }
-  const ctx={ContentService:{MimeType:{JSON:'JSON'},createTextOutput:(str)=>({setMimeType(){return JSON.parse(str)}})},Utilities:{getUuid:crypto.randomUUID},SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>sheets[n]}),flush(){}},LockService:{getScriptLock:()=>({waitLock(){},hasLock(){return true},releaseLock(){}})},console};
-  vm.createContext(ctx); vm.runInContext(fs.readFileSync('google-apps-script/Code.gs','utf8'),ctx);
-  const sheets={}; for(const name of Object.keys(ctx.HEADERS)) sheets[name]=new Sheet([Array.from(ctx.HEADERS[name])]);
-  for(const n of ctx.EVENT_NAMES) sheets.Events.rows.push(['',n,'','','','','Individual projects permitted','Open',2,'','','2099-12-31T23:59:59Z']);
-  const post=(action, data={})=>ctx.doPost({postData:{contents:JSON.stringify({action,...data})}});
-  return {ctx,sheets,post};
+  const ctx = {
+    ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: str => ({ setMimeType() { return JSON.parse(str); } }) },
+    Utilities: { getUuid: crypto.randomUUID },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n] }), flush() {} },
+    LockService: { getScriptLock: () => ({ waitLock() {}, hasLock() { return true }, releaseLock() {} }) },
+    console,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('google-apps-script/Code.gs', 'utf8'), ctx);
+  const sheets = {};
+  for (const name of Object.keys(ctx.HEADERS)) sheets[name] = new Sheet([Array.from(ctx.HEADERS[name])]);
+  if (options.events !== false) {
+    for (const name of ctx.EVENT_SHEETS) {
+      sheets.Events.rows.push(['', name, 'Description', '', '', '', 'Open to students', 'Open', options.max || '', '', '', options.deadline || '2099-12-31T23:59:59Z']);
+    }
+  }
+  if (options.events === false) delete sheets.Events;
+  const post = (action, data = {}) => ctx.doPost({ postData: { contents: JSON.stringify({ action, ...data }) } });
+  return { ctx, sheets, post };
 }
-const student=(email='alice@example.com',event='Devibes AI',expo=false)=>({name:'Alice Smith',email,college:'College',year:'Second',stream:'Science',event,expo,head:true,project:'A project',members:['Alice Smith','Bob']});
-test('registration, duplicate, lookup, update, cancel and counts',()=>{
-  const {post,sheets}=setup(); const a=post('register',{data:student()}); assert.equal(a.ok,true); assert.equal(a.result.status,'Confirmed'); const id=a.result.accessCode; assert.equal(a.result.id,'D6001'); assert.equal(id.length,64); assert.equal(sheets.Events.rows[1][9],1); assert.equal(sheets.Events.rows[1][10],1);
-  assert.equal(post('register',{data:student()}).ok,false); assert.equal(post('lookup',{id}).result.name,'Alice Smith'); assert.equal(post('lookup',{id:'bad'}).ok,false);
-  assert.equal(post('update',{id,data:{college:'New College'}}).ok,true); assert.equal(post('lookup',{id}).result.college,'New College');
-  assert.equal(post('cancel',{id}).ok,true); assert.equal(post('lookup',{id}).result.status,'Cancelled'); assert.equal(sheets.Events.rows[1][9],0); assert.equal(post('cancel',{id}).ok,false);
-});
-test('expo team limits, head, linked rows and counts',()=>{
-  const {post,sheets}=setup(); const d=student('a@b.co','EcoHype',true);
-  assert.equal(post('register',{data:{...d,head:false}}).ok,false); assert.equal(post('register',{data:{...d,members:['Alice Smith','B','C','D','E']}}).ok,false); assert.equal(post('register',{data:{...d,members:['Alice Smith','Alice Smith']}}).ok,false);
-  const a=post('register',{data:d}); assert.equal(a.ok,true); assert.equal(sheets['Project Expo'].rows[1][1],a.result.id); assert.equal(sheets['Project Expo'].rows[1][6],2); assert.equal(sheets['Project Expo'].rows[1][7],'Alice Smith'); assert.equal(sheets['Project Expo'].rows[1][9],''); assert.equal(sheets.Events.rows[3][9],1); assert.equal(sheets.Events.rows[4][9],1);
-  assert.equal(post('register',{data:{...d,event:'Project Expo'}}).ok,false); assert.equal(post('cancel',{id:a.result.accessCode}).ok,true); assert.equal(sheets.Events.rows[4][9],0);
-});
-test('blank capacity allows registrations but invalid limits fail closed',()=>{
-  const {post,sheets}=setup(); const event=sheets.Events.rows[1]; event[8]='';
-  assert.equal(post('register',{data:student()}).ok,true);
-  event[8]='invalid'; assert.equal(post('register',{data:student('second@example.com')}).ok,false);
-});
-test('unconfigured, closed, expired, full, and individual restrictions fail closed',()=>{
-  const {post,sheets}=setup(); const e=sheets.Events.rows[1]; e[7]=''; assert.equal(post('register',{data:student()}).ok,false); e[7]='Open'; e[11]='2020-01-01'; assert.equal(post('register',{data:student()}).ok,false); e[11]='2099-01-01'; e[8]=1; assert.equal(post('register',{data:student()}).ok,true); assert.equal(post('register',{data:student('other@example.com')}).ok,false);
-  sheets.Events.rows[4][6]='Individual projects not permitted'; assert.equal(post('register',{data:{...student('expo@b.co','Project Expo',true),members:['Alice Smith']}}).ok,false);
-});
-test('legacy registrations are preserved and counted for matching events',()=>{
- const {post,sheets}=setup(); sheets.Registrations.rows.push(['T6001','Legacy','old@example.com','College','Project Expo','','','','']);
- assert.equal(post('register',{data:student('old@example.com','Project Expo',true)}).ok,false);
- const result=post('register',{data:student('new@example.com','Project Expo',true)}); assert.equal(result.ok,true);
- assert.equal(sheets.Events.rows[4][9],2); assert.equal(post('register',{data:student('third@example.com','Project Expo',true)}).ok,false);
- assert.equal(sheets.Registrations.rows.length,2);
+
+const person = (extra = {}) => ({
+  name: 'Alice Smith', email: 'alice@example.com', collegeType: 'Degree College',
+  college: 'Royal College of Science & Commerce', year: 'Second year', stream: 'Computer Science', ...extra,
 });
 
-test('short IDs use event prefixes and never grant access',()=>{
- const {post,sheets}=setup(); sheets.Events.rows[2][8]=''; sheets.Events.rows[4][8]='';
- const a=post('register',{data:student('one@b.co','Prompt4Planet')}); const b=post('register',{data:student('two@b.co','Project Expo',true)});
- assert.equal(a.result.id,'P6001'); assert.equal(b.result.id,'T6001'); assert.equal(post('lookup',{id:a.result.id}).ok,false); assert.equal(post('lookup',{id:a.result.accessCode}).ok,true);
+test('one registration writes the master row and one row per selected event', () => {
+  const { post, sheets } = setup();
+  const response = post('register', { data: person({ events: ['Devibes AI', 'EcoHype'] }) });
+  assert.equal(response.ok, true);
+  const { accessCode, events } = response.result;
+  assert.equal(accessCode.length, 64);
+  assert.deepEqual(Array.from(events, e => [e.event, e.id]), [['Devibes AI', 'D1'], ['EcoHype', 'E1']]);
+
+  const master = sheets.Registration.rows[1];
+  assert.equal(master[0], accessCode);
+  assert.equal(master[2], 'alice@example.com');
+  assert.equal(master[3], 'Degree College');
+  assert.equal(master[7], 'D1');
+  assert.equal(master[8], '');
+  assert.equal(master[9], 'E1');
+  assert.equal(master[11], 'No');
+  assert.equal(master[13], 'Confirmed');
+
+  assert.equal(sheets['Devibes AI'].rows.length, 2);
+  assert.equal(sheets['Devibes AI'].rows[1][1], accessCode);
+  assert.equal(sheets.EcoHype.rows[1][0], 'E1');
+  assert.equal(sheets.Prompt4Planet.rows.length, 1, 'an unselected event gets no row');
+  assert.equal(master.length, 15);
+});
+
+test('each event keeps its own independent counter', () => {
+  const { post } = setup();
+  const a = post('register', { data: person({ events: ['Devibes AI', 'Prompt4Planet', 'EcoHype'] }) }).result;
+  const b = post('register', { data: person({ email: 'bob@example.com', events: ['Devibes AI', 'EcoHype'] }) }).result;
+  const ids = result => Object.fromEntries(result.events.map(e => [e.event, e.id]));
+  assert.deepEqual(ids(a), { 'Devibes AI': 'D1', Prompt4Planet: 'P1', EcoHype: 'E1' });
+  assert.deepEqual(ids(b), { 'Devibes AI': 'D2', EcoHype: 'E2' });
+});
+
+test('attending only gets no event ID and no event row', () => {
+  const { post, sheets } = setup();
+  const result = post('register', { data: person({ events: [] }) }).result;
+  assert.deepEqual(Array.from(result.events), []);
+  assert.equal(result.attendingOnly, true);
+  assert.equal(sheets.Registration.rows[1][11], 'Yes');
+  for (const name of ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']) assert.equal(sheets[name].rows.length, 1);
+});
+
+test('Project Expo stores the team in its own tab with an E id', () => {
+  const { post, sheets } = setup();
+  const result = post('register', {
+    data: person({ events: ['Project Expo'], expo: { head: true, project: 'Solar tracker', members: ['Alice Smith', 'Bob Jones'] } }),
+  }).result;
+  assert.deepEqual(Array.from(result.events), [{ event: 'Project Expo', id: 'E1' }]);
+  const row = sheets['Project Expo'].rows[1];
+  assert.equal(row[0], 'E1');
+  assert.equal(row[2], 'Alice Smith');
+  assert.equal(row[6], 'Solar tracker');
+  assert.equal(row[7], 2);
+  assert.equal(row[8], 'Alice Smith');
+  assert.equal(row[9], 'Bob Jones');
+});
+
+test('college type, events and team size are validated', () => {
+  const { post } = setup();
+  assert.match(post('register', { data: person({ collegeType: 'School', events: ['EcoHype'] }) }).error, /Degree College or Junior College/);
+  assert.match(post('register', { data: person({ events: ['Rocketry'] }) }).error, /listed event/);
+  assert.match(post('register', { data: person({ events: [] , email: 'bad' }) }).error, /valid email/);
+  const tooBig = post('register', {
+    data: person({ events: ['Project Expo'], expo: { head: true, project: 'X', members: ['Alice Smith', 'B', 'C', 'D', 'E'] } }),
+  });
+  assert.match(tooBig.error, /maximum of 4 members/);
+  const notHead = post('register', {
+    data: person({ events: ['Project Expo'], expo: { head: false, project: 'X', members: ['Alice Smith'] } }),
+  });
+  assert.match(notHead.error, /Team Head/);
+});
+
+test('an unlisted college is accepted exactly as entered', () => {
+  const { post, sheets } = setup();
+  const result = post('register', { data: person({ college: 'Some Other College, Thane', events: ['EcoHype'] }) });
+  assert.equal(result.ok, true);
+  assert.equal(sheets.Registration.rows[1][4], 'Some Other College, Thane');
+});
+
+test('duplicate email plus event is rejected, and events stay independent', () => {
+  const { post } = setup();
+  assert.equal(post('register', { data: person({ events: ['EcoHype'] }) }).ok, true);
+  assert.match(post('register', { data: person({ events: ['EcoHype'] }) }).error, /already exists/);
+  assert.equal(post('register', { data: person({ events: ['Devibes AI'] }) }).ok, true);
+});
+
+test('lookup, update and cancel use the private access code across all tabs', async () => {
+  const { post, sheets } = setup();
+  const { accessCode } = post('register', { data: person({ events: ['Devibes AI', 'Project Expo'], expo: { head: true, project: 'Old name', members: ['Alice Smith'] } }) }).result;
+
+  const found = post('lookup', { id: accessCode }).result;
+  assert.equal(found.name, 'Alice Smith');
+  assert.equal(found.collegeType, 'Degree College');
+  assert.deepEqual(Array.from(found.events, e => e.event), ['Devibes AI', 'Project Expo']);
+  assert.equal(found.expo.project, 'Old name');
+
+  const updated = post('update', { id: accessCode, data: { stream: 'Information Technology', expo: { head: true, project: 'New name', members: ['Alice Smith', 'Bob'] } } }).result;
+  assert.equal(updated.stream, 'Information Technology');
+  assert.equal(sheets['Devibes AI'].rows[1][7], 'Information Technology');
+  assert.equal(sheets['Project Expo'].rows[1][6], 'New name');
+  assert.equal(sheets['Project Expo'].rows[1][7], 2);
+
+  // Event IDs must never change on update.
+  assert.equal(sheets.Registration.rows[1][7], 'D1');
+
+  assert.equal(post('cancel', { id: accessCode }).ok, true);
+  assert.equal(post('lookup', { id: accessCode }).result.status, 'Cancelled');
+  assert.equal(sheets['Devibes AI'].rows[1][9], 'Cancelled');
+  assert.equal(sheets['Project Expo'].rows[1][13], 'Cancelled');
+  assert.equal(post('lookup', { id: 'nope' }).ok, false);
+});
+
+test('a failed event write never reports success and is marked Incomplete', () => {
+  const { ctx, sheets, post } = setup();
+  const target = sheets.EcoHype;
+  let writes = 0;
+  const getRange = target.getRange.bind(target);
+  // Fail the second write (the EcoHype row) while the master row still lands.
+  target.getRange = (row, col, height, width) => {
+    const range = getRange(row, col, height, width);
+    if (row > 1) {
+      const setValues = range.setValues.bind(range);
+      range.setValues = values => {
+        writes += 1;
+        if (writes === 1) throw new Error('quota exceeded');
+        return setValues(values);
+      };
+    }
+    return range;
+  };
+  const response = post('register', { data: person({ events: ['EcoHype'] }) });
+  assert.equal(response.ok, false);
+  assert.match(response.error, /could not be completed/i);
+  assert.equal(sheets.Registration.rows[1][13], 'Incomplete', 'the master row must not be reported as Confirmed');
+  const check = ctx.doPost({ postData: { contents: JSON.stringify({ action: 'lookup', id: sheets.Registration.rows[1][0] }) } });
+  assert.equal(check.result.status, 'Incomplete', 'the access code must show an incomplete entry, never a confirmed one');
+});
+
+test('closed, full and expired organiser status blocks registration', () => {
+  const closed = setup();
+  closed.sheets.Events.rows.filter(row => row[1] === 'EcoHype')[0][7] = 'Closed';
+  assert.match(closed.post('register', { data: person({ events: ['EcoHype'] }) }).error, /not currently available/);
+
+  const full = setup({ max: 1 });
+  assert.equal(full.post('register', { data: person({ events: ['EcoHype'] }) }).ok, true);
+  assert.match(full.post('register', { data: person({ email: 'x@example.com', events: ['EcoHype'] }) }).error, /full/);
+
+  const expired = setup({ deadline: '2000-01-01T00:00:00Z' });
+  assert.match(expired.post('register', { data: person({ events: ['EcoHype'] }) }).error, /closed/);
+});
+
+test('without an Events tab every listed event stays open', () => {
+  const { post } = setup({ events: false });
+  const response = post('register', { data: person({ events: ['Prompt4Planet'] }) });
+  assert.equal(response.ok, true);
+  assert.equal(response.result.events[0].id, 'P1');
+});
+
+test('the API needs exactly the five Registration tabs plus optional organisers tabs', () => {
+  const { ctx } = setup();
+  assert.deepEqual(Array.from(ctx.EVENT_SHEETS), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']);
+  assert.equal(ctx.HEADERS.Registration[7], 'Devibes_AI_ID');
+  assert.equal(ctx.HEADERS.Registration[10], 'Project_Expo_ID');
+  assert.equal(ctx.HEADERS.Registration.indexOf('Registration_ID'), 0);
+  assert.ok(!ctx.HEADERS.Registration.some(header => /general/i.test(header)), 'no general registration ID column');
 });
