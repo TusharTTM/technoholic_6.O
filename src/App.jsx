@@ -9,6 +9,7 @@ import s3 from './assets/section-3.jpg'
 import s4 from './assets/section-4.jpg'
 import stage from './assets/stage.jpg'
 import ChatWidget from './components/ChatWidget.jsx'
+import Rulebook from './components/Rulebook.jsx'
 
 const SECTIONS = [
   {
@@ -52,7 +53,8 @@ const EVENTS = [
   {
     id: 'devibes-ai',
     title: 'Devibes AI',
-    tagline: 'Competition',
+    ruleId: 'devibes-ai',
+    tagline: 'Individual · 1 hour · Google Gemini',
     description: 'Official details will be announced by the organisers.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -65,7 +67,8 @@ const EVENTS = [
   {
     id: 'prompt4planet',
     title: 'Prompt4Planet',
-    tagline: 'Competition',
+    ruleId: 'prompt4planet',
+    tagline: 'AI image · 3:4 portrait',
     description: 'Official details will be announced by the organisers.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -78,7 +81,8 @@ const EVENTS = [
   {
     id: 'ecohype',
     title: 'EcoHype',
-    tagline: 'Competition',
+    ruleId: 'ecohype',
+    tagline: 'Reel making · 30–50 sec',
     description: 'Official details will be announced by the organisers.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -92,6 +96,7 @@ const EVENTS = [
   {
     id: 'project-expo',
     title: 'Project Expo',
+    ruleId: '',
     tagline: 'Build · Showcase · Innovate',
     description: 'Official details will be announced by the organisers.',
     icon: (
@@ -171,6 +176,8 @@ export default function App() {
   const [officialEvents, setOfficialEvents] = useState([])
   const [chatOpen, setChatOpen] = useState(false)
   const [registrationRequest, setRegistrationRequest] = useState(0)
+  const [rulebookOpen, setRulebookOpen] = useState(false)
+  const [rulebookEvent, setRulebookEvent] = useState('devibes-ai')
 
   useEffect(() => {
     const url = window.TECHNOHOLIC_SHEETS_CONFIG?.WEB_APP_URL
@@ -236,6 +243,11 @@ export default function App() {
     setRegistrationRequest(request => request + 1)
   }
 
+  const openRulebook = (eventId) => {
+    if (eventId) setRulebookEvent(eventId)
+    setRulebookOpen(true)
+  }
+
   const nav = (
     <nav className={pinned ? 'nav nav--pinned' : 'nav'} aria-label="Main">
       <a className="nav__brand" href="#home">
@@ -261,6 +273,9 @@ export default function App() {
         ))}
       </ul>
 
+      <button className="nav__cta nav__cta--ghost" type="button" onClick={() => openRulebook()}>
+        Rulebooks
+      </button>
       <button className="nav__cta" type="button" onClick={startRegistration}>
         Register now
         <ArrowIcon />
@@ -328,7 +343,7 @@ export default function App() {
                 </header>
 
                 <div className="events-grid">
-                  {EVENTS.map(({ id: eventId, title, tagline, description, icon }) => {
+                  {EVENTS.map(({ id: eventId, title, ruleId, tagline, description, icon }) => {
                     const info = officialEvents.find(event => event.name === title)
                     return (
                       <article className="event-card" key={eventId}>
@@ -347,9 +362,16 @@ export default function App() {
                             {info.status && <span>Registration: {info.status}</span>}
                           </div>
                         )}
-                        <button className="event-card__btn" type="button" onClick={startRegistration}>
-                          Open chat <ArrowIcon />
-                        </button>
+                        <div className="event-card__actions">
+                          {ruleId && (
+                            <button className="event-card__btn event-card__btn--rules" type="button" onClick={() => openRulebook(ruleId)}>
+                              Rules
+                            </button>
+                          )}
+                          <button className="event-card__btn" type="button" onClick={startRegistration}>
+                            Open chat <ArrowIcon />
+                          </button>
+                        </div>
                       </article>
                     )
                   })}
@@ -370,7 +392,11 @@ export default function App() {
                       registered by their Team Head, with up to four members in total.
                     </p>
                     <div className="about-copy__actions">
-                      <a className="about-copy__btn" href="#sponsors">
+                      <button className="about-copy__btn" type="button" onClick={() => openRulebook()}>
+                        Read the rulebooks
+                        <ArrowIcon />
+                      </button>
+                      <a className="about-copy__btn about-copy__btn--ghost" href="#sponsors">
                         Know more
                         <ArrowIcon />
                       </a>
@@ -478,6 +504,11 @@ export default function App() {
         open={chatOpen}
         onOpenChange={setChatOpen}
         registrationRequest={registrationRequest}
+      />
+      <Rulebook
+        open={rulebookOpen}
+        onOpenChange={setRulebookOpen}
+        initialEvent={rulebookEvent}
       />
     </main>
   )
