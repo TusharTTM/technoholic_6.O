@@ -34,7 +34,7 @@ function showCollegeSelect(show) { input.hidden = show; input.disabled = show; i
 const names = ['Devibes AI','Prompt4Planet','EcoHype','Project Expo'];
 const labels = {name:'full name',email:'email address',college:'college name',year:'class or academic year',stream:'academic stream',event:'selected event',expo:'Project Expo participation (Yes/No)',head:'confirmation that you are the Team Head (Yes/No)',project:'project name',size:'total team size, including you',member2:'Member 2 name',member3:'Member 3 name',member4:'Member 4 name'};
 let state, data, mode, id, infoEventName = '', events = [], busy = false;
-function say(message, outgoing = false) { const el = document.createElement('div'); el.className = 'message-row ' + (outgoing ? 'user' : 'bot'); const bubble=document.createElement('div'); bubble.className = message.indexOf('\n') === -1 ? 'bubble' : 'bubble bubble--block'; bubble.textContent=message; el.appendChild(bubble); messages.appendChild(el); messages.scrollTop = messages.scrollHeight; }
+function say(message, outgoing = false) { const el = document.createElement('div'); el.className = 'message-row ' + (outgoing ? 'user' : 'bot'); const bubble=document.createElement('div'); bubble.className = 'bubble'; bubble.textContent=message; el.appendChild(bubble); messages.appendChild(el); messages.scrollTop = messages.scrollHeight; }
 function showReview() {
   const row = document.createElement('div'); row.className = 'message-row bot';
   const bubble = document.createElement('div'); bubble.className = 'bubble review-bubble';
