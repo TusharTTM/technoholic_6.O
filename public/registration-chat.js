@@ -45,7 +45,7 @@ function showReview() {
     item.appendChild(term); item.appendChild(value); list.appendChild(item);
   });
   bubble.appendChild(list);
-  const hint = document.createElement('p'); hint.className = 'review-hint'; hint.textContent = 'Confirm if everything is correct. To make a change, choose Change college or type a correction, such as year: Second year.'; bubble.appendChild(hint);
+  const hint = document.createElement('p'); hint.className = 'review-hint'; hint.textContent = 'Confirm if everything is correct. To make a change, use the buttons below or type a correction, such as year: Second year.'; bubble.appendChild(hint);
   row.appendChild(bubble); messages.appendChild(row); messages.scrollTop = messages.scrollHeight;
 }
 function buttons(values) { quick.replaceChildren(); values.forEach(v => { const b = document.createElement('button'); b.type='button'; b.className='quick-reply'; b.textContent=v; b.onclick=()=>handle(v); quick.appendChild(b); }); }
@@ -53,7 +53,10 @@ function reset() { showCollegeSelect(false); state='menu'; mode=''; id=''; data=
 function fail(message) { say(message); }
 async function request(payload) { if (!url) throw Error('Registration is not connected yet. Please contact the organisers.'); const r = await fetch(url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(payload), redirect:'follow'}); if (!r.ok) throw Error('The service could not be reached. Please contact the organisers.'); const result = await r.json(); if (!result.ok) throw Error(result.error || 'Request failed.'); return result.result; }
 async function loadEvents() { if (!url) { status.textContent='Not connected'; return; } try { const r=await fetch(url); const j=await r.json(); if(!j.ok) throw Error(); events=j.events; status.textContent='Connected'; } catch (_) { status.textContent='Connection unavailable'; } }
-function fields() { const a=['name','email','college','year','stream','event','expo']; if(data.expo === true) { a.push('head','project','size'); if (Number(data.size)>1) a.push('member2'); if(Number(data.size)>2) a.push('member3'); if(Number(data.size)>3) a.push('member4'); } return a; }
+function fields() { const a=['name','email','college','year','stream','event','expo']; if(data.expo === true) { a.push('head','project'); if(data.size !== undefined) { a.push('size'); if(data.size>1) a.push('member2'); if(data.size>2) a.push('member3'); if(data.size>3) a.push('member4'); } } return a; }
+function memberPrompt() { return [2,3,4].find(i => !data['member'+i]); }
+function memberCount() { return 1 + [2,3,4].filter(i => data['member'+i]).length; }
+function reviewButtons() { return data.expo ? ['Confirm','Change college','Change team','Start over'] : ['Confirm','Change college','Start over']; }
 function validate(key, raw) { const v=String(raw).trim(); if(!v || v.length>200) throw Error('Please provide a valid '+labels[key]+'.');
   if(key==='college') { const match = colleges.find(name => name.toLowerCase() === v.toLowerCase()); if (!match) throw Error('Please select a college from the list.'); return match; }
   if(key==='email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw Error('Please provide a valid email address.');
@@ -62,8 +65,24 @@ function validate(key, raw) { const v=String(raw).trim(); if(!v || v.length>200)
   if(key==='expo') { if(!/^(yes|no)$/i.test(v)) throw Error('Please answer Yes or No.'); if(data.event==='Project Expo' && /^no$/i.test(v)) throw Error('Project Expo participation must be Yes when Project Expo is selected.'); return /^yes$/i.test(v); }
   if(key==='size') { if(!/^[1-4]$/.test(v)) throw Error('Project Expo allows a maximum of 4 members per team, including the Team Head. Please provide the correct team details.'); return Number(v); } return v;
 }
-function next() { let missing=fields().find(k=>data[k] === undefined || data[k] === ''); if(missing) { state=missing; showCollegeSelect(missing==='college'); say(missing==='college' ? 'Please select your college from the list.' : 'What is your '+labels[missing]+'?'); buttons(missing==='event'?names:(missing==='expo'||missing==='head')?['Yes','No']:missing==='college'?['Start over']:[]); return; } showCollegeSelect(false); state='confirm'; showReview(); buttons(['Confirm','Change college','Start over']); }
-function applyPairs(message) { const pairs=message.split(/[;\n]/).map(x=>x.trim()).filter(Boolean); if(!pairs.length || !pairs.every(x=>x.includes(':'))) return false; const aliases={name:'name','full name':'name',email:'email','email address':'email',college:'college','college name':'college',year:'year','class':'year','class year':'year',stream:'stream','academic stream':'stream',event:'event','selected event':'event',expo:'expo','project expo participation':'expo',head:'head','team head':'head',project:'project','project name':'project',size:'size','team size':'size',member2:'member2','member 2':'member2',member3:'member3','member 3':'member3',member4:'member4','member 4':'member4'};
+function next() {
+  let missing=fields().find(k=>data[k] === undefined || data[k] === '');
+  if (!missing && data.expo && data.size === undefined) { const member = memberPrompt(); if (member) missing = 'member'+member; else data.size=memberCount(); }
+  if(missing) {
+    state=missing; showCollegeSelect(missing==='college');
+    const questions = {expo:'Would you like to participate in Project Expo?', head:'Are you the Team Head?', project:'What is the name of your project?'};
+    if (/^member[234]$/.test(missing)) {
+      say('Please enter the name of Member '+missing.slice(-1)+', or choose Done if there are no more members. The Team Head is Member 1; the maximum is 4 members.');
+      buttons(['Done','Start over']);
+    } else {
+      say(missing==='college' ? 'Please select your college from the list.' : questions[missing] || 'What is your '+labels[missing]+'?');
+      buttons(missing==='event'?names:(missing==='expo'||missing==='head')?['Yes','No']:missing==='college'?['Start over']:[]);
+    }
+    return;
+  }
+  showCollegeSelect(false); state='confirm'; showReview(); buttons(reviewButtons());
+}
+function applyPairs(message) { const pairs=message.split(/[;\n]/).map(x=>x.trim()).filter(Boolean); if(!pairs.length || !pairs.every(x=>x.includes(':'))) return false; const aliases={name:'name','full name':'name',email:'email','email address':'email',college:'college','college name':'college',year:'year','class':'year','class year':'year',stream:'stream','academic stream':'stream',event:'event','selected event':'event',expo:'expo','project expo participation':'expo',head:'head','team head':'head',project:'project','project name':'project',member2:'member2','member 2':'member2',member3:'member3','member 3':'member3',member4:'member4','member 4':'member4'};
   const parsed=pairs.map(p=>{const i=p.indexOf(':'); const k=aliases[p.slice(0,i).trim().toLowerCase()]; if(!k) throw Error('Unknown detail: '+p.slice(0,i)); return [k,p.slice(i+1)];});
   const previous={...data}; try { for(const [k,v] of parsed) { if(mode==='update' && (k==='event'||k==='expo')) throw Error('To change events, cancel this registration and register again.'); data[k]=validate(k,v); } if(data.event==='Project Expo' && data.expo===false) throw Error('Project Expo participation must be Yes when Project Expo is selected.'); } catch(e) { data=previous; throw e; } return true; }
 function submitData() { return {...data, members: data.expo ? [data.name,...[2,3,4].slice(0,data.size-1).map(i=>data['member'+i])] : []}; }
@@ -75,8 +94,10 @@ async function handle(raw) { if(busy) return; const value=raw.trim(); if(!value)
   if(state==='id') { busy=true; id=value; const r=await request({action:'lookup',id}); busy=false; if(mode==='check') {say('Registration: '+JSON.stringify(r)+'. Keep your ID private.'); state='menu'; buttons(['Register','Event information','Check registration','Update registration','Cancel registration']);} else if(mode==='cancel') {state='cancelConfirm'; say('Cancel your '+r.event+' registration'+(r.expo?' and Project Expo entry':'')+'?'); buttons(['Confirm cancellation','Start over']);} else {if(r.status!=='Confirmed') throw Error('This registration is not active.'); data={...r, head:r.expo ? true : undefined, size:r.members.length, member2:r.members[1], member3:r.members[2], member4:r.members[3]}; say('You can correct details before confirming. To change events, cancel and register again.'); next();} return; }
   if(state==='cancelConfirm') {if(value.toLowerCase()!=='confirm cancellation') {say('Please confirm cancellation or start over.'); buttons(['Confirm cancellation','Start over']); return;} busy=true; await request({action:'cancel',id}); busy=false; say('Your registration has been cancelled.'); state='menu'; buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); return;}
   if(state==='confirm' && value.toLowerCase()==='change college') { state='college'; showCollegeSelect(true); say('Please select your college from the list.'); buttons(['Start over']); return; }
+  if(state==='confirm' && value.toLowerCase()==='change team') { delete data.size; delete data.member2; delete data.member3; delete data.member4; say('Let’s update your team members.'); next(); return; }
+  if(/^member[234]$/.test(state) && value.toLowerCase()==='done') { data.size=memberCount(); next(); return; }
   if(state==='confirm' && value.toLowerCase()==='confirm') { busy=true; const r=await request({action:mode==='update'?'update':'register', id, data:submitData()}); busy=false; say(mode==='update'?'Your update was saved.':'Registration confirmed. Your private Registration ID is '+r.id+'. Save it securely; you need it to check, update or cancel your registration.'); state='menu'; buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); return; }
-  if(!applyPairs(value)) { if(state==='confirm') {say('Use a correction like "year: Second year", choose Change college, or choose Confirm.'); buttons(['Confirm','Change college','Start over']); return;} data[state]=validate(state,value); } next();
- } catch(e) {busy=false; fail(e.message || 'Something went wrong. Please try again.'); if(state==='confirm') buttons(['Confirm','Change college','Start over']); else if(state==='menu') buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); else if(state==='id') buttons(['Start over']); else if(state==='cancelConfirm') buttons(['Confirm cancellation','Start over']); else buttons(state==='event'?names:(state==='expo'||state==='head')?['Yes','No']:[]); }
+  if(!applyPairs(value)) { if(state==='confirm') {say('Use a correction like "year: Second year", choose Change college, or choose Confirm.'); buttons(reviewButtons()); return;} data[state]=validate(state,value); } if(data.expo && data.size===undefined && !memberPrompt()) data.size=memberCount(); next();
+ } catch(e) {busy=false; fail(e.message || 'Something went wrong. Please try again.'); if(state==='confirm') buttons(reviewButtons()); else if(state==='menu') buttons(['Register','Event information','Check registration','Update registration','Cancel registration']); else if(state==='id') buttons(['Start over']); else if(state==='cancelConfirm') buttons(['Confirm cancellation','Start over']); else buttons(state==='event'?names:(state==='expo'||state==='head')?['Yes','No']:/^member[234]$/.test(state)?['Done','Start over']:[]); }
 }
 form.addEventListener('submit', e=>{e.preventDefault(); handle(state === 'college' ? collegeSelect.value : input.value);}); document.querySelector('#reset-chat').onclick=reset; document.querySelector('#theme-toggle').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='light'?'dark':'light';}; reset(); loadEvents();
