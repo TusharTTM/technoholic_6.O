@@ -31,7 +31,16 @@ function setup(options = {}) {
   const ctx = {
     ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: str => ({ setMimeType() { return JSON.parse(str); } }) },
     Utilities: { getUuid: crypto.randomUUID },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n] }), flush() {} },
+    SpreadsheetApp: {
+      // A script opened from a spreadsheet is bound to it; a standalone
+      // project has no active spreadsheet and falls back to the configured ID.
+      getActiveSpreadsheet: () => (options.bound === false ? null : { getSheetByName: n => sheets[n] }),
+      openById: () => {
+        if (options.canOpen === false) throw Error('no access');
+        return { getSheetByName: n => sheets[n] };
+      },
+      flush() {},
+    },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock() { return true }, releaseLock() {} }) },
     console,
   };
@@ -267,4 +276,42 @@ test('every event has its own letter for its ID', () => {
     Array.from(result.events, e => [e.event, e.id]),
     [['Devibes AI', 'D1'], ['Prompt4Planet', 'P1'], ['EcoHype', 'E1'], ['Project Expo', 'H1']],
   );
+});
+
+test('the API writes to the configured spreadsheet', () => {
+  // The one live registration database, opened by ID. Whether the script was
+  // opened from that sheet or is a standalone project, it lands here.
+  const { ctx, post } = setup();
+  assert.ok(ctx.SPREADSHEET_ID, 'a spreadsheet ID is configured');
+  const result = post('register', { data: person({ events: ['Devibes AI'] }) });
+  assert.equal(result.ok, true);
+  assert.equal(result.result.events[0].id, 'D1');
+});
+
+test('a standalone project reaches the database through the configured spreadsheet ID', () => {
+  // File -> New -> Project has no bound spreadsheet, so the API opens the
+  // configured sheet by ID. This is what lets the API run from another account.
+  const { ctx, post } = setup({ bound: false });
+  assert.ok(ctx.SPREADSHEET_ID);
+  const result = post('register', { data: person({ events: ['EcoHype'] }) });
+  assert.equal(result.ok, true);
+  assert.equal(result.result.events[0].id, 'E1');
+});
+
+test('an older deployment falls back to the sheet it is bound to', () => {
+  // A deployment whose account cannot open the new sheet keeps working
+  // against the sheet it is bound to, rather than failing.
+  const { post } = setup({ canOpen: false });
+  const response = post('register', { data: person({ events: ['Devibes AI'] }) });
+  assert.equal(response.ok, true);
+  assert.equal(response.result.events[0].id, 'D1');
+});
+
+test('an unreachable spreadsheet fails closed instead of writing anywhere', () => {
+  // No bound sheet and no access to the configured one: the API must refuse
+  // rather than silently save to the wrong database.
+  const { post } = setup({ bound: false, canOpen: false });
+  const response = post('register', { data: person({ events: ['Devibes AI'] }) });
+  assert.equal(response.ok, false);
+  assert.match(response.error, /not reachable/i);
 });

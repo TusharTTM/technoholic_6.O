@@ -13,28 +13,31 @@
 // details but refuses to save, never invents an ID, and says so on every step.
 //
 // ---------------------------------------------------------------------------
-// New Google account (the next live database).
+// The registration database has moved to a new Google account.
 //
-// A second spreadsheet has been prepared in the newly connected Google account:
 //   "Technoholic 6.0 — Registrations"
 //   13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I
-//   https://docs.google.com/spreadsheets/d/13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I/edit
 //
-// It has the same six tabs, the same exact headers, the same four Events rows and
-// every existing registration copied over with its event IDs and private access
-// codes intact — so switching over loses nobody.
+// The new spreadsheet has the same six tabs, the same exact headers, the same
+// four Events rows, and every existing registration copied over with its event
+// IDs and private access codes intact.
 //
-// It becomes live in one step that cannot be done from here: open that new
-// spreadsheet, Extensions -> Apps Script, paste google-apps-script/Code.gs, and
-// deploy it as a web app (execute as Me, access: Anyone). The new deployment has
-// its own /exec URL; put it in WEB_APP_URL and the new spreadsheet's URL in
-// SHEET_URL below, then rebuild. See DEPLOY_REGISTRATION_API.md.
+// The API opens that sheet by ID (see SPREADSHEET_ID in google-apps-script/
+// Code.gs), so the deployment that runs in the new account writes to it
+// whether the script was opened from the sheet or is a standalone project.
 //
-// Until that is done the URLs below still point at the old sheet, which is what
-// the running deployment writes to — so the site keeps working and keeps saving
-// real registrations in the meantime.
+// WEB_APP_URL below still points at the deployment in the OLD account, because
+// that is the one that is running today and the site must keep saving real
+// registrations. Switch it to the new deployment's /exec URL once that
+// deployment exists - see DEPLOY_REGISTRATION_API.md, "Moving the database to
+// the new Google account".
+//
+// The two URLs are tried in order, so the site keeps working across the
+// cutover: FALLBACK_WEB_APP_URL is only used if the first one cannot be
+// reached. Leave FALLBACK_WEB_APP_URL blank to use the primary URL alone.
 // ---------------------------------------------------------------------------
 window.TECHNOHOLIC_SHEETS_CONFIG = {
   WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec',
+  FALLBACK_WEB_APP_URL: '',
   SHEET_URL: 'https://docs.google.com/spreadsheets/d/1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI/edit'
 };

@@ -105,20 +105,29 @@ It has the same six tabs (`Registration`, `Devibes AI`, `Prompt4Planet`, `EcoHyp
 `Events` rows, and all eight registrations copied over with their event IDs and
 private access codes unchanged. Nothing needs to be copied by hand.
 
+`google-apps-script/Code.gs` opens that sheet **by ID** (`SPREADSHEET_ID`), so the
+script writes to it whether it was opened from that sheet or is a standalone
+project. Whichever account makes the deployment must be allowed to edit the sheet.
+
 To make it the live database:
 
-1. Open **that** spreadsheet and choose **Extensions → Apps Script**.
-2. Select all the existing code and delete it, paste `google-apps-script/Code.gs`, and
-   save. The script binds to whichever spreadsheet it is opened from, so no ID has to be
-   edited into it.
+1. In the **new** account, open **that** spreadsheet and choose **Extensions →
+   Apps Script**. (Or **script.google.com → New project**, which also works now
+   that the sheet is opened by ID.)
+2. Select all the existing code and delete it, paste `google-apps-script/Code.gs`,
+   and save.
 3. **Deploy → New deployment → Web app**, **Execute as: Me**, **Who has access:
-   Anyone**. Copy the `/exec` URL. This is a *new* deployment, so the URL differs from
-   the current one — unlike the redeploy case above.
-4. In `public/google-sheets-config.js`, set `WEB_APP_URL` to that new `/exec` URL and
-   `SHEET_URL` to the new spreadsheet's URL.
+   Anyone**. Copy the `/exec` URL. This is a *new* deployment, so the URL differs
+   from the current one — unlike the redeploy case above.
+4. In `public/google-sheets-config.js`, put the new `/exec` URL in `WEB_APP_URL`
+   and the old one in `FALLBACK_WEB_APP_URL`. The site tries the primary first
+   and only uses the fallback when the primary cannot be reached, so the cutover
+   never leaves the site unable to save.
 5. `npm run build`, push, and let Pages publish.
-6. Run the smoke test in section 5 against the new spreadsheet, then check that a row
-   appeared in the **new** sheet's `Registration` tab — not the old one.
+6. Run the smoke test in section 5 against the new spreadsheet, then check that a
+   row appeared in the **new** sheet's `Registration` tab — not the old one.
+7. Once that passes, blank `FALLBACK_WEB_APP_URL` and rebuild. The old deployment
+   is then no longer used.
 
 Keep the old spreadsheet until the new deployment has passed the smoke test. The two
 sheets share access codes, so a student can look up an entry in either; only the

@@ -77,10 +77,14 @@ the exact headers the backend verifies and the earlier entries migrated. `WEB_AP
 A **second copy of the same database** now exists in the newly connected Google
 account (`13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I`): same six tabs, same headers,
 same Events rows, and all eight registrations copied over with their event IDs and
-private access codes intact. It becomes the live database once an Apps Script
-deployment is bound to it and its `/exec` URL is pasted into `WEB_APP_URL` — see
-[DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md). Until then the site keeps
-writing to the current spreadsheet, which is what the running deployment is bound to.
+private access codes intact. The API opens that sheet **by ID**
+(`SPREADSHEET_ID` in `google-apps-script/Code.gs`), so the same script serves it
+from whichever account owns it. It becomes the live database once an Apps Script
+deployment is made in that account and its `/exec` URL is pasted into
+`WEB_APP_URL` — see [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md).
+Until then the site keeps writing to the current spreadsheet, which is what the
+running deployment is bound to. During the cutover the site tries the new
+deployment first and falls back to the old one, so it never stops saving.
 
 Redeploying or updating that backend is documented in
 [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md); the database contract, its

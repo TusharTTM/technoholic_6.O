@@ -64,18 +64,40 @@ The new sheet is already built and populated, so the switch is one manual step p
 a rebuild. It cannot be done from outside Google: an Apps Script deployment must be
 created from inside the account that owns the spreadsheet.
 
-1. Open the **new** spreadsheet and choose **Extensions → Apps Script**.
+The API resolves its target sheet by **ID** (`SPREADSHEET_ID` in
+`google-apps-script/Code.gs`), so the script writes to the new sheet whether it was
+opened from that sheet or is a standalone project. Only the account running the
+deployment has to be allowed to edit the sheet.
+
+1. In the **new** account, open the **new** spreadsheet and choose **Extensions →
+   Apps Script**. (A standalone **File → New → Project** works too.)
 2. Delete any existing code, paste `google-apps-script/Code.gs`, and save.
 3. **Deploy → New deployment → Web app**, execute as **Me**, access **Anyone**.
    Copy the resulting `/exec` URL.
-4. Put that URL in `WEB_APP_URL` and the new spreadsheet's URL in `SHEET_URL` in
-   `public/google-sheets-config.js`, then `npm run build` and deploy the site.
+4. Put that URL in `WEB_APP_URL` and the old deployment's URL in
+   `FALLBACK_WEB_APP_URL` in `public/google-sheets-config.js`. The site tries the
+   primary first and only falls back when the primary cannot be reached, so the
+   cutover never leaves the site unable to save.
+5. `npm run build` and deploy the site. Run the smoke test in
+   [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md), then blank
+   `FALLBACK_WEB_APP_URL` and rebuild.
 
 Until that is done the site keeps writing to the old sheet, which is correct: the
-running deployment is bound to it. Do not point `WEB_APP_URL` at a deployment bound
-to the new sheet while `SHEET_URL` still names the old one.
+running deployment is bound to it, and the new deployment does not exist yet.
 
 ## Required before opening registration
+
+0. **Which spreadsheet the API writes to.** `SPREADSHEET_ID` in
+   `google-apps-script/Code.gs` names the one live registration database. The API
+   opens that sheet by ID whenever the running account is allowed to edit it, so
+   the same script serves the database from whichever Google account owns it —
+   that is what makes moving the database between accounts a deployment change
+   rather than a rewrite. If the account cannot open it, the API falls back to
+   the spreadsheet the script is bound to, so an older deployment keeps working
+   instead of failing. If neither is available the API fails closed with
+   "Database is not configured" and writes nothing. The ID identifies the sheet;
+   it is not a credential — access still depends on the account running the
+   deployment.
 
 1. Create the five tabs with these exact headers (row 1, same order). The API fails
    closed with "Database is not configured" if a tab or header is missing or renamed.
