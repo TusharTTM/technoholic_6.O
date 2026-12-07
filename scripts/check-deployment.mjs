@@ -20,8 +20,8 @@ import { dirname, join } from 'node:path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The one live registration database and the account that owns it. */
-const EXPECTED_SPREADSHEET_ID = '1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8';
-const EXPECTED_ACCOUNT = 'kbp.technoholic@gmail.com';
+const EXPECTED_SPREADSHEET_ID = '1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI';
+const EXPECTED_ACCOUNT = 'mandharetushar338@gmail.com';
 
 async function configuredUrl() {
   const source = await readFile(join(ROOT, 'public', 'google-sheets-config.js'), 'utf8');
@@ -84,4 +84,4 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log('\nOK: this deployment writes to the registration database owned by kbp.technoholic@gmail.com.');
+console.log(`\nOK: this deployment writes to the registration database owned by ${EXPECTED_ACCOUNT}.`);

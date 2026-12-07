@@ -6,15 +6,20 @@ registrations. Keep this file for the three cases where you need it again: the A
 changes, the deployment has to be recreated, or the database is moved to another
 Google account (the last one is at the bottom of this file).
 
-> **The database has moved, and a second deployment is pending.** The registration
-> database now belongs to **kbp.technoholic@gmail.com**, and the API is already
-> pointed at that sheet. A web app deployment in that account is the last step of the
-> cutover — see "Moving the database to the organisers' Google account" at the bottom
-> of this file. Until it exists the site keeps saving through the deployment in the
-> previous account, which is what is running today.
+> **The database stays where it is.** It lives in the organisers' account
+> **mandharetushar338@gmail.com**:
 >
-> **One update is pending on that running deployment.** It still has the
-> older code, which
+> ```
+> Technoholic 6.0 — Registrations
+> 1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI
+> ```
+>
+> That is the sheet the running deployment is bound to, so the database does not
+> move and the site's `/exec` URL does not change. The API opens it by ID
+> (`SPREADSHEET_ID`), so the same code serves it from whichever account owns it.
+>
+> **One update is pending on the running deployment.** It still has the older
+> code, which
 >
 >  - returns the private access code in the register response — harmless, because the
 >    chat never displays it, but the code should not leave the spreadsheet at all;
@@ -25,9 +30,8 @@ Google account (the last one is at the bottom of this file).
 >
 > To apply both, redo steps 1–3 below with the current `google-apps-script/Code.gs` and
 > use **Deploy → Manage deployments → edit the deployment → Version: New version**. That
-> keeps the same `/exec` URL, so `public/google-sheets-config.js` needs no change.
-> A deployment made from scratch in the new account starts with the current code and
-> needs neither fix.
+> keeps the same `/exec` URL, so `public/google-sheets-config.js` needs no change and
+> the site needs no rebuild.
 
 Deploying cannot be automated from outside Google — an Apps Script web app must be
 created from inside the account that owns the spreadsheet (no Apps Script connector or
@@ -103,62 +107,50 @@ If a write or its verification fails, the API marks the entry `Incomplete`, tell
 student nothing was saved, and leaves the rows for an organiser to reconcile. Never
 email a student an ID from an `Incomplete` row.
 
-## Moving the database to the organisers' Google account
+## Moving the database to another Google account
 
-The live registration database is owned by **kbp.technoholic@gmail.com**:
+The database lives in the organisers' account **mandharetushar338@gmail.com**, and
+that is where it stays:
 
 ```
 Technoholic 6.0 — Registrations
-1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8
-https://docs.google.com/spreadsheets/d/1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8/edit
+1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI
 ```
 
-That ownership was confirmed from the file's own Drive owner metadata — owner
-`kbp.technoholic@gmail.com` (display name `KBP_Technoholic`), shared with nobody
-else — not assumed from the fact that the sheet was created through that account.
+A move is only ever a change of the ID in `SPREADSHEET_ID` plus a deployment made
+in the new account — the site keeps serving from the same URL throughout. If that
+is ever needed again:
 
-The sheet has the same six tabs (`Registration`, `Devibes AI`, `Prompt4Planet`,
-`EcoHype`, `Project Expo`, `Events`), the same exact headers the API verifies, the
-same four `Events` rows, and all eight registrations with their event IDs and
-private access codes unchanged. Nothing needs to be copied by hand. The columns
-that hold the private access codes (`Registration` column A, column B of the four
-event tabs) are protected ranges that only `kbp.technoholic@gmail.com` may edit.
-
-`google-apps-script/Code.gs` opens that sheet **by ID** (`SPREADSHEET_ID`), so the
-script writes to it whether it was opened from that sheet or is a standalone
-project.
-
-**What is still missing is a web app deployment running in that account.** A
-deployment can only be created from inside the account that owns the spreadsheet,
-so this is the one manual step. Until it exists, the site keeps writing through
-the deployment in the previous account, which is what is running today.
-
-1. Sign in to **kbp.technoholic@gmail.com** and open the spreadsheet above, then
-   choose **Extensions → Apps Script**. (Or **script.google.com → New project**,
-   which also works now that the sheet is opened by ID.)
+1. In the **new** account, open the new spreadsheet and choose **Extensions →
+   Apps Script**. (Or **script.google.com → New project**, which also works now
+   that the sheet is opened by ID.)
 2. Select all the existing code and delete it, paste `google-apps-script/Code.gs`,
    and save.
 3. **Deploy → New deployment → Web app**, **Execute as: Me**, **Who has access:
    Anyone**. Copy the `/exec` URL. This is a *new* deployment, so the URL differs
-   from the current one — unlike the redeploy case above.
-4. **Verify the deployment before pointing the site at it:**
+   from the current one.
+4. **Verify the new deployment before pointing the site at it:**
 
    ```bash
    npm run check:deployment -- 'https://script.google.com/macros/s/AKfy…/exec'
    ```
 
    The check asks the API for its own status and only passes when the deployment
-   writes to spreadsheet `1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8` **and**
-   runs as `kbp.technoholic@gmail.com`. It reads nothing but the event counts.
-5. In `public/google-sheets-config.js`, put the new `/exec` URL in `WEB_APP_URL`
-   and the old one in `FALLBACK_WEB_APP_URL`. The site tries the primary first
-   and only uses the fallback when the primary cannot be reached, so the cutover
-   never leaves the site unable to save.
+   writes to the expected spreadsheet **and** runs as the expected account. It
+   reads nothing but the event counts.
+5. Put the new URL in `WEB_APP_URL` and the old one in `FALLBACK_WEB_APP_URL` in
+   `public/google-sheets-config.js`. The site tries the primary first and only
+   uses the fallback when the primary cannot be reached, so the switch never
+   leaves the site unable to save.
 6. `npm run build`, push, and let Pages publish.
 7. Run the smoke test in section 5 against the new spreadsheet, then check that a
    row appeared in the **new** sheet's `Registration` tab — not the old one.
 8. Once that passes, blank `FALLBACK_WEB_APP_URL` and rebuild. The old deployment
    is then no longer used.
+
+Keep the old spreadsheet until the new deployment has passed the smoke test. The
+two spreadsheets share access codes, so a student can look up an entry in either;
+only the `WEB_APP_URL` decides which sheet receives new registrations.
 
 ### What the fallback may and may not do
 
@@ -174,15 +166,22 @@ must not: the old deployment writes to a different database, so the same
 registration could end up in two spreadsheets, and the student would be told it
 was saved twice.
 
-### Cleaning up the previous account
+### Cleaning up spare copies
 
-Two earlier copies were prepared in the previous account
-(`13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I`) and a temporary probe sheet
-(`1lToNaT3K0A2UbL_PHb_poW5eeSYaPKHcbcnXv9zQQ5s`). Neither is visible from
-`kbp.technoholic@gmail.com` — they belong to the other account. Delete them there
-once the new deployment has passed the smoke test, so no stale copy of the
-registration data is left behind.
+Three leftovers exist and should be deleted, so that only one readable copy of the
+registration data and the private access codes is left:
 
-Keep the old account's spreadsheet until the new deployment has passed the smoke
-test. The two spreadsheets share access codes, so a student can look up an entry in
-either; only the `WEB_APP_URL` decides which sheet receives new registrations.
+| Spreadsheet | ID | What to do |
+| --- | --- | --- |
+| `Technoholic 6.0 — Registrations` (spare copy) | `13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I` | Its registration and event rows have been deleted; it is an empty shell with the right headers. Delete the file. |
+| `ZZ DELETE ME - temporary probe (no data)` | `1lToNaT3K0A2UbL_PHb_poW5eeSYaPKHcbcnXv9zQQ5s` | An empty scratch sheet from checking which account was connected. Delete the file. |
+| `TechnoHolic_Registration_Database` | `1XVVKuuE2aFdOXuPi691rVon51uRDU5j1sXuSoNCS9Vo` | An abandoned draft with the old eleven-column schema and no data. Delete the file. |
+
+A fourth copy was prepared in another Google account
+(`1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8`, owned by
+`kbp.technoholic@gmail.com`). It holds the same registrations and the same access
+codes, and it is not where the live database is — delete it from that account.
+
+A spreadsheet file cannot be deleted from the API used here, only its tabs, so
+these four files are deleted by hand in Google Drive. Until then, treat any copy
+as a copy: only the sheet named above receives new registrations.

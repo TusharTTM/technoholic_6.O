@@ -12,8 +12,9 @@
  *   5. Project Expo    one row per Project Expo team   (IDs H1, H2, ...)
  *   6. Events          optional, organiser-controlled event status and counts
  *
- * The database lives in the organisers' Google account (kbp.technoholic@gmail.com)
- * and is opened by ID, so the same code serves it from that account.
+ * The database lives in the organisers' Google account
+ * (mandharetushar338@gmail.com) and is opened by ID, so the same code serves it
+ * from that account.
  *
  * There is no general/west-wide registration ID: event IDs are generated here,
  * per event, from that event tab's own counter and never by the chat.
@@ -85,23 +86,23 @@ function token() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getU
  * The registration spreadsheet.
  *
  * This is the one live registration database, owned by the organisers' Google
- * account kbp.technoholic@gmail.com:
+ * account mandharetushar338@gmail.com:
  *
  *   "Technoholic 6.0 - Registrations"
- *   1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8
+ *   1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI
  *
  * The API opens it by ID, so the same script works from any Google account that
  * can edit it: a script opened from the sheet (Extensions -> Apps Script) and a
  * standalone project (File -> New -> Project) both land on this database. That
  * is what lets the registration move to another Google account without editing
- * the code again.
+ * the code again - only the ID below changes.
  *
  * It is an identifier, not a credential - access still depends on the account
  * running the deployment being allowed to edit the sheet. The private access
  * codes in column A of the Registration tab (and column B of the event tabs)
  * are protected ranges that only the owner account may edit.
  */
-var SPREADSHEET_ID = '1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8';
+var SPREADSHEET_ID = '1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI';
 
 var _book = null;
 
