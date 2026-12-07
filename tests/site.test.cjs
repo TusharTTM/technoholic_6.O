@@ -17,6 +17,8 @@ test('the site root is the registration bot', () => {
   for (const script of ['google-sheets-config.js', 'event-rules.js', 'colleges.js', 'registration-chat.js']) {
     assert.match(html, new RegExp(`src="\\./${script.replace(/\./g, '\\.')}"`), `the root page does not load ${script}`);
   }
+  assert.match(html, /aria-label="Technoholic registration chat"/);
+  assert.doesNotMatch(html, /Registration assistant|How would you like to attend TECHNOHOLIC|Choose Visitor or Competition Participant below/);
 });
 
 test('the chatbot keeps every dependency it loads', () => {
