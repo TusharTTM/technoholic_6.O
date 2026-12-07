@@ -1,0 +1,44 @@
+name: Diagnose registration deployments
+
+on:
+  push:
+    branches: [arena/1938de50-technoholic-6-o]
+    paths:
+      - '.github/workflows/diagnose.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: arena/1938de50-technoholic-6-o
+          persist-credentials: true
+      - name: Probe the live legacy deployment
+        run: |
+          set -u
+          OLD='https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec'
+          {
+            echo "===== LEGACY deployment (the one the site uses) ====="
+            echo "--- GET /events ---"
+            curl -sSL -m 40 "$OLD"
+            echo
+            echo "--- POST status ---"
+            curl -sSL -m 40 -H 'Content-Type: application/json' --data '{"action":"status"}' "$OLD"
+            echo
+            echo "--- POST lookup with a bogus code (proves the sheet is readable) ---"
+            curl -sSL -m 40 -H 'Content-Type: application/json' \
+              --data '{"action":"lookup","id":"0000000000000000000000000000000000000000000000000000000000000000"}' "$OLD"
+            echo
+          } > diagnostics.txt 2>&1 || true
+          cat diagnostics.txt
+      - name: Commit the findings
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add diagnostics.txt
+          git commit -m 'Deployment diagnostics' || echo 'nothing to commit'
+          git push origin HEAD:arena/1938de50-technoholic-6-o
