@@ -114,7 +114,42 @@ itself is public by design, the data behind it is not.
 
 ## 5. Smoke test (organisers)
 
-After the URL is live, run one registration from the site with a real-looking test
+### 5a. The automated part
+
+```
+$ npm run smoke:test -- '<exec-url>'
+deployment  https://script.google.com/macros/s/AKfy…/exec
+
+database    Technoholic 6.0 — Registrations (1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI)
+account     mandharetushar338@gmail.com
+confirmed   8 before the test
+
+registered  smoke-test@technoholic.invalid -> Devibes AI D9
+verified    the sheet now holds 9 confirmed registrations
+```
+
+It registers one clearly-marked test student and checks the sheet counted it.
+That proves the deployment can **write**, which `npm run check:deployment` cannot:
+a deployment that reads fine but cannot write would silently drop every
+student's registration.
+
+It stops there on purpose. The access code of the test row is only in the
+spreadsheet, and that is where it belongs, so it is never printed or sent
+anywhere. Read it from column A of the `Registration` tab (the row whose email
+is `smoke-test@technoholic.invalid`) and finish the test:
+
+```
+$ npm run smoke:test -- '<exec-url>' '<access code>'
+looked up   the access code read the entry back
+cancelled   the entry was cancelled and no longer reads back
+```
+
+That covers check, read and cancel — the three operations students rely on.
+Delete the cancelled test row afterwards.
+
+### 5b. The manual part
+
+Run one registration from the site with a real-looking test
 student (use `+test` in the email so it is obvious):
 
 1. Choose two events plus a Project Expo team → confirm.

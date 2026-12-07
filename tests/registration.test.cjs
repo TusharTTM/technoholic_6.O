@@ -400,4 +400,8 @@ test('the script manifest asks for the spreadsheet scope it needs', () => {
     'the spreadsheet scope is declared explicitly'
   );
   assert.equal(manifest.timeZone, 'Asia/Calcutta', 'the sheet timezone is kept');
+  assert.ok(
+    manifest.oauthScopes.includes('https://www.googleapis.com/auth/userinfo.email'),
+    'the email scope is declared so status can report the running account'
+  );
 });
