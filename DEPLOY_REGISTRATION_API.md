@@ -5,6 +5,15 @@
 registrations. Keep this file for the two cases where you need it again: the API code
 changes, or the deployment has to be recreated.
 
+> **One update is pending on the deployment.** The private access code is no longer
+> given to students: the chat does not show it, and `google-apps-script/Code.gs` no
+> longer returns it in the register response. The running deployment still has the
+> older code, so it still returns the code in its JSON — harmless, because the chat
+> never displays it, but worth refreshing. To apply it, redo steps 1–3 below with the
+> current `google-apps-script/Code.gs` and use **Deploy → Manage deployments → edit
+> the deployment → Version: New version**. That keeps the same `/exec` URL, so
+> `public/google-sheets-config.js` needs no change.
+
 Deploying cannot be automated from outside Google — an Apps Script web app must be
 created from inside the account that owns the spreadsheet (no Apps Script connector or
 `clasp` credential exists in this environment).
