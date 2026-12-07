@@ -9,9 +9,10 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
  *  - never asks Student/Teacher;
  *  - shows the official college list as one dropdown, with no degree/junior
  *    question: the college type is recorded from the list automatically;
- *  - lets a student pick several events at once, or "No Event" to attend the
- *    fest only;
- *  - collects the Project Expo team details, including the name of the Team Head;
+ *  - lets a student pick several of the three technoholic events at once, or
+ *    "No Event" for none of them;
+ *  - asks about Project Expo as its own yes/no question, and collects the team
+ *    details, including the name of the Team Head, only when the answer is yes;
  *  - shows a full summary and saves only after explicit confirmation;
  *  - shows only the IDs the backend issues: D1 (Devibes AI), P1
  *    (Prompt4Planet), E1 (EcoHype), H1 (Project Expo) and T1 for a student
@@ -33,8 +34,13 @@ const rulebook = window.TECHNOHOLIC_EVENT_RULES;
 const collegeData = window.TECHNOHOLIC_COLLEGES;
 const collegeList = (collegeData && collegeData.list) || [];
 const OTHER_COLLEGE_TYPE = (collegeData && collegeData.otherType) || 'Other College';
-const EVENT_LIST = ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo'];
-const ATTEND_ONLY = 'No Event — Attending the fest only';
+// The three technoholic events a student picks from. Project Expo is a
+// separate yes/no question, so it is not part of this list.
+const TECH_EVENTS = ['Devibes AI', 'Prompt4Planet', 'EcoHype'];
+const EXPO_EVENT = 'Project Expo';
+const EVENT_LIST = TECH_EVENTS.concat([EXPO_EVENT]);
+const EXPO_ALIASES = ['expo', 'project expo', 'projectexpo'];
+const ATTEND_ONLY = 'No Event — Not in any of these three';
 const MAIN_MENU = ['Register for the Fest', 'Event Information', 'Check my registration'];
 const UNKNOWN = "I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.";
 const WELCOME = [
@@ -93,8 +99,8 @@ function showReview() {
     name: data.name, email: data.email, college: data.college,
     collegeType: data.collegeType && data.collegeType !== OTHER_COLLEGE_TYPE ? data.collegeType : null,
     year: data.year, stream: data.stream,
-    events: data.events.length ? data.events.join(', ') : 'No Event — Attending the fest only',
-    expo: data.expo ? data.expo.head + ' (Team Head) · ' + data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
+    events: selectedEvents().length ? selectedEvents().join(', ') : 'No Event — Attending the fest only',
+    expo: expoComplete() ? data.expo.head + ' (Team Head) · ' + data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
   };
   Object.keys(values).forEach(key => {
     if (values[key] === null || values[key] === undefined) return;
@@ -221,7 +227,8 @@ function askNext() {
   const missing = nextMissing();
   if (!missing) {
     if (!data.events) return askEvents();
-    if (data.events.indexOf('Project Expo') !== -1 && !data.expo) return askExpo();
+    if (data.expoParticipating === null || data.expoParticipating === undefined) return askExpoParticipation();
+    if (data.expoParticipating && !expoComplete()) return askExpo();
     return showSummary();
   }
   state = missing;
@@ -252,7 +259,7 @@ function askEvents() {
 }
 function renderEventChoices() {
   const picked = data.events || [];
-  const items = EVENT_LIST.map(name => ({
+  const items = TECH_EVENTS.map(name => ({
     text: (picked.indexOf(name) !== -1 ? '✓ ' : '') + name,
     selected: picked.indexOf(name) !== -1,
     onClick: () => toggleEvent(name),
@@ -270,7 +277,6 @@ function toggleEvent(name) {
   const index = picked.indexOf(name);
   if (index === -1) picked.push(name); else picked.splice(index, 1);
   data.attendOnly = false;
-  if (picked.indexOf('Project Expo') === -1) data.expo = null;
   renderEventChoices();
 }
 function chooseAttendOnly() {
@@ -280,13 +286,39 @@ function chooseAttendOnly() {
   renderEventChoices();
 }
 function doneChoosingEvents() {
-  if (!data.events.length && !data.attendOnly) {
-    say('Please choose at least one event, or choose “' + ATTEND_ONLY + '” if you are only attending the fest.');
-    renderEventChoices();
-    return;
+  // A student may pick no technoholic event at all and only do Project Expo,
+  // so the choice is finished here and the project expo question decides
+  // whether this is an event registration or a fest-only attendance.
+  if (data.expoParticipating === true) {
+    if (expoComplete()) return showSummary();
+    return askExpo();
   }
-  if (data.events.indexOf('Project Expo') !== -1 && !data.expo) return askExpo();
+  return askExpoParticipation();
+}
+
+/* ------------------------------------------------------- project expo question */
+
+/* Project Expo is asked as its own yes/no question, after the technoholic
+ * events, so a student never has to pick it out of a list. */
+function askExpoParticipation() {
+  state = 'expoAsk';
+  say('Are you participating in project expo?');
+  buttons(['Yes', 'No', 'Change my events']);
+}
+function noExpo() {
+  data.expoParticipating = false;
+  data.expo = null;
+  // No technoholic event and no project expo: the student is only attending
+  // the fest, which the backend records as its own registration.
+  if (!data.events.length) data.attendOnly = true;
   return showSummary();
+}
+function yesExpo() {
+  data.expoParticipating = true;
+  data.attendOnly = false;
+  // A registration that already carries team details keeps them.
+  if (expoComplete()) return showSummary();
+  return askExpo();
 }
 
 /* -------------------------------------------------------------- project expo */
@@ -328,19 +360,24 @@ function validate(key, raw) {
   return value;
 }
 
+/* Parses the events a student names. Project Expo is not part of this list:
+ * it is answered by its own yes/no question, so naming it here only turns the
+ * project expo question on. */
 function parseEvents(raw) {
   const value = clean(raw).toLowerCase();
   if (!value) return [];
   const parts = value.split(/,|\+|\band\b|;|\//).map(part => clean(part)).filter(Boolean);
   const picked = [];
+  let expo = false;
   parts.forEach(part => {
-    const match = EVENT_LIST.find(name => name.toLowerCase() === part) ||
-      EVENT_LIST.find(name => part === name.toLowerCase().replace(/\s+/g, '') ) ||
-      EVENT_LIST.find(name => part.indexOf(name.toLowerCase()) === 0);
-    if (!match) throw Error('Please choose from: ' + EVENT_LIST.join(', ') + ', or ' + ATTEND_ONLY + '.');
+    if (EXPO_ALIASES.indexOf(part) !== -1) { expo = true; return; }
+    const match = TECH_EVENTS.find(name => name.toLowerCase() === part) ||
+      TECH_EVENTS.find(name => part === name.toLowerCase().replace(/\s+/g, '') ) ||
+      TECH_EVENTS.find(name => part.indexOf(name.toLowerCase()) === 0);
+    if (!match) throw Error('Please choose from: ' + TECH_EVENTS.join(', ') + ', or ' + ATTEND_ONLY + '.');
     if (picked.indexOf(match) === -1) picked.push(match);
   });
-  return picked;
+  return { events: picked, expo };
 }
 function isAttendOnly(value) {
   const text = clean(value).toLowerCase();
@@ -375,12 +412,16 @@ function applyPairs(message) {
   try {
     parsed.forEach(([key, value]) => {
       if (key === 'events') {
-        const picked = parseEvents(value);
-        data.events = picked;
-        data.attendOnly = !picked.length;
-        if (picked.indexOf('Project Expo') === -1) data.expo = null;
+        const parsed = parseEvents(value);
+        data.events = parsed.events;
+        data.attendOnly = !parsed.events.length;
+        // Naming Project Expo turns the project expo question on. Leaving it
+        // out keeps whatever the student already answered, so a correction
+        // about the technoholic events never drops a team.
+        if (parsed.expo) data.expoParticipating = true;
       } else if (key === 'project') {
-        if (!data.expo) throw Error('Add Project Expo to your events first.');
+        if (!data.expoParticipating) throw Error('You are not participating in project expo, so there is no project to correct.');
+        if (!data.expo) data.expo = { head: '', project: '', size: null, members: [] };
         data.expo.project = validate('name', value);
       } else if (key === 'college') {
         const matched = collegeData ? collegeData.match(value) : null;
@@ -457,12 +498,25 @@ async function loadEvents() {
     status.textContent = 'Connection unavailable';
   }
 }
+/* The events the student ends up with: the technoholic ones they ticked, plus
+ * Project Expo when they answered yes to the project expo question. */
+function selectedEvents() {
+  const picked = Array.isArray(data.events) ? data.events.slice() : [];
+  if (data.expoParticipating && picked.indexOf(EXPO_EVENT) === -1) picked.push(EXPO_EVENT);
+  return picked;
+}
+/* True when the team details are complete enough to be sent to the backend. */
+function expoComplete() {
+  if (!data.expo) return false;
+  if (!data.expo.head || !data.expo.project) return false;
+  return Array.isArray(data.expo.members) && data.expo.members.length > 0;
+}
 function submitPayload() {
   const payload = {
     name: data.name, email: data.email, collegeType: data.collegeType, college: data.college,
-    year: data.year, stream: data.stream, events: data.events,
+    year: data.year, stream: data.stream, events: selectedEvents(),
   };
-  if (data.events.indexOf('Project Expo') !== -1 && data.expo) {
+  if (data.expoParticipating && data.expo) {
     payload.expo = { head: data.expo.head, project: data.expo.project, size: data.expo.members.length, members: data.expo.members };
   }
   return payload;
@@ -504,7 +558,7 @@ function describeRegistration(result) {
 
 function startRegistration() {
   mode = 'register';
-  data = { events: null, attendOnly: false, expo: null };
+  data = { events: null, attendOnly: false, expo: null, expoParticipating: null };
   hideCollegePicker();
   if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
   say("Let's collect your details. You can also send several at once, like name: ...; email: ...");
@@ -517,13 +571,21 @@ function startLookup(kind) {
 }
 function startUpdate(result) {
   if (result.status !== 'Confirmed') throw Error('This registration is not active.');
+  const names = result.events.map(entry => entry.event);
+  const expoParticipating = names.indexOf(EXPO_EVENT) !== -1;
+  if (expoParticipating && !result.expo) {
+    throw Error('Your Project Expo team record is missing from the registration system. Please contact the TECHNOHOLIC 6.O organizing team.');
+  }
   data = {
     // Keep the type already on record; it is re-derived only if the
     // student changes their college.
     name: result.name, email: result.email, collegeType: result.collegeType || collegeTypeOf(result.college), college: result.college,
     year: result.year, stream: result.stream,
-    events: result.events.map(entry => entry.event),
+    // Project Expo is kept apart from the technoholic events, because it is
+    // answered by its own yes/no question.
+    events: names.filter(name => name !== EXPO_EVENT),
     attendOnly: !!result.attendingOnly,
+    expoParticipating: expoParticipating,
     expo: result.expo ? { head: result.expo.head || result.expo.members[0] || result.name, project: result.expo.project, size: null, members: result.expo.members.slice() } : null,
   };
   mode = 'update';
@@ -639,11 +701,24 @@ async function handle(raw) {
         renderEventChoices();
         return;
       }
-      const picked = parseEvents(value);
-      picked.forEach(name => { if (data.events.indexOf(name) === -1) data.events.push(name); });
+      const parsed = parseEvents(value);
+      parsed.events.forEach(name => { if (data.events.indexOf(name) === -1) data.events.push(name); });
       data.attendOnly = false;
-      say('Selected: ' + data.events.join(', ') + '. Choose Done when you are ready, or tap another event.');
+      if (parsed.expo) data.expoParticipating = true;
+      const chosen = data.events.slice();
+      if (data.expoParticipating && chosen.indexOf(EXPO_EVENT) === -1) chosen.push(EXPO_EVENT);
+      say('Selected: ' + (chosen.length ? chosen.join(', ') : ATTEND_ONLY) + '. Choose Done when you are ready, or tap another event.');
       renderEventChoices();
+      return;
+    }
+
+    if (state === 'expoAsk') {
+      const lower = value.toLowerCase();
+      if (lower === 'yes' || lower === 'y') return yesExpo();
+      if (lower === 'no' || lower === 'n') return noExpo();
+      if (lower === 'change my events' || lower === 'change events') return askEvents();
+      say('Please answer Yes or No for project expo participation.');
+      buttons(['Yes', 'No', 'Change my events']);
       return;
     }
 
@@ -705,6 +780,8 @@ async function handle(raw) {
       // Type-in corrections at the summary step: "year: Third year".
       if (applyPairs(value)) {
         say('Updated. Here is your revised summary.');
+        // A correction that turned project expo on still needs the team.
+        if (data.expoParticipating && !expoComplete()) return askExpo();
         return showSummary();
       }
       say('Please confirm your registration, edit your details, or start over. Nothing has been saved yet.');
@@ -719,7 +796,7 @@ async function handle(raw) {
       const key = keys[lower];
       if (!key) { say('Please choose one of the listed details, or type a correction like "year: Second year".'); return; }
       if (key === 'expo') {
-        if (data.events.indexOf('Project Expo') === -1) { say('Project Expo is not in your selected events. Choose Events to change your selection.'); buttons(['Back to summary']); return; }
+        if (!data.expoParticipating) { say('You are not participating in project expo. Choose Events to change your selection.'); buttons(['Back to summary']); return; }
         return askExpo();
       }
       if (key === 'events') return askEvents();
@@ -771,6 +848,7 @@ function restoreButtons() {
   if (state === 'confirm') buttons(['Confirm registration', 'Edit details', 'Start over']);
   else if (state === 'menu') buttons(menuItems());
   else if (state === 'events') renderEventChoices();
+  else if (state === 'expoAsk') buttons(['Yes', 'No', 'Change my events']);
   else if (state === 'expoSize') buttons(['1', '2', '3', '4']);
   else if (state === 'editPick') buttons(['Back to summary']);
   else if (state === 'found') buttons(['Edit registration', 'Cancel registration', 'Main menu']);
