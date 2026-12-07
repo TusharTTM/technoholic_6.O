@@ -29,22 +29,20 @@ only surface, so `src/` and React are gone and the build is a plain static site.
 
 ## What the chat does
 
-Three things, and nothing else:
+Two things, and nothing else:
 
 - **Register for the Fest** — one question at a time, then a summary that is saved
   only after the student confirms.
 - **Event Information** — the official details of each event: the live status and
   deadline from the backend, plus the published details from the rulebook.
-- **Check my registration** — look up an entry with the private access code, then
-  edit or cancel it.
 
 There is no FAQ and no rulebook browsing in the chat: the rule questions go to the
 organising team.
 
 The college list is one dropdown of the 50 official colleges, with the location next
 to each name. The college type is **derived from the list**, never asked for. A
-student whose college is not on the list types the name, which is recorded exactly as
-entered and counted as `Other College`.
+student must select a college from the list; there is no free-text or Other College option.
+An active registration with the same name, email address and college cannot be submitted twice, even for different events.
 
 A student picks their events by tapping the chips — **several events in one
 registration** — and finishes with `Done`. The three technoholic events are

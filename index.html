@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#123b17" />
   <title>Technoholic 6.O | Registration Bot & Student Database</title>
-  <script src="/google-sheets-config.js"></script>
-  <script src="/event-rules.js"></script>
-  <script src="/colleges.js"></script>
+  <script src="./google-sheets-config.js"></script>
+  <script src="./event-rules.js"></script>
+  <script src="./colleges.js"></script>
   <!-- Visual direction adapted from unslop by Damir Sokolovsky, CC BY 4.0: https://github.com/heydamir/unslop -->
   <style>
     :root {
@@ -115,6 +115,11 @@
       cursor: pointer;
       transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease);
     }
+    .theme-button { width: 44px; height: 44px; flex: 0 0 44px; }
+    .theme-button svg { width: 20px; height: 20px; }
+    .theme-moon { display: none; }
+    html[data-theme="light"] .theme-sun { display: none; }
+    html[data-theme="light"] .theme-moon { display: block; }
     .theme-button:hover, .icon-button:hover { border-color: var(--accent); color: var(--text); }
     main { padding: 32px 0 48px; }
     .workspace {
@@ -194,17 +199,16 @@
     .review-item dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
     .review-hint { margin: 14px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.5; }
     @media (max-width: 480px) { .review-item { grid-template-columns: 1fr; gap: 2px; } }
-    .quick-replies { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); scrollbar-width: thin; }
+    .quick-replies { display: flex; flex-wrap: wrap; gap: 8px; max-height: 180px; overflow-y: auto; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); scrollbar-width: thin; }
     .quick-replies:empty { display: none; }
-    .quick-reply { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--secondary); cursor: pointer; font-size: 13px; transition: border-color .14s var(--ease), color .14s var(--ease), background-color .14s var(--ease); }
+    .quick-reply { flex: 0 1 auto; max-width: 100%; min-height: 36px; padding: 8px 12px; white-space: normal; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--secondary); cursor: pointer; font-size: 13px; transition: border-color .14s var(--ease), color .14s var(--ease), background-color .14s var(--ease); }
     .quick-reply:hover { border-color: var(--accent); color: var(--text); }
     .quick-reply.is-selected { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 500; }
     .quick-reply.is-selected:hover { color: #fff; }
     .quick-reply.is-action { border-color: var(--accent); color: var(--accent-strong); font-weight: 500; }
     .quick-reply.is-action:hover { background: var(--accent-soft); }
     .chat-compose { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); }
-    /* With the college list open the picker takes its own row and the message
-       box stays below it, so a college that is not on the list can be typed. */
+    /* The college picker uses the available width without a text input. */
     .chat-compose.has-picker { flex-wrap: wrap; }
     .chat-compose.has-picker select { flex: 1 0 100%; }
     .chat-compose.has-picker input { flex: 1 1 auto; }
@@ -241,7 +245,6 @@
       .brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
       .brand-name { font-size: 14px; }
       .brand-subtitle { font-size: 11px; }
-      .theme-button { width: 34px; height: 34px; flex-basis: 34px; }
       h1, h2 { font-size: 21px; }
       .panel-heading { padding: 16px; }
       .chat-top { min-height: 60px; padding: 8px 12px; }
@@ -259,10 +262,10 @@
   </style>
 </head>
 <body>
-  <header class="topbar"><div class="topbar-inner"><div class="brand"><div class="brand-mark">T</div><div><div class="brand-name">Technoholic <span>6.O</span></div><div class="brand-subtitle">Tech fest · registration desk</div></div></div><button class="theme-button" id="theme-toggle" type="button">Switch theme</button></div></header>
+  <header class="topbar"><div class="topbar-inner"><div class="brand"><div class="brand-mark">T</div><div><div class="brand-name">Technoholic <span>6.O</span></div><div class="brand-subtitle">Tech fest · registration desk</div></div></div><button class="theme-button" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg><svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/></svg></button></div></header>
   <main><div class="workspace"><section class="panel" id="bot" aria-labelledby="bot-heading">
-    <div class="panel-heading"><p class="eyebrow">Registration assistant</p><h1 id="bot-heading">Student registration</h1><p class="panel-intro">Register for the fest, see the official details of each event, or check and manage your entry in chat.</p></div>
+    <div class="panel-heading"><p class="eyebrow">Registration assistant</p><h1 id="bot-heading">Student registration</h1><p class="panel-intro">Register for the fest or see the official details of each event.</p></div>
     <div class="chat-card"><div class="chat-top"><div class="bot-identity"><div class="bot-avatar">T</div><div><p class="bot-title">Technoholic registration</p><p class="bot-status" id="bot-status" aria-live="polite">Checking connection…</p></div></div><button class="icon-button" id="reset-chat" type="button" aria-label="Start over">↻</button></div>
     <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div><div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div>
     <form class="chat-compose" id="chat-form"><input id="chat-input" type="text" autocomplete="off" maxlength="1000" placeholder="Type a message" aria-label="Chat message" required><select id="college-select" aria-label="Select your college" hidden disabled></select><button class="send-button" type="submit" aria-label="Send message">➜</button></form></div>
-  </section></div></main><script src="/registration-chat.js"></script></body></html>
+  </section></div></main><script src="./registration-chat.js"></script></body></html>

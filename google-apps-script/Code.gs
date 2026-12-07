@@ -360,11 +360,12 @@ function register(data) {
   var expoRows = rows(sheet(EXPO), HEADERS[EXPO].length);
 
   var already = all.some(function (r) {
-    return text(r[2]).toLowerCase() === person.email && text(r[13]).toLowerCase() === 'confirmed' &&
-      events.some(function (name) { return text(r[7 + EVENT_SHEETS.indexOf(name)]) !== ''; });
+    return text(r[13]).toLowerCase() === 'confirmed' &&
+      text(r[1]).toLowerCase() === person.name.toLowerCase() &&
+      text(r[2]).toLowerCase() === person.email &&
+      text(r[4]).toLowerCase() === person.college.toLowerCase();
   });
-  if (already) throw Error('An active registration already exists for this email address and event. To change it, contact the organisers and quote your email address.');
-
+  if (already) throw Error('An active registration already exists for this name, email address and college. Please contact the organisers.');
   events.forEach(function (name) { availability(name, all, expoRows); });
 
   var accessCode = token();
@@ -514,10 +515,11 @@ function update(code, data) {
   var registrationId = text(found.row[0]);
   var all = rows(found.sheet, HEADERS[REGISTRATION].length);
   if (all.some(function (r) {
-    return text(r[0]) !== registrationId && text(r[2]).toLowerCase() === person.email && text(r[13]).toLowerCase() === 'confirmed' &&
-      clean.events.some(function (name) { return text(r[7 + EVENT_SHEETS.indexOf(name)]) !== ''; });
-  })) throw Error('Another active registration already uses this email address for those events.');
-
+    return text(r[0]) !== registrationId && text(r[13]).toLowerCase() === 'confirmed' &&
+      text(r[1]).toLowerCase() === person.name.toLowerCase() &&
+      text(r[2]).toLowerCase() === person.email &&
+      text(r[4]).toLowerCase() === person.college.toLowerCase();
+  })) throw Error('Another active registration already uses this name, email address and college.');
   var now = new Date().toISOString();
   var row = found.row.slice();
   row[1] = safe(person.name); row[2] = safe(person.email); row[3] = person.collegeType;
