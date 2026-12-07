@@ -486,3 +486,19 @@ test('the chat saves through the fallback endpoint when the primary one is unrea
   assert.equal(saved[0].email, 'asha@example.com');
   assert.match(transcript(), /D1/);
 });
+
+test('a rejected registration is not retried on the fallback endpoint', async () => {
+  // The primary backend answered and refused the registration. Falling back
+  // then could save the same entry to a second database, so the refusal is
+  // reported as it is.
+  const backend = {
+    register: () => ({ ok: false, error: 'Registration could not be completed. No confirmation was saved for you — please contact the organisers before trying again.' }),
+  };
+  const { send, transcript, calls } = setup(backend, { fallback: true });
+  await send('Register for the Fest');
+  for (const answer of ['Alice Smith', 'alice@example.com', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'Devibes AI']) await send(answer);
+  await send('Done');
+  await send('Confirm registration');
+  assert.equal(calls.filter(call => call.action === 'register').length, 1, 'the refusal was reported once, not retried');
+  assert.match(transcript(), /could not be completed/i);
+});
