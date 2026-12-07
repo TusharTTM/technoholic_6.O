@@ -195,9 +195,9 @@ function reset() {
   hideCollegePicker();
   data = {};
   messages.replaceChildren();
-  say(WELCOME);
   // The very first thing on screen is the pass choice: visitor or competition
-  // participant. Everything else follows from it.
+  // participant. No welcome text sits above it; the intro line explains the
+  // fest as the question is asked.
   askRegistrationType({ start: true });
 }
 function fail(message) { say(message); }
@@ -281,7 +281,12 @@ function askNext() {
 function askRegistrationType(options = {}) {
   state = 'registrationType';
   if (options.start) {
-    say('How would you like to attend TECHNOHOLIC 6.O? Choose Visitor or Competition Participant.');
+    say([
+      'Welcome to TECHNOHOLIC 6.O! 🎉',
+      'Sankalp: Recode the Future, Rebuild the Planet 🌍',
+      '',
+      'How would you like to attend? Choose Visitor or Competition Participant to begin your registration.',
+    ].join('\n'));
   } else {
     say('Are you a visitor or a competition participant?');
   }

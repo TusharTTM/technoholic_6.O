@@ -44,9 +44,10 @@ to each name. The college type is **derived from the list**, never asked for. A
 student must select a college from the list; there is no free-text or Other College option.
 An active registration with the same name, email address and college cannot be submitted twice, even for different events.
 
-The page opens on the **Visitor** / **Competition Participant** radio choices — no
-menu, no other question, and no personal detail before it. Choosing a pass starts the
-registration immediately. Visitors provide their details and register as fest
+The page opens on the **Visitor** / **Competition Participant** radio choices — they
+are the first thing in the chat and under the page heading, with no menu, no other
+question and no personal detail before them. Choosing a pass starts the registration
+immediately. Visitors provide their details and register as fest
 attendees; they are not shown competition or Project Expo questions. Event Information
 stays reachable by typing it at that first question. Competition participants select one or more
 of **Devibes AI**, **Prompt4Planet** and **EcoHype** and finish the selection with

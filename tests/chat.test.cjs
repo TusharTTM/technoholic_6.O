@@ -97,13 +97,16 @@ const registration = (overrides = {}) => ({
 });
 
 test('the very first thing on screen is the pass radio, above the menu', async () => {
-  const { transcript, replies, context } = setup();
+  const { transcript, replies, context, elements } = setup();
   assert.match(transcript(), /Welcome to TECHNOHOLIC 6\.O! 🎉/);
   assert.match(transcript(), /Sankalp: Recode the Future, Rebuild the Planet 🌍/);
-  assert.match(transcript(), /How would you like to attend TECHNOHOLIC 6\.O\?/);
+  assert.match(transcript(), /How would you like to attend\?/);
+  // One opening bubble, and the radios sit directly under it.
+  assert.equal(elements['#chat-messages'].children.length, 1, 'no welcome bubble stacks above the question');
   assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant'], 'the radio, not the menu, is shown first');
   assert.equal(vm.runInContext('state', context), 'registrationType');
   assert.equal(vm.runInContext("document.querySelector('#quick-replies').attributes.role", context), 'radiogroup');
+  assert.equal(vm.runInContext("document.querySelector('#quick-replies').children[0].attributes.role", context), 'radio');
 });
 
 test('event information stays reachable from the opening pass question', async () => {
