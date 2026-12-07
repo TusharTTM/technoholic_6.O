@@ -48,7 +48,7 @@ function setup(options = {}) {
     Session: {
       // The account the deployment runs as, and the caller (empty for a
       // student hitting the public web app).
-      getEffectiveUser: () => ({ getEmail: () => options.account || 'kbp.technoholic@gmail.com' }),
+      getEffectiveUser: () => ({ getEmail: () => options.account || 'mandharetushar338@gmail.com' }),
       getActiveUser: () => ({ getEmail: () => options.activeUser || '' }),
     },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock() { return true }, releaseLock() {} }) },
@@ -327,10 +327,10 @@ test('an unreachable spreadsheet fails closed instead of writing anywhere', () =
 });
 
 test('the database is the spreadsheet owned by the organisers account', () => {
-  // The registration database lives in kbp.technoholic@gmail.com. The ID is
+  // The registration database lives in mandharetushar338@gmail.com. The ID is
   // checked here so a cutover to another sheet cannot pass unnoticed.
   const { ctx } = setup();
-  assert.equal(ctx.SPREADSHEET_ID, '1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8');
+  assert.equal(ctx.SPREADSHEET_ID, '1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI');
 });
 
 test('the status action reports the database and the account running it', () => {
@@ -340,7 +340,7 @@ test('the status action reports the database and the account running it', () => 
   const result = post('status').result;
   assert.equal(result.spreadsheetId, ctx.SPREADSHEET_ID);
   assert.equal(result.spreadsheetTitle, 'Technoholic 6.0 — Registrations');
-  assert.equal(result.account, 'kbp.technoholic@gmail.com');
+  assert.equal(result.account, 'mandharetushar338@gmail.com');
   assert.equal(result.registrations, 0);
   assert.deepEqual(Object.keys(result.counts), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']);
   assert.deepEqual(Object.values(result.counts), [0, 0, 0, 0]);

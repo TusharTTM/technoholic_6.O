@@ -34,16 +34,16 @@ the edit directly.
 ## Current status of the live spreadsheet
 
 The registration database is owned by the organisers' Google account
-**kbp.technoholic@gmail.com**:
+**mandharetushar338@gmail.com**, and it is the sheet the running Apps Script
+deployment is bound to:
 
 | Spreadsheet | ID | State |
 | --- | --- | --- |
-| The live database | `1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8` | **owned by kbp.technoholic@gmail.com** — confirmed from the file's Drive owner metadata, not assumed. Same tabs, headers and `Events` rows as before, and every existing registration copied over with its event IDs and private access codes intact. The API is already pointed at it by ID. It receives the registrations once a web app deployment runs in that account. |
-| The previous copy | `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` | **still serving** — the running Apps Script deployment is bound to this sheet in the previous account, and the site's `WEB_APP_URL` points at it, so registrations still land here until the cutover below is done. It is not visible from `kbp.technoholic@gmail.com`. |
+| The live database | `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` | **live** — the running deployment is bound to this sheet, the site's `WEB_APP_URL` points at that deployment, and every new registration lands here. The API opens it by ID (`SPREADSHEET_ID`), so the same code serves it from whichever account owns it. |
 
-https://docs.google.com/spreadsheets/d/1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8/edit
+https://docs.google.com/spreadsheets/d/1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI/edit
 
-Both spreadsheets have the same six tabs and the same contents:
+It has the six tabs the API verifies and the contents below:
 
 | Tab | State |
 | --- | --- |
@@ -57,51 +57,64 @@ Both spreadsheets have the same six tabs and the same contents:
 The `Legacy - *` backup tabs that used to be in the old spreadsheet are gone from it
 as well; nothing reads them.
 
+Three spare copies of this database have existed and should be deleted, so that
+only one readable copy of the registrations and the private access codes is left:
+`13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I` (a copy whose rows have now been
+deleted, so it is an empty shell with the right headers),
+`1lToNaT3K0A2UbL_PHb_poW5eeSYaPKHcbcnXv9zQQ5s` (an empty scratch sheet from
+checking which account was connected), `1XVVKuuE2aFdOXuPi691rVon51uRDU5j1sXuSoNCS9Vo`
+(an abandoned draft with the old eleven-column schema and no data), and
+`1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8` in another Google account
+(`kbp.technoholic@gmail.com`), which holds the same registrations and the same
+access codes. A spreadsheet file cannot be deleted from the API used here, only its
+tabs, so these are deleted by hand in Google Drive.
+
+
 ### Protection of the private access codes
 
 The columns that hold the private access codes — column A of `Registration` and
 column B of each of the four event tabs — are **protected ranges** that only
-`kbp.technoholic@gmail.com` may edit. Everyone else, including any other Google
+`mandharetushar338@gmail.com` may edit. Everyone else, including any other Google
 account that is given access to the spreadsheet, can read the sheet but cannot
 change an access code. The owner of the spreadsheet can always edit them, so the
 backend is unaffected.
 
-`Registration` also carries one small owner-only range on the unused column Z, left
-over from the ownership check. Nothing is ever written there.
+The spreadsheet must also never be shared as "anyone with the link". The access
+codes are bearer credentials: anyone holding one can look up, edit or cancel that
+registration through the public API. Share it with named people as Viewers
+instead.
 
-### Switching the site over to the new account
+### Updating the API
 
-The new sheet is already built, populated and owned by the right account, so the
-switch is one manual step plus a rebuild. It cannot be done from outside Google: an
-Apps Script deployment must be created from inside the account that owns the
-spreadsheet.
+The database stays where it is, so updating the API is a redeploy and nothing
+else. It cannot be done from outside Google: an Apps Script deployment is
+edited from inside the account that owns the spreadsheet.
 
 The API resolves its target sheet by **ID** (`SPREADSHEET_ID` in
-`google-apps-script/Code.gs`), so the script writes to the new sheet whether it was
+`google-apps-script/Code.gs`), so the script writes to the database whether it was
 opened from that sheet or is a standalone project. Only the account running the
 deployment has to be allowed to edit the sheet.
 
-1. In **kbp.technoholic@gmail.com**, open the **new** spreadsheet and choose
+1. In **mandharetushar338@gmail.com**, open the **live** spreadsheet and choose
    **Extensions → Apps Script**. (A standalone **File → New → Project** works too.)
 2. Delete any existing code, paste `google-apps-script/Code.gs`, and save.
-3. **Deploy → New deployment → Web app**, execute as **Me**, access **Anyone**.
-   Copy the resulting `/exec` URL.
+3. **Deploy → Manage deployments → edit the deployment → Version: New version**,
+   execute as **Me**, access **Anyone**. The same `/exec` URL keeps working, so
+   `public/google-sheets-config.js` needs no change.
 4. Check the deployment before trusting it:
    `npm run check:deployment -- '<exec-url>'`. It only passes when the deployment
-   writes to `1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8` **and** runs as
-   `kbp.technoholic@gmail.com`.
-5. Put that URL in `WEB_APP_URL` and the old deployment's URL in
-   `FALLBACK_WEB_APP_URL` in `public/google-sheets-config.js`. The site tries the
-   primary first and only falls back when the primary cannot be reached, so the
-   cutover never leaves the site unable to save. A registration the API *refuses* is
-   never retried on the fallback, because that could write the same entry into two
-   databases.
-6. `npm run build` and deploy the site. Run the smoke test in
-   [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md), then blank
-   `FALLBACK_WEB_APP_URL` and rebuild.
+   writes to `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` **and** runs as
+   `mandharetushar338@gmail.com`.
+5. Run the smoke test in
+   [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md) against that sheet.
 
-Until that is done the site keeps writing to the old sheet, which is correct: the
-running deployment is bound to it, and the new deployment does not exist yet.
+A brand-new deployment, rather than a new version, gets a different `/exec` URL.
+Then put it in `WEB_APP_URL` and the old one in `FALLBACK_WEB_APP_URL` in
+`public/google-sheets-config.js`: the site tries the primary first and only falls
+back when the primary cannot be reached, so the switch never leaves the site
+unable to save. A registration the API *refuses* is never retried on the fallback,
+because that could write the same entry into two databases.
+
 
 ## Required before opening registration
 
@@ -194,7 +207,7 @@ in both spreadsheets.
 
 ## Operations and security
 
-The database is owned by **kbp.technoholic@gmail.com**. The API resolves it by ID,
+The database is owned by **mandharetushar338@gmail.com**. The API resolves it by ID,
 so the deployment can live in that account and still write to it; access follows the
 account that runs the deployment, not the identifier.
 

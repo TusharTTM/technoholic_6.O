@@ -13,33 +13,30 @@
 // details but refuses to save, never invents an ID, and says so on every step.
 //
 // ---------------------------------------------------------------------------
-// The registration database has moved to the organisers' Google account.
+// The registration database.
 //
 //   "Technoholic 6.0 — Registrations"
-//   1hGz-eTqhUq9bJc7CpWsrSzfwGU8wHdCkA5ParK9W8
-//   owner: kbp.technoholic@gmail.com
+//   1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI
+//   owner: mandharetushar338@gmail.com
 //
-// That spreadsheet is owned by kbp.technoholic@gmail.com (confirmed through
-// its Drive owner metadata) and holds the same six tabs, the same exact
-// headers, the same four Events rows, and every existing registration copied
-// over with its event IDs and private access codes intact. The access-code
-// columns are protected ranges that only that account can edit.
+// The database stays in the organisers' account: six tabs, the exact headers
+// the API verifies, the four Events rows, and every registration with its event
+// IDs and private access codes. The columns that hold the private access codes
+// are protected ranges that only the owner account can edit.
 //
 // The API opens that sheet by ID (see SPREADSHEET_ID in google-apps-script/
-// Code.gs), so the deployment that runs in that account writes to it whether
-// the script was opened from the sheet or is a standalone project.
+// Code.gs), so the deployment writes to it whether the script was opened from
+// the sheet or is a standalone project.
 //
-// WEB_APP_URL below still points at the deployment in the OLD account, because
-// that is the one that is running today and the site must keep saving real
-// registrations. Switch it to the new deployment's /exec URL once that
-// deployment exists - see DEPLOY_REGISTRATION_API.md, "Moving the database to
-// the new Google account", then run `npm run check:deployment -- <url>` to
-// confirm the new deployment really talks to this database.
+// WEB_APP_URL below points at the deployment in that account. Updating the API
+// does not change this URL: redeploy with "Manage deployments -> edit ->
+// Version: New version" and the same /exec URL keeps working. See
+// DEPLOY_REGISTRATION_API.md.
 //
-// The two URLs are tried in order, so the site keeps working across the
-// cutover: FALLBACK_WEB_APP_URL is only used if the first one cannot be
-// reached. A registration the API refuses (a full event, a duplicate email) is
-// never retried on the fallback, because that could write the same entry to two
+// The two URLs are tried in order, so the site keeps working if the primary
+// cannot be reached: FALLBACK_WEB_APP_URL is only used for that. A
+// registration the API refuses (a full event, a duplicate email) is never
+// retried on the fallback, because that could write the same entry to two
 // databases. Leave FALLBACK_WEB_APP_URL blank to use the primary URL alone.
 //
 // SHEET_URL is deliberately empty. This file is shipped to every visitor's

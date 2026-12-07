@@ -74,32 +74,32 @@ headers the backend verifies, the optional `Events` tab, and the earlier entries
 migrated. `WEB_APP_URL` in `public/google-sheets-config.js` points at the deployed
 Apps Script web app.
 
-**The database now lives in the organisers' Google account.**
-`kbp.technoholic@gmail.com` owns
+**The database stays in the organisers' own Google account.**
+`mandharetushar338@gmail.com` owns
 
 ```
 Technoholic 6.0 — Registrations
-1hGz-eTqhUq9bJc7CpWsrSzfwGU8wHdCkA5ParK9W8
+1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI
 ```
 
-That ownership was confirmed through the file's Drive owner metadata, not assumed.
-The sheet holds the same six tabs and headers, the same four `Events` rows, and all
-eight registrations with their event IDs and private access codes unchanged. The
-access-code columns are protected ranges that only that account can edit. The API
-opens the sheet **by ID** (`SPREADSHEET_ID` in `google-apps-script/Code.gs`), so the
-same script serves it from whichever account owns it.
+That sheet is the one the running deployment is bound to, so the database never
+has to move: the same URL keeps serving registrations. It has the six tabs and
+headers the API verifies, the four `Events` rows, and every registration with its
+event IDs and private access codes. The access-code columns are protected ranges
+that only the owner account can edit. The API opens the sheet **by ID**
+(`SPREADSHEET_ID` in `google-apps-script/Code.gs`), so the same script serves it
+from whichever account owns it.
 
-**One manual step is left:** an Apps Script web app has to be deployed *in*
-`kbp.technoholic@gmail.com`, because a deployment can only be created from inside
-the account that owns the spreadsheet. Until then the site keeps writing to the
-previous account's deployment, which is what is running today — see
-[DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md). When the new deployment
-exists, `npm run check:deployment -- <exec-url>` proves with one request that it
-really writes to this database in this account, before its URL goes into
-`WEB_APP_URL`. During the cutover the site tries the new deployment first and falls
-back to the old one only when the new one cannot be reached, so it never stops
-saving. A registration the API *refuses* is never retried elsewhere, because that
-could write the same entry into two databases.
+**Updating the API does not move anything.** Redeploy with **Manage deployments →
+edit → Version: New version** in the owning account: the `/exec` URL stays the
+same, so `public/google-sheets-config.js` needs no change. `npm run
+check:deployment -- <exec-url>` proves with one request that a deployment really
+writes to this database in this account.
+
+If the site is ever pointed at a second endpoint, it tries the primary first and
+falls back only when the primary cannot be reached. A registration the API
+*refuses* is never retried elsewhere, because that could write the same entry
+into two databases.
 
 Redeploying or updating that backend is documented in
 [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md); the database contract, its
