@@ -190,7 +190,9 @@ test('the summary is shown and nothing saves until the student confirms', async 
   assert.equal(calls.filter(call => call.action === 'register').length, 1);
   assert.match(transcript(), /Your registration for TECHNOHOLIC 6\.O is confirmed! 🎉/);
   assert.match(transcript(), /EcoHype: E7/);
-  assert.match(transcript(), /Private access code/);
+  assert.doesNotMatch(transcript(), /a{8}/, 'the private access code must never be shown to the student');
+  assert.doesNotMatch(transcript(), /Private access code/i);
+  assert.match(transcript(), /contact the TECHNOHOLIC 6\.O organizing team/);
 });
 
 test('details can be corrected before confirming', async () => {
@@ -216,7 +218,7 @@ test('a failed save is never reported as success', async () => {
   assert.match(said, /could not be completed/i);
 });
 
-test('check, edit and cancel use the private access code', async () => {
+test('check, edit and cancel need a code the organisers issued', async () => {
   const existing = {
     name: 'Alice', email: 'a@b.co', collegeType: 'Degree College', college: 'Royal College of Science & Commerce',
     year: 'Second year', stream: 'CS', attendingOnly: false, status: 'Confirmed',

@@ -400,7 +400,10 @@ function confirmation(result) {
     lines.push('Your Event IDs:');
     result.events.forEach(entry => lines.push('• ' + entry.event + ': ' + entry.id));
   }
-  lines.push('', 'Private access code: ' + result.accessCode, 'Keep this code safe and private — you need it to check, edit or cancel your registration. Anyone with it can manage your entry.');
+  // The private access code is deliberately NOT shown: it identifies the entry,
+  // so it lives in the organisers' sheet and is only handed over on request.
+  lines.push('', 'Your details are saved under your email address.');
+  lines.push('Keep your event IDs safe — you will need them on the day. To change or cancel your entry, contact the TECHNOHOLIC 6.O organizing team and quote your email address.');
   lines.push('', 'We look forward to seeing you at TECHNOHOLIC 6.O! 🌍');
   return lines.join('\n');
 }
@@ -443,7 +446,7 @@ async function handle(raw) {
       } else if (lower === 'check registration' || lower === 'edit registration' || lower === 'cancel registration' || lower === 'update registration') {
         mode = lower.split(' ')[0];
         state = 'id';
-        say('Please enter your private access code. Anyone with this code can manage your registration, so keep it secret.');
+        say('Please enter the private access code you received from the TECHNOHOLIC 6.O organizing team. If you were not given one, contact them with your email address and they will help.');
       } else if (value.length > 3 && typeof ruleSearch === 'function' && ruleSearch(value, 1).length) {
         ruleAnswer(value);
       } else {

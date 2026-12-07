@@ -33,8 +33,8 @@ When a rulebook is revised, edit only `public/event-rules.js` — the dialog and
 (`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI`), which has the five released tabs with
 the exact headers the backend verifies, the earlier entries migrated, and the superseded
 layout kept as `Legacy - *` backups. `WEB_APP_URL` in `public/google-sheets-config.js`
-points at the deployed Apps Script web app; event IDs (`D…`, `P…`, `E…`) and private
-access codes are issued there, never by the browser.
+points at the deployed Apps Script web app; event IDs (`D…`, `P…`, `E…`) are issued there,
+never by the browser.
 
 Redeploying or updating that backend is documented in
 [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md); the database contract, its
@@ -54,4 +54,4 @@ Apps Script backend, never by the chat, and are stored across the five required 
 The official college list lives in `public/colleges.js`; students whose college is not
 listed choose **Other College** and type the name, which is recorded exactly as entered.
 
-The private access code is a bearer credential, not verified identity. The setup guide describes the privacy, concurrency, recovery and deployment limitations. Do not open registration publicly without evaluating them.
+**The private access code is never shown to students.** Each registration row is keyed by a 64-character code that lives only in the spreadsheet; the backend does not return it and the chat never displays it. Students are told their event IDs and to contact the organising team for changes, and organisers hand the code over (or make the edit) on request. The setup guide describes the bearer-credential, privacy, concurrency and deployment limitations. Do not open registration publicly without evaluating them.

@@ -69,7 +69,9 @@ student (use `+test` in the email so it is obvious):
 2. Check that the `Registration` tab got one row, each chosen event tab got one row with
    a `D…`/`P…`/`E…` ID, and `Project Expo` got the team row.
 3. Check the `Events` tab counts went up.
-4. Use the private access code to check, edit and then cancel the entry.
+4. Read the private access code from column A of the new `Registration` row and use it to
+   check, edit and then cancel the entry. Students never see this code; the chat only
+   ever shows event IDs.
 5. Delete (or cancel) the test rows afterwards.
 
 If a write or its verification fails, the API marks the entry `Incomplete`, tells the
