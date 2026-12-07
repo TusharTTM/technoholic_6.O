@@ -18,20 +18,19 @@ student: `V1`, `V2`, `V3`… for a **visitor** (attending the fest and no compet
 event) and `T1`, `T2`, `T3`… for a **competition participant** (one or more events).
 The two series are counted separately and never consume each other's numbers.
 The `Registration` tab holds one column per event (`Devibes_AI_ID`,
-`Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`), plus a private `Access_Code`
-in the last column that keys the row for check, edit and cancel. The `Access_Code`
-is not a registration ID and is never displayed.
+`Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`). The `Registration_ID` is the
+only key: it is the second column of every event tab, so it ties each event row to
+the student's registration.
 
 `College_Type` is filled in automatically. The chat does **not** ask the student whether
 they are at a degree or a junior college: it derives the type from the college they pick
 in the official list (`Degree College`, `Junior College`). A college the student types in
 themselves is recorded as `Other College`, and the name is stored exactly as entered.
 
-That access code is **not shown to students**. It is written into the spreadsheet only;
-the API does not return it and the chat never displays it. Students are told their
-registration and event IDs and told to contact the organising team for changes. An
-organiser can hand over the code (from the `Access_Code` column, column P of the
-`Registration` tab) when a student needs self-service, or make the edit directly.
+There is **no private access code**. The `Registration_ID` is printed on the
+student's confirmation, so it is not a secret and not a credential: a student who
+needs an entry checked, changed or cancelled contacts the organising team, and an
+organiser makes the change in the sheet.
 
 ## Current status of the live spreadsheet
 
@@ -60,32 +59,30 @@ The `Legacy - *` backup tabs that used to be in the old spreadsheet are gone fro
 as well; nothing reads them.
 
 Three spare copies of this database have existed and should be deleted, so that
-only one readable copy of the registrations and the private access codes is left:
+only one readable copy of the registrations is left:
 `13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I` (a copy whose rows have now been
 deleted, so it is an empty shell with the right headers),
 `1lToNaT3K0A2UbL_PHb_poW5eeSYaPKHcbcnXv9zQQ5s` (an empty scratch sheet from
 checking which account was connected), `1XVVKuuE2aFdOXuPi691rVon51uRDU5j1sXuSoNCS9Vo`
 (an abandoned draft with the old eleven-column schema and no data), and
 `1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8` in another Google account
-(`kbp.technoholic@gmail.com`), which holds the same registrations and the same
-access codes. A spreadsheet file cannot be deleted from the API used here, only its
-tabs, so these are deleted by hand in Google Drive.
+(`kbp.technoholic@gmail.com`), which holds the same registrations. A spreadsheet
+file cannot be deleted from the API used here, only its tabs, so these are deleted
+by hand in Google Drive.
 
 
-### Protection of the private access codes
+### Access to the spreadsheet
 
-The columns that hold the private access codes — column P (`Access_Code`) of
-`Registration` and column B of each of the four event tabs — are **protected ranges**
-that only
-`mandharetushar338@gmail.com` may edit. Everyone else, including any other Google
-account that is given access to the spreadsheet, can read the sheet but cannot
-change an access code. The owner of the spreadsheet can always edit them, so the
-backend is unaffected.
+There are no private access codes, so there are no protected code ranges to
+maintain. The spreadsheet should still never be shared as "anyone with the link":
+it holds the students' names, email addresses and colleges. Share it with named
+people as Viewers instead.
 
-The spreadsheet must also never be shared as "anyone with the link". The access
-codes are bearer credentials: anyone holding one can look up, edit or cancel that
-registration through the public API. Share it with named people as Viewers
-instead.
+Check, edit and cancel are organiser actions. A student quotes their
+`Registration_ID` (or their email address) to the organising team and an organiser
+changes the sheet. `POST … {"action":"lookup","id":"T7"}` and the matching
+`cancel` / `update` actions exist for that purpose; they accept a `Registration_ID`,
+which is public, so they must never be exposed as student self-service.
 
 ### Updating the API
 
@@ -168,25 +165,23 @@ because that could write the same entry into two databases.
    `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`, `College_Name`,
    `Class_Year`, `Department_Stream`, `Devibes_AI_ID`, `Prompt4Planet_ID`,
    `EcoHype_ID`, `Project_Expo_ID`, `Attending_Only`, `Registration_Date`,
-   `Registration_Status`, `Last_Updated`, `Access_Code`
+   `Registration_Status`, `Last_Updated`
 
    `Devibes AI`, `Prompt4Planet`, `EcoHype` (identical headers)
-   `Event_ID`, `Access_Code`, `Full_Name`, `Email_Address`, `College_Type`,
+   `Event_ID`, `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`,
    `College_Name`, `Class_Year`, `Department_Stream`, `Registration_Date`,
    `Registration_Status`, `Last_Updated`
 
    `Project Expo`
-   `Event_ID`, `Access_Code`, `Team_Head_Name`, `Email_Address`, `College_Type`,
+   `Event_ID`, `Registration_ID`, `Team_Head_Name`, `Email_Address`, `College_Type`,
    `College_Name`, `Project_Name`, `Number_Of_Members`, `Member_1_Name`,
    `Member_2_Name`, `Member_3_Name`, `Member_4_Name`, `Registration_Date`,
    `Registration_Status`, `Last_Updated`
 
-   `Registration_ID` in the master tab is the student's short ID: `V1`, `V2`… for a
-   visitor and `T1`, `T2`… for a competition participant. `Access_Code` — the last
-   column of the `Registration` tab and the second column of every event tab — is
-   the **private access code** (64 hex characters). It is a bearer credential —
-   anyone holding it can manage that entry — so it stays inside the spreadsheet and
-   is never sent to a browser.
+   `Registration_ID` is the student's short ID: `V1`, `V2`… for a visitor and
+   `T1`, `T2`… for a competition participant. It is the second column of every
+   event tab, so it ties each event row to its registration. It is the only key:
+   there is no private access code and no password column anywhere.
 
 2. **Optional** `Events` tab. Leave it out and every event is open, because the only
    published schedule is the uploaded rulebooks (Devibes AI is on 19 December 2026 at
@@ -227,11 +222,11 @@ existing keys:
 
 | Migrated entry | `Registration` row | Event tab row |
 | --- | --- | --- |
-| Tushar, `tusharttm@gmail.com`, Devibes AI team | access code `2aa9958e…cff81f`, `D1` | `Devibes AI` row `D1`, `Project Expo` row `H1` |
-| Tushar, `ttm@gmail.com`, Prompt4Planet | access code `180eb694…2c2a8`, `P1` | `Prompt4Planet` row `P1`, `Project Expo` row `H2` |
+| Tushar, `tusharttm@gmail.com`, Devibes AI team | `T1`, `D1` | `Devibes AI` row `D1`, `Project Expo` row `H1` |
+| Tushar, `ttm@gmail.com`, Prompt4Planet | `T2`, `P1` | `Prompt4Planet` row `P1`, `Project Expo` row `H2` |
 
 Those two entries therefore keep the event IDs the students may already have been
-given, and their private access codes still work. Their Project Expo rows were renamed
+given. Their Project Expo rows were renamed
 from the old `E1`/`E2` to `H1`/`H2` when Project Expo got its own letter, so the
 Project Expo column holds no IDs that look like EcoHype ones.
 
@@ -247,10 +242,8 @@ next Prompt4Planet registration is therefore `P5`, and the series matches every 
 event. Only the IDs changed: the registration keys, the students' details, the
 `Registration_Date` and the `Last_Updated` stamps are exactly as they were.
 
-Every registration was copied into the new-account spreadsheet with its IDs and access
-codes unchanged, so switching the site over loses nobody. The access codes in the
-`Access_Code` column
-of the `Registration` tab are the same in both spreadsheets.
+Every registration was copied into the new-account spreadsheet with its IDs
+unchanged, so switching the site over loses nobody.
 
 ## Operations and security
 
@@ -258,21 +251,17 @@ The database is owned by **mandharetushar338@gmail.com**. The API resolves it by
 so the deployment can live in that account and still write to it; access follows the
 account that runs the deployment, not the identifier.
 
-The chat never shows the private access code; it stays in the `Access_Code` column of
-the `Registration` tab for organisers, and that column (with column B of the event tabs)
-is a protected
-range only the owner account can edit. If a student needs to change or cancel an entry and does not have
-the code, either give it to them after verifying their identity or make the change for
-them. There is no email
-verification, rate limiting, account login or recovery flow: organisers must verify
-identity independently before helping a student who lost their code. Never publish the
-spreadsheet or the access codes in it.
+There is no private access code and no student-facing self-service. If a student
+needs to change or cancel an entry, an organiser verifies their identity and makes
+the change in the sheet. There is no email verification, rate limiting, account
+login or recovery flow: identity is checked by the organisers, not by the API.
+Never publish the spreadsheet: it holds the students' names, email addresses and
+colleges.
 
 To see which spreadsheet a deployment is really using, and which account runs it,
 call the API's read-only `status` action (`npm run check:deployment -- '<exec-url>'`
 does this and checks the answer). It returns the spreadsheet ID and title, the account
-the deployment runs as, and the event counts — never a name, an email address or an
-access code.
+the deployment runs as, and the event counts — never a name or an email address.
 
 The Apps Script serialises its own writes with a script lock, recalculates organiser
 counts after every write and verifies each row it wrote. If any write or verification

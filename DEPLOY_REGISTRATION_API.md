@@ -18,15 +18,11 @@ Google account (the last one is at the bottom of this file).
 > move and the site's `/exec` URL does not change. The API opens it by ID
 > (`SPREADSHEET_ID`), so the same code serves it from whichever account owns it.
 >
-> **One update is pending on the running deployment.** It still has the older
-> code, which
->
->  - returns the private access code in the register response — harmless, because the
->    chat never displays it, but the code should not leave the spreadsheet at all;
->  - asks for a Degree/Junior college type. The chat no longer asks the student that
->    question — it derives the type from the college in the official list — so with the
->    old deployment a college that is *not* on the list is refused with "Please choose
->    Degree College or Junior College". Listed colleges work either way.
+> **Redeploy after any change to `Code.gs`.** Editing the code in the Apps Script
+> editor does not change what the `/exec` URL serves: the URL keeps serving the
+> last published version until you publish a new one (**Manage deployments →
+> edit → Version: New version**). The deployed version and the sheet's headers
+> must match — the API verifies every header and fails closed when they do not.
 >
 > To apply both, redo steps 1–3 below with the current `google-apps-script/Code.gs` and
 > use **Deploy → Manage deployments → edit the deployment → Version: New version**. That
@@ -164,20 +160,18 @@ That proves the deployment can **write**, which `npm run check:deployment` canno
 a deployment that reads fine but cannot write would silently drop every
 student's registration.
 
-It stops there on purpose. The access code of the test row is only in the
-spreadsheet, and that is where it belongs, so it is never printed or sent
-anywhere. Read it from the `Access_Code` column (column P) of the `Registration` tab
-(the row whose email
-is `smoke-test@technoholic.invalid`) and finish the test:
+It stops there on purpose. The new row's `Registration_ID` (column A of the
+`Registration` tab, the row whose email is `smoke-test@technoholic.invalid`) is
+the key the API issued, so finish the test with it:
 
 ```
-$ npm run smoke:test -- '<exec-url>' '<access code>'
-looked up   the access code read the entry back
+$ npm run smoke:test -- '<exec-url>' 'T12'
+looked up   the Registration_ID read the entry back
 cancelled   the entry was cancelled and no longer reads back
 ```
 
-That covers check, read and cancel — the three operations students rely on.
-Delete the cancelled test row afterwards.
+There is no private access code: the `Registration_ID` is printed to the student
+and is not a secret. Delete the cancelled test row afterwards.
 
 ### 5b. The manual part
 
@@ -190,9 +184,8 @@ student (use `+test` in the email so it is obvious):
    `Registration_ID` is `T…` for a competition participant and `V…` for a visitor
    (a registration with no event).
 3. Check the `Events` tab counts went up.
-4. Read the private access code from the `Access_Code` column (column P) of the new
-   `Registration` row and use it to check, edit and then cancel the entry. Students
-   never see this code; the chat only ever shows registration and event IDs.
+4. Read the `Registration_ID` from the new `Registration` row and use it to check,
+   edit and then cancel the entry. It is the same ID the student was shown.
 5. Delete (or cancel) the test rows afterwards.
 
 If a write or its verification fails, the API marks the entry `Incomplete`, tells the
@@ -273,9 +266,8 @@ is ever needed again:
 8. Once that passes, blank `FALLBACK_WEB_APP_URL` and rebuild. The old deployment
    is then no longer used.
 
-Keep the old spreadsheet until the new deployment has passed the smoke test. The
-two spreadsheets share access codes, so a student can look up an entry in either;
-only the `WEB_APP_URL` decides which sheet receives new registrations.
+Keep the old spreadsheet until the new deployment has passed the smoke test. Only
+the `WEB_APP_URL` decides which sheet receives new registrations.
 
 ### What the fallback may and may not do
 
@@ -285,7 +277,7 @@ never reached the API, so nothing was written — and retrying it on the old
 deployment is safe.
 
 A registration the API **refuses** (event full, registration closed, duplicate
-email, a bad access code) comes back as a structured rejection: the API answered,
+email, a Registration_ID that does not exist) comes back as a structured rejection: the API answered,
 and it decided not to write. The chat does **not** retry those on the fallback. It
 must not: the old deployment writes to a different database, so the same
 registration could end up in two spreadsheets, and the student would be told it
@@ -294,7 +286,7 @@ was saved twice.
 ### Cleaning up spare copies
 
 Three leftovers exist and should be deleted, so that only one readable copy of the
-registration data and the private access codes is left:
+registration data is left:
 
 | Spreadsheet | ID | What to do |
 | --- | --- | --- |

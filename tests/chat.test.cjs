@@ -87,7 +87,7 @@ function setup(backend = {}, options = {}) {
 const registration = (overrides = {}) => ({
   ok: true,
   result: {
-    accessCode: 'a'.repeat(64), status: 'Confirmed', attendingOnly: false,
+    status: 'Confirmed', attendingOnly: false,
     events: [{ event: 'EcoHype', id: 'E7' }], ...overrides,
   },
 });
@@ -367,8 +367,7 @@ test('the summary is shown and nothing saves until the student confirms', async 
   assert.match(transcript(), /EcoHype: E7/);
   assert.match(transcript(), /Your registration ID: T1/, 'the participant sees their own Registration_ID');
   assert.doesNotMatch(transcript(), /no competition event ID was issued/);
-  assert.doesNotMatch(transcript(), /a{8}/, 'the private access code must never be shown to the student');
-  assert.doesNotMatch(transcript(), /Private access code/i);
+  assert.doesNotMatch(transcript(), /[a-f0-9]{32}/, 'no internal key is ever shown to the student');
   assert.match(transcript(), /contact the TECHNOHOLIC 6\.O organizing team/);
 });
 

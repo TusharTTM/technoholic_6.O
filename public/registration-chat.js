@@ -50,7 +50,7 @@ const WELCOME = [
 
 const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), status = document.querySelector('#bot-status');
 const collegeSelect = document.querySelector('#college-select');
-let state, data, mode, code, events = [], busy = false, current = null;
+let state, data, events = [], busy = false;
 
 const labels = { name: 'full name', email: 'email address', college: 'college name', year: 'class / year', stream: 'department / stream' };
 
@@ -194,9 +194,6 @@ const menuItems = () => MAIN_MENU.slice();
 function reset() {
   hideCollegePicker();
   state = 'menu';
-  mode = '';
-  code = '';
-  current = null;
   data = {};
   messages.replaceChildren();
   say(WELCOME);
@@ -205,7 +202,6 @@ function reset() {
 function fail(message) { say(message); }
 function backToMenu() {
   state = 'menu';
-  current = null;
   say('Is there anything else I can help you with?');
   buttons(menuItems());
 }
@@ -577,62 +573,19 @@ function idLines(result) {
 function confirmation(result) {
   const lines = ['Your registration for TECHNOHOLIC 6.O is confirmed! 🎉', ''];
   lines.push(...idLines(result));
-  // The private access code is deliberately NOT shown: it identifies the entry,
-  // so it lives in the organisers' sheet and is only handed over on request.
   lines.push('', 'Your details are saved under your email address.');
   lines.push('Keep your IDs safe — you will need them on the day. To change or cancel your entry, contact the TECHNOHOLIC 6.O organizing team and quote your email address.');
   lines.push('', 'We look forward to seeing you at TECHNOHOLIC 6.O! 🌍');
   return lines.join('\n');
 }
-function describeRegistration(result) {
-  const type = result.collegeType && result.collegeType !== OTHER_COLLEGE_TYPE ? ' (' + result.collegeType + ')' : '';
-  const lines = ['Here is your registration:', 'Name: ' + result.name, 'Email: ' + result.email, 'College: ' + result.college + type, 'Class / year: ' + result.year, 'Department: ' + result.stream, 'Status: ' + result.status];
-  if (result.registrationId) lines.push('Registration ID: ' + result.registrationId);
-  if (!result.events.length) lines.push('Registration type: visitor attendance only');
-  else lines.push('Events & IDs: ' + result.events.map(entry => entry.event + ' ' + entry.id).join(', '));
-  if (result.expo) lines.push('Project Expo team: ' + (result.expo.head || result.expo.members[0]) + ' (Team Head) · ' + result.expo.project + ' (' + result.expo.members.join(', ') + ')');
-  return lines.join('\n');
-}
-
 /* ------------------------------------------------------------- registration */
 
 function startRegistration() {
-  mode = 'register';
   data = { registrationType: null, events: null, attendOnly: false, expo: null, expoParticipating: null, isTeamHead: null };
   hideCollegePicker();
   if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
   say("Let's collect your details. You can also send several at once, like name: ...; email: ...");
   askRegistrationType();
-}
-function startLookup(kind) {
-  mode = kind;
-  state = 'id';
-  say('Please enter the private access code you received from the TECHNOHOLIC 6.O organizing team. If you were not given one, contact them with your email address and they will help.');
-}
-function startUpdate(result) {
-  if (result.status !== 'Confirmed') throw Error('This registration is not active.');
-  const names = result.events.map(entry => entry.event);
-  const expoParticipating = names.indexOf(EXPO_EVENT) !== -1;
-  if (expoParticipating && !result.expo) {
-    throw Error('Your Project Expo team record is missing from the registration system. Please contact the TECHNOHOLIC 6.O organizing team.');
-  }
-  data = {
-    registrationType: names.length ? 'Competition Participant' : 'Visitor',
-    isTeamHead: expoParticipating,
-    // Keep the type already on record; it is re-derived only if the
-    // student changes their college.
-    name: result.name, email: result.email, collegeType: result.collegeType || collegeTypeOf(result.college), college: result.college,
-    year: result.year, stream: result.stream,
-    // Project Expo is kept apart from the technoholic events, because it is
-    // answered by its own yes/no question.
-    events: names.filter(name => name !== EXPO_EVENT),
-    attendOnly: !!result.attendingOnly,
-    expoParticipating: expoParticipating,
-    expo: result.expo ? { head: result.expo.head || result.expo.members[0] || result.name, project: result.expo.project, size: null, members: result.expo.members.slice() } : null,
-  };
-  mode = 'update';
-  say('You can correct any detail before confirming. Type a correction such as "stream: Computer Science", or choose Edit details.');
-  showSummary();
 }
 
 /* ------------------------------------------------------------------ handler */
@@ -674,56 +627,6 @@ async function handle(raw) {
       if (!url) say('The live event status is not connected yet, so I can only show the official details below.');
       say(eventDetails(ruled.name));
       buttons(['Register for the Fest', 'Main menu']);
-      return;
-    }
-
-    if (state === 'id') {
-      if (!url) { say(NOT_CONNECTED + ' Nothing has been changed.'); backToMenu(); return; }
-      busy = true;
-      code = value;
-      const result = await request({ action: 'lookup', id: code });
-      busy = false;
-      current = result;
-      if (mode === 'cancel') {
-        state = 'cancelConfirm';
-        say('Cancel your TECHNOHOLIC 6.O registration' + (result.events.length ? ' for ' + result.events.map(entry => entry.event).join(', ') : '') + '?');
-        buttons(['Confirm cancellation', 'Main menu']);
-      } else if (mode === 'check') {
-        say(describeRegistration(result));
-        state = 'found';
-        buttons(['Edit registration', 'Cancel registration', 'Main menu']);
-      } else {
-        startUpdate(result);
-      }
-      return;
-    }
-
-    if (state === 'found') {
-      const lower = value.toLowerCase();
-      if (lower === 'main menu') { backToMenu(); return; }
-      if (lower === 'edit registration') { startUpdate(current); return; }
-      if (lower === 'cancel registration') {
-        state = 'cancelConfirm';
-        say('Cancel your TECHNOHOLIC 6.O registration' + (current.events.length ? ' for ' + current.events.map(entry => entry.event).join(', ') : '') + '?');
-        buttons(['Confirm cancellation', 'Main menu']);
-        return;
-      }
-      say('Please choose Edit registration, Cancel registration, or Main menu.');
-      buttons(['Edit registration', 'Cancel registration', 'Main menu']);
-      return;
-    }
-
-    if (state === 'cancelConfirm') {
-      if (value.toLowerCase() !== 'confirm cancellation') {
-        say('Please confirm the cancellation or choose Main menu. Nothing has been cancelled.');
-        buttons(['Confirm cancellation', 'Main menu']);
-        return;
-      }
-      busy = true;
-      await request({ action: 'cancel', id: code });
-      busy = false;
-      say('Your registration has been cancelled. No IDs are active for this entry.');
-      backToMenu();
       return;
     }
 
@@ -803,13 +706,9 @@ async function handle(raw) {
           return;
         }
         busy = true;
-        const result = await request({ action: mode === 'update' ? 'update' : 'register', id: code, data: submitPayload() });
+        const result = await request({ action: 'register', data: submitPayload() });
         busy = false;
-        if (mode === 'update') {
-          say('Your registration has been updated. Your IDs are unchanged:' + (idLines(result).length ? '\n' + idLines(result).join('\n') : ' none.'));
-        } else {
-          say(confirmation(result));
-        }
+        say(confirmation(result));
         backToMenu();
         return;
       }
@@ -884,9 +783,6 @@ function restoreButtons() {
   else if (state === 'expoHeadAsk') radioChoices(['Yes', 'No'], 'Are you the Team Head?');
   else if (state === 'expoSize') buttons(['1', '2', '3', '4']);
   else if (state === 'editPick') buttons(['Back to summary']);
-  else if (state === 'found') buttons(['Edit registration', 'Cancel registration', 'Main menu']);
-  else if (state === 'cancelConfirm') buttons(['Confirm cancellation', 'Main menu']);
-  else if (state === 'id') buttons(['Main menu']);
   else if (state === 'info') buttons(['Register for the Fest', 'Main menu']);
   else buttons([]);
 }

@@ -87,15 +87,12 @@ test('one registration writes the master row and one row per selected event', ()
   const response = post('register', { data: person({ events: ['Devibes AI', 'EcoHype'] }) });
   assert.equal(response.ok, true);
   const { events } = response.result;
-  assert.equal('accessCode' in response.result, false, 'the access code is never returned to the browser');
+  assert.equal('accessCode' in response.result, false, 'nothing secret is returned to the browser');
   assert.deepEqual(Array.from(events, e => [e.event, e.id]), [['Devibes AI', 'D1'], ['EcoHype', 'E1']]);
 
-  // The code exists only in the spreadsheet, for the organisers to hand over.
   const master = sheets.Registration.rows[1];
-  const accessCode = master[15];
-  assert.match(String(accessCode), /^[a-f0-9]{64}$/);
   // Registration_ID is the student's own short ID: a participant counts up
-  // from T1, and a visitor from V1. It is never the access code.
+  // from T1, and a visitor from V1. There is no private access code.
   assert.equal(master[0], 'T1');
   assert.equal(master[2], 'alice@example.com');
   assert.equal(master[3], 'Degree College');
@@ -106,10 +103,10 @@ test('one registration writes the master row and one row per selected event', ()
   assert.equal(master[13], 'Confirmed');
 
   assert.equal(sheets['Devibes AI'].rows.length, 2);
-  assert.equal(sheets['Devibes AI'].rows[1][1], accessCode);
+  assert.equal(sheets['Devibes AI'].rows[1][1], 'T1', 'the event tab keys its row by Registration_ID');
   assert.equal(sheets.EcoHype.rows[1][0], 'E1');
   assert.equal(sheets.Prompt4Planet.rows.length, 1, 'an unselected event gets no row');
-  assert.equal(master.length, 16);
+  assert.equal(master.length, 15, 'no access-code column: the row is the fifteen published columns');
   assert.equal(master[0], 'T1', 'a competition participant gets a T ID');
 });
 
@@ -212,18 +209,19 @@ test('attending-only duplicates are rejected', () => {
   assert.match(post('register', { data: person({ events: [] }) }).error, /already exists/);
 });
 
-test('lookup, update and cancel use the private access code across all tabs', async () => {
+test('lookup, update and cancel by Registration_ID work across all tabs', async () => {
   const { post, sheets } = setup();
   post('register', { data: person({ events: ['Devibes AI', 'Project Expo'], expo: { head: 'Alice Smith', project: 'Old name', members: ['Alice Smith'] } }) });
-  const accessCode = sheets.Registration.rows[1][15];
+  const registrationId = sheets.Registration.rows[1][0];
+  assert.equal(registrationId, 'T1');
 
-  const found = post('lookup', { id: accessCode }).result;
+  const found = post('lookup', { id: registrationId }).result;
   assert.equal(found.name, 'Alice Smith');
   assert.equal(found.collegeType, 'Degree College');
   assert.deepEqual(Array.from(found.events, e => e.event), ['Devibes AI', 'Project Expo']);
   assert.equal(found.expo.project, 'Old name');
 
-  const updated = post('update', { id: accessCode, data: { stream: 'Information Technology', expo: { head: 'Alice Smith', project: 'New name', members: ['Alice Smith', 'Bob'] } } }).result;
+  const updated = post('update', { id: registrationId, data: { stream: 'Information Technology', expo: { head: 'Alice Smith', project: 'New name', members: ['Alice Smith', 'Bob'] } } }).result;
   assert.equal(updated.stream, 'Information Technology');
   assert.equal(sheets['Devibes AI'].rows[1][7], 'Information Technology');
   assert.equal(sheets['Project Expo'].rows[1][6], 'New name');
@@ -233,8 +231,8 @@ test('lookup, update and cancel use the private access code across all tabs', as
   assert.equal(sheets.Registration.rows[1][7], 'D1');
   assert.equal(sheets.Registration.rows[1][0], 'T1', 'the Registration_ID never changes on update');
 
-  assert.equal(post('cancel', { id: accessCode }).ok, true);
-  assert.equal(post('lookup', { id: accessCode }).result.status, 'Cancelled');
+  assert.equal(post('cancel', { id: registrationId }).ok, true);
+  assert.equal(post('lookup', { id: registrationId }).result.status, 'Cancelled');
   assert.equal(sheets['Devibes AI'].rows[1][9], 'Cancelled');
   assert.equal(sheets['Project Expo'].rows[1][13], 'Cancelled');
   assert.equal(post('lookup', { id: 'nope' }).ok, false);
@@ -262,8 +260,8 @@ test('a failed event write never reports success and is marked Incomplete', () =
   assert.equal(response.ok, false);
   assert.match(response.error, /could not be completed/i);
   assert.equal(sheets.Registration.rows[1][13], 'Incomplete', 'the master row must not be reported as Confirmed');
-  const check = ctx.doPost({ postData: { contents: JSON.stringify({ action: 'lookup', id: sheets.Registration.rows[1][15] }) } });
-  assert.equal(check.result.status, 'Incomplete', 'the access code must show an incomplete entry, never a confirmed one');
+  const check = ctx.doPost({ postData: { contents: JSON.stringify({ action: 'lookup', id: sheets.Registration.rows[1][0] }) } });
+  assert.equal(check.result.status, 'Incomplete', 'the lookup must show an incomplete entry, never a confirmed one');
 });
 
 test('closed, full and expired organiser status blocks registration', () => {
@@ -292,7 +290,13 @@ test('the API needs exactly the five Registration tabs plus optional organisers 
   assert.equal(ctx.HEADERS.Registration[7], 'Devibes_AI_ID');
   assert.equal(ctx.HEADERS.Registration[10], 'Project_Expo_ID');
   assert.equal(ctx.HEADERS.Registration.indexOf('Registration_ID'), 0);
-  assert.equal(ctx.HEADERS.Registration[15], 'Access_Code', 'the private access code lives in its own last column');
+  assert.equal(ctx.HEADERS.Registration.length, 15);
+  for (const headers of Object.values(ctx.HEADERS)) {
+    assert.ok(!headers.includes('Access_Code'), 'there is no private access code any more');
+  }
+  for (const name of ctx.EVENT_SHEETS) {
+    assert.equal(ctx.HEADERS[name][1], 'Registration_ID', `${name} keys its rows by Registration_ID`);
+  }
   // Every header is a plain, readable Title_Case name: no abbreviations, no
   // double underscore, no stray spaces.
   const headers = [];
@@ -303,7 +307,7 @@ test('the API needs exactly the five Registration tabs plus optional organisers 
     assert.match(header, /^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$/, `${header} has a stray space or double underscore`);
     assert.doesNotMatch(header, /^[a-z]/, `${header} does not start at a capital letter`);
   }
-  assert.equal(new Set(ctx.HEADERS.Registration).size, 16, 'no duplicate Registration headers');
+  assert.equal(new Set(ctx.HEADERS.Registration).size, 15, 'no duplicate Registration headers');
   assert.ok(!ctx.HEADERS.Registration.some(header => /general/i.test(header)), 'no general registration ID column');
 });
 
@@ -412,13 +416,13 @@ test('the status action reports the database and the account running it', () => 
   assert.deepEqual(Object.values(result.counts), [0, 0, 0, 0]);
 });
 
-test('the status action never leaks an access code or student details', () => {
+test('the status action never leaks a student row or student details', () => {
   const { sheets, post } = setup();
   post('register', { data: person({ events: ['Devibes AI'] }) });
-  const accessCode = sheets.Registration.rows[1][15];
+  const row = JSON.stringify(sheets.Registration.rows[1]);
   const result = post('status').result;
   const text = JSON.stringify(result);
-  assert.ok(!text.includes(accessCode), 'the private access code is never sent to a browser');
+  assert.ok(!text.includes(row), 'no registration row is ever sent to a browser');
   assert.ok(!text.includes('Alice Smith'), 'no student name is sent');
   assert.ok(!text.includes('alice@example.com'), 'no student email is sent');
   assert.equal(result.registrations, 1);

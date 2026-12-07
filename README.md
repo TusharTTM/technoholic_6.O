@@ -77,9 +77,10 @@ the first participant is `T1`, each counting up on its own. The IDs are issued b
 the Apps Script backend, never by the chat, and a student can enter several events
 in one registration and get one ID per event.
 
-The 64-character private access code is **not** a registration ID. It lives in its
-own `Access_Code` column, keys the row for check, edit and cancel, and is never
-shown to a browser.
+There is **no private access code**. The `Registration_ID` is the only key: the
+chat prints it to the student, so it is not a secret and it is not treated as a
+credential. A student who needs an entry checked, changed or cancelled contacts
+the organising team and an organiser makes the change in the sheet.
 
 **Registration is live.** The chat saves to the organisers' spreadsheet
 `Technoholic 6.0 — Registrations`, which has the five released tabs with the exact
@@ -98,8 +99,7 @@ Technoholic 6.0 — Registrations
 That sheet is the one the deployment writes to, so the database never has to
 move: the same URL keeps serving registrations. It has the six tabs and
 headers the API verifies, the four `Events` rows, and every registration with its
-event IDs and private access codes. The access-code columns are protected ranges
-that only the owner account can edit. The API opens the sheet **by ID**
+event IDs. The API opens the sheet **by ID**
 (`SPREADSHEET_ID` in `google-apps-script/Code.gs`), so the same script serves it
 from whichever account owns it, and it never falls back to "the sheet this
 script happens to be bound to" - this account holds several spreadsheets, and a
@@ -148,4 +148,4 @@ The organisers' signed rulebooks are transcribed into `public/event-rules.js`: D
 
 When a rulebook is revised, edit only `public/event-rules.js` — the chat updates with it. Keep the wording faithful to the issued document.
 
-**The private access code is never shown to students.** Each registration row is keyed by a 64-character code that lives only in the spreadsheet; the backend does not return it and the chat never displays it. Students are told their IDs and to contact the organising team for changes, and organisers hand the code over (or make the edit) on request. The setup guide describes the bearer-credential, privacy, concurrency and deployment limitations. Do not open registration publicly without evaluating them.
+**The `Registration_ID` is not a credential.** It is printed to the student (`V…` for a visitor, `T…` for a competition participant) and is the key that ties a registration to its event rows, so it is deliberately not secret. Check, edit and cancel are therefore organiser actions: a student contacts the organising team and an organiser makes the change in the sheet. The setup guide describes the privacy, concurrency and deployment limitations. Do not open registration publicly without evaluating them.
