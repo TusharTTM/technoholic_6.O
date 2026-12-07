@@ -9,10 +9,10 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
  *  - never asks Student/Teacher;
  *  - shows the official college list as one dropdown, with no degree/junior
  *    question: the college type is recorded from the list automatically;
- *  - lets a student pick several of the three technoholic events at once, or
- *    "No Event" for none of them;
- *  - asks about Project Expo as its own yes/no question, and collects the team
- *    details, including the name of the Team Head, only when the answer is yes;
+ *  - asks whether the person is a visitor or competition participant;
+ *  - lets competition participants pick several technoholic events, without a
+ *    "No Event" option;
+ *  - asks about Project Expo and accepts a team entry only from its Team Head;
  *  - shows a full summary and saves only after explicit confirmation;
  *  - shows only the IDs the backend issues: D1 (Devibes AI), P1
  *    (Prompt4Planet), E1 (EcoHype), H1 (Project Expo) and T1 for a student
@@ -39,8 +39,6 @@ const OTHER_COLLEGE_TYPE = (collegeData && collegeData.otherType) || 'Other Coll
 const TECH_EVENTS = ['Devibes AI', 'Prompt4Planet', 'EcoHype'];
 const EXPO_EVENT = 'Project Expo';
 const EVENT_LIST = TECH_EVENTS.concat([EXPO_EVENT]);
-const EXPO_ALIASES = ['expo', 'project expo', 'projectexpo'];
-const ATTEND_ONLY = 'No Event — Not in any of these three';
 const MAIN_MENU = ['Register for the Fest', 'Event Information'];
 const UNKNOWN = "I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.";
 const WELCOME = [
@@ -71,6 +69,8 @@ function say(message, outgoing = false) {
 /* A button is either a plain label or an object: {text, selected, onClick}. */
 function buttons(items) {
   quick.replaceChildren();
+  quick.removeAttribute('role');
+  quick.setAttribute('aria-label', 'Suggested replies');
   items.forEach(item => {
     const spec = typeof item === 'string' ? { text: item, value: item } : item;
     const button = document.createElement('button');
@@ -80,6 +80,33 @@ function buttons(items) {
     if (spec.selected) button.setAttribute('aria-pressed', 'true');
     button.onclick = () => (spec.onClick ? spec.onClick() : handle(spec.value));
     quick.appendChild(button);
+  });
+}
+function radioChoices(items, label) {
+  quick.replaceChildren();
+  quick.setAttribute('role', 'radiogroup');
+  quick.setAttribute('aria-label', label);
+  items.forEach((item, index) => {
+    const spec = typeof item === 'string' ? { text: item, value: item } : item;
+    const radio = document.createElement('button');
+    radio.type = 'button';
+    radio.className = 'quick-reply radio-option';
+    radio.setAttribute('role', 'radio');
+    radio.setAttribute('aria-checked', 'false');
+    radio.setAttribute('aria-label', spec.text);
+    radio.tabIndex = index === 0 ? 0 : -1;
+    radio.textContent = spec.text;
+    radio.onclick = () => handle(spec.value);
+    radio.onkeydown = event => {
+      const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 :
+        event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+      if (!direction) return;
+      event.preventDefault();
+      const next = (index + direction + items.length) % items.length;
+      quick.children.forEach((choice, choiceIndex) => { choice.tabIndex = choiceIndex === next ? 0 : -1; });
+      quick.children[next].focus();
+    };
+    quick.appendChild(radio);
   });
 }
 function showReview() {
@@ -93,13 +120,14 @@ function showReview() {
   bubble.appendChild(title);
   const list = document.createElement('dl');
   list.className = 'review-list';
-  const reviewLabels = { name: 'Full name', email: 'Email address', collegeType: 'College type', college: 'College name', year: 'Class / year', stream: 'Department / stream', events: 'Selected events', expo: 'Project Expo team' };
+  const reviewLabels = { registrationType: 'Registration type', name: 'Full name', email: 'Email address', collegeType: 'College type', college: 'College name', year: 'Class / year', stream: 'Department / stream', events: 'Selected events', expo: 'Project Expo team' };
   // The college type is not asked about: it comes from the college that was picked.
   const values = {
+    registrationType: data.registrationType,
     name: data.name, email: data.email, college: data.college,
     collegeType: data.collegeType && data.collegeType !== OTHER_COLLEGE_TYPE ? data.collegeType : null,
     year: data.year, stream: data.stream,
-    events: selectedEvents().length ? selectedEvents().join(', ') : 'No Event — Attending the fest only',
+    events: selectedEvents().length ? selectedEvents().join(', ') : (data.registrationType === 'Visitor' ? 'Visitor — attending the fest' : 'Attending the fest only'),
     expo: expoComplete() ? data.expo.head + ' (Team Head) · ' + data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
   };
   Object.keys(values).forEach(key => {
@@ -223,9 +251,12 @@ function nextMissing() {
 function askNext() {
   const missing = nextMissing();
   if (!missing) {
-    if (!data.events) return askEvents();
+    if (!data.registrationType) return askRegistrationType();
+    if (data.registrationType === 'Visitor') return showSummary();
+    if (!Array.isArray(data.events)) return askEvents();
     if (data.expoParticipating === null || data.expoParticipating === undefined) return askExpoParticipation();
-    if (data.expoParticipating && !expoComplete()) return askExpo();
+    if (data.expoParticipating && data.isTeamHead === null) return askExpoHead();
+    if (data.expoParticipating && !expoComplete()) return askExpoProject();
     return showSummary();
   }
   state = missing;
@@ -246,6 +277,29 @@ function askNext() {
   buttons([]);
 }
 
+/* ----------------------------------------------------------- attendee type */
+
+function askRegistrationType() {
+  state = 'registrationType';
+  say('Are you a visitor or a competition participant?');
+  radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
+}
+function chooseRegistrationType(type) {
+  data.registrationType = type;
+  if (type === 'Visitor') {
+    data.events = [];
+    data.attendOnly = true;
+    data.expoParticipating = false;
+    data.isTeamHead = false;
+    return askNext();
+  }
+  data.events = null;
+  data.attendOnly = false;
+  data.expoParticipating = null;
+  data.isTeamHead = null;
+  return askNext();
+}
+
 /* ---------------------------------------------------------------- the events */
 
 function askEvents() {
@@ -261,11 +315,6 @@ function renderEventChoices() {
     selected: picked.indexOf(name) !== -1,
     onClick: () => toggleEvent(name),
   }));
-  items.push({
-    text: (data.attendOnly ? '✓ ' : '') + ATTEND_ONLY,
-    selected: !!data.attendOnly,
-    onClick: () => chooseAttendOnly(),
-  });
   items.push({ text: 'Done', className: 'quick-reply is-action', onClick: () => doneChoosingEvents() });
   buttons(items);
 }
@@ -276,54 +325,61 @@ function toggleEvent(name) {
   data.attendOnly = false;
   renderEventChoices();
 }
-function chooseAttendOnly() {
-  data.events = [];
-  data.attendOnly = true;
-  data.expo = null;
-  renderEventChoices();
-}
 function doneChoosingEvents() {
-  // A student may pick no technoholic event at all and only do Project Expo,
-  // so the choice is finished here and the project expo question decides
-  // whether this is an event registration or a fest-only attendance.
   if (data.expoParticipating === true) {
-    if (expoComplete()) return showSummary();
-    return askExpo();
+    if (data.isTeamHead === true && expoComplete()) return showSummary();
+    return askExpoHead();
   }
   return askExpoParticipation();
 }
 
 /* ------------------------------------------------------- project expo question */
 
-/* Project Expo is asked as its own yes/no question, after the technoholic
- * events, so a student never has to pick it out of a list. */
 function askExpoParticipation() {
   state = 'expoAsk';
-  say('Are you participating in project expo?');
-  buttons(['Yes', 'No', 'Change my events']);
+  say('Are you participating in Project Expo?');
+  radioChoices(['Yes', 'No'], 'Project Expo participation');
 }
 function noExpo() {
   data.expoParticipating = false;
+  data.isTeamHead = false;
   data.expo = null;
-  // No technoholic event and no project expo: the student is only attending
-  // the fest, which the backend records as its own registration.
-  if (!data.events.length) data.attendOnly = true;
+  data.attendOnly = !data.events.length;
+  if (data.attendOnly) data.registrationType = 'Visitor';
   return showSummary();
 }
 function yesExpo() {
   data.expoParticipating = true;
   data.attendOnly = false;
-  // A registration that already carries team details keeps them.
   if (expoComplete()) return showSummary();
-  return askExpo();
+  return askExpoHead();
+}
+function askExpoHead() {
+  state = 'expoHeadAsk';
+  say('Are you the Team Head? Only the Team Head can register the team for Project Expo.');
+  radioChoices(['Yes', 'No'], 'Are you the Team Head?');
+}
+function noExpoHead() {
+  data.expoParticipating = false;
+  data.isTeamHead = false;
+  data.expo = null;
+  data.attendOnly = !data.events.length;
+  if (data.attendOnly) data.registrationType = 'Visitor';
+  say('Only the Team Head can register a Project Expo team. Please ask your Team Head to submit the team registration. We will continue without Project Expo.');
+  return showSummary();
+}
+function yesExpoHead() {
+  data.isTeamHead = true;
+  data.expo = { head: data.name, project: '', size: null, members: [data.name] };
+  return askExpoProject();
 }
 
 /* -------------------------------------------------------------- project expo */
 
-function askExpo() {
-  state = 'expoHead';
-  data.expo = { head: '', project: '', size: null, members: [] };
-  say('For Project Expo, who is the Team Head? Please enter the name of the Team Head — it can be your own name or another member of the team.');
+function askExpoProject() {
+  state = 'expoProject';
+  if (!data.expo || !data.isTeamHead) return askExpoHead();
+  say('What is your project name?');
   buttons([]);
 }
 function askExpoSize() {
@@ -362,27 +418,18 @@ function validate(key, raw) {
  * project expo question on. */
 function parseEvents(raw) {
   const value = clean(raw).toLowerCase();
-  if (!value) return [];
+  if (!value) return { events: [] };
   const parts = value.split(/,|\+|\band\b|;|\//).map(part => clean(part)).filter(Boolean);
   const picked = [];
-  let expo = false;
   parts.forEach(part => {
-    if (EXPO_ALIASES.indexOf(part) !== -1) { expo = true; return; }
     const match = TECH_EVENTS.find(name => name.toLowerCase() === part) ||
       TECH_EVENTS.find(name => part === name.toLowerCase().replace(/\s+/g, '') ) ||
       TECH_EVENTS.find(name => part.indexOf(name.toLowerCase()) === 0);
-    if (!match) throw Error('Please choose from: ' + TECH_EVENTS.join(', ') + ', or ' + ATTEND_ONLY + '.');
+    if (!match) throw Error('Please choose from: ' + TECH_EVENTS.join(', ') + '.');
     if (picked.indexOf(match) === -1) picked.push(match);
   });
-  return { events: picked, expo };
+  return { events: picked };
 }
-function isAttendOnly(value) {
-  const text = clean(value).toLowerCase();
-  if (!text) return false;
-  if (text.indexOf('no event') === 0) return true;
-  return /^(attend|attending|only attend|only attending|none)\b/.test(text);
-}
-
 /* -------------------------------------------------------------- corrections */
 
 const ALIASES = {
@@ -412,13 +459,10 @@ function applyPairs(message) {
         const parsed = parseEvents(value);
         data.events = parsed.events;
         data.attendOnly = !parsed.events.length;
-        // Naming Project Expo turns the project expo question on. Leaving it
-        // out keeps whatever the student already answered, so a correction
-        // about the technoholic events never drops a team.
-        if (parsed.expo) data.expoParticipating = true;
+        // Project Expo remains separate from the technoholic event selection.
       } else if (key === 'project') {
         if (!data.expoParticipating) throw Error('You are not participating in project expo, so there is no project to correct.');
-        if (!data.expo) data.expo = { head: '', project: '', size: null, members: [] };
+        if (!data.expo) data.expo = { head: data.name, project: '', size: null, members: [data.name] };
         data.expo.project = validate('name', value);
       } else if (key === 'college') {
         const matched = collegeData ? collegeData.match(value) : null;
@@ -464,10 +508,8 @@ async function request(payload) {
         // The college is not on the official list, so there is no type to derive.
         throw Error('Nothing was saved: your college is not on the official list, so the registration system could not record it. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register you.');
       }
-      // The running deployment still insists that the student registering the
-      // team is the Team Head, so it refuses a team with another head.
-      if (/member 1 must be the team head/i.test(error)) {
-        throw Error('Nothing was saved: the registration system could not accept the name of the Team Head. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register your team.');
+      if (/only the team head can register|member 1 must be the team head/i.test(error)) {
+        throw Error('Nothing was saved: only the Team Head can register a Project Expo team. Please ask your Team Head to submit it, or contact the TECHNOHOLIC 6.O organizing team for help.');
       }
       throw Error(error || 'Request failed.');
     }
@@ -525,10 +567,8 @@ function idLines(result) {
   if (result.events && result.events.length) {
     lines.push('Your Event IDs:');
     result.events.forEach(entry => lines.push('• ' + entry.event + ': ' + entry.id));
-  } else if (!result.attendingId) {
-    lines.push('You are registered as attending the fest only, so no event ID was issued.');
   } else {
-    lines.push('You are registered as attending the fest only, so no event ID was issued.');
+    lines.push('You are registered as a visitor attending the fest only; no competition event ID was issued.');
   }
   return lines;
 }
@@ -546,7 +586,7 @@ function describeRegistration(result) {
   const type = result.collegeType && result.collegeType !== OTHER_COLLEGE_TYPE ? ' (' + result.collegeType + ')' : '';
   const lines = ['Here is your registration:', 'Name: ' + result.name, 'Email: ' + result.email, 'College: ' + result.college + type, 'Class / year: ' + result.year, 'Department: ' + result.stream, 'Status: ' + result.status];
   if (result.attendingId) lines.push('Registration ID: ' + result.attendingId);
-  if (!result.events.length) lines.push('Events: no event — attending the fest only');
+  if (!result.events.length) lines.push('Registration type: visitor attendance only');
   else lines.push('Events & IDs: ' + result.events.map(entry => entry.event + ' ' + entry.id).join(', '));
   if (result.expo) lines.push('Project Expo team: ' + (result.expo.head || result.expo.members[0]) + ' (Team Head) · ' + result.expo.project + ' (' + result.expo.members.join(', ') + ')');
   return lines.join('\n');
@@ -556,11 +596,11 @@ function describeRegistration(result) {
 
 function startRegistration() {
   mode = 'register';
-  data = { events: null, attendOnly: false, expo: null, expoParticipating: null };
+  data = { registrationType: null, events: null, attendOnly: false, expo: null, expoParticipating: null, isTeamHead: null };
   hideCollegePicker();
   if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
   say("Let's collect your details. You can also send several at once, like name: ...; email: ...");
-  askNext();
+  askRegistrationType();
 }
 function startLookup(kind) {
   mode = kind;
@@ -575,6 +615,8 @@ function startUpdate(result) {
     throw Error('Your Project Expo team record is missing from the registration system. Please contact the TECHNOHOLIC 6.O organizing team.');
   }
   data = {
+    registrationType: names.length ? 'Competition Participant' : 'Visitor',
+    isTeamHead: expoParticipating,
     // Keep the type already on record; it is re-derived only if the
     // student changes their college.
     name: result.name, email: result.email, collegeType: result.collegeType || collegeTypeOf(result.college), college: result.college,
@@ -683,21 +725,23 @@ async function handle(raw) {
       return;
     }
 
+    if (state === 'registrationType') {
+      const lower = value.toLowerCase();
+      if (lower === 'visitor') return chooseRegistrationType('Visitor');
+      if (lower === 'competition participant' || lower === 'participant') return chooseRegistrationType('Competition Participant');
+      say('Please choose Visitor or Competition Participant.');
+      radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
+      return;
+    }
+
     if (state === 'events') {
       if (/^done$/i.test(value)) { return doneChoosingEvents(); }
-      if (isAttendOnly(value)) {
-        chooseAttendOnly();
-        say('Selected: attending the fest only. Choose Done when you are ready.');
-        renderEventChoices();
-        return;
-      }
       const parsed = parseEvents(value);
       parsed.events.forEach(name => { if (data.events.indexOf(name) === -1) data.events.push(name); });
       data.attendOnly = false;
-      if (parsed.expo) data.expoParticipating = true;
       const chosen = data.events.slice();
       if (data.expoParticipating && chosen.indexOf(EXPO_EVENT) === -1) chosen.push(EXPO_EVENT);
-      say('Selected: ' + (chosen.length ? chosen.join(', ') : ATTEND_ONLY) + '. Choose Done when you are ready, or tap another event.');
+      say('Selected: ' + (chosen.length ? chosen.join(', ') : 'no events selected yet') + '. Choose Done when you are ready, or tap another event.');
       renderEventChoices();
       return;
     }
@@ -706,17 +750,17 @@ async function handle(raw) {
       const lower = value.toLowerCase();
       if (lower === 'yes' || lower === 'y') return yesExpo();
       if (lower === 'no' || lower === 'n') return noExpo();
-      if (lower === 'change my events' || lower === 'change events') return askEvents();
-      say('Please answer Yes or No for project expo participation.');
-      buttons(['Yes', 'No', 'Change my events']);
+      say('Please answer Yes or No for Project Expo participation.');
+      radioChoices(['Yes', 'No'], 'Project Expo participation');
       return;
     }
 
-    if (state === 'expoHead') {
-      data.expo.head = validate('name', value);
-      state = 'expoProject';
-      say('What is your project name?');
-      buttons([]);
+    if (state === 'expoHeadAsk') {
+      const lower = value.toLowerCase();
+      if (lower === 'yes' || lower === 'y') return yesExpoHead();
+      if (lower === 'no' || lower === 'n') return noExpoHead();
+      say('Please answer Yes or No to confirm whether you are the Team Head.');
+      radioChoices(['Yes', 'No'], 'Are you the Team Head?');
       return;
     }
 
@@ -771,7 +815,7 @@ async function handle(raw) {
       if (applyPairs(value)) {
         say('Updated. Here is your revised summary.');
         // A correction that turned project expo on still needs the team.
-        if (data.expoParticipating && !expoComplete()) return askExpo();
+        if (data.expoParticipating && !expoComplete()) return askExpoHead();
         return showSummary();
       }
       say('Please confirm your registration, edit your details, or start over. Nothing has been saved yet.');
@@ -787,7 +831,7 @@ async function handle(raw) {
       if (!key) { say('Please choose one of the listed details, or type a correction like "year: Second year".'); return; }
       if (key === 'expo') {
         if (!data.expoParticipating) { say('You are not participating in project expo. Choose Events to change your selection.'); buttons(['Back to summary']); return; }
-        return askExpo();
+        return askExpoHead();
       }
       if (key === 'events') return askEvents();
       data[key] = '';
@@ -832,8 +876,10 @@ function saveCollege(value) {
 function restoreButtons() {
   if (state === 'confirm') buttons(['Confirm registration', 'Edit details', 'Start over']);
   else if (state === 'menu') buttons(menuItems());
+  else if (state === 'registrationType') radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
   else if (state === 'events') renderEventChoices();
-  else if (state === 'expoAsk') buttons(['Yes', 'No', 'Change my events']);
+  else if (state === 'expoAsk') radioChoices(['Yes', 'No'], 'Project Expo participation');
+  else if (state === 'expoHeadAsk') radioChoices(['Yes', 'No'], 'Are you the Team Head?');
   else if (state === 'expoSize') buttons(['1', '2', '3', '4']);
   else if (state === 'editPick') buttons(['Back to summary']);
   else if (state === 'found') buttons(['Edit registration', 'Cancel registration', 'Main menu']);

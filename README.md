@@ -44,18 +44,19 @@ to each name. The college type is **derived from the list**, never asked for. A
 student must select a college from the list; there is no free-text or Other College option.
 An active registration with the same name, email address and college cannot be submitted twice, even for different events.
 
-A student picks their events by tapping the chips — **several events in one
-registration** — and finishes with `Done`. The three technoholic events are
-**Devibes AI**, **Prompt4Planet** and **EcoHype**; "No Event — Not in any of these
-three" is the alternative.
+Registration starts with **Visitor** or **Competition Participant** radio choices.
+Visitors provide their details and register as fest attendees; they are not shown
+competition or Project Expo questions. Competition participants select one or more
+of **Devibes AI**, **Prompt4Planet** and **EcoHype** and finish the selection with
+`Done` — there is no “No Event” option.
 
-Project Expo is **not** one of those chips: it is asked as its own question —
-*"Are you participating in project expo?"* — with **Yes/No** answers, so a student
-never has to pick it out of a list. Answering **Yes** asks for the **name of the Team
-Head** (their own name or another member's), the project name, the team size and the
-rest of the team. A student who answers **No** is registered without a project expo
-team, and one who picked no technoholic event either is recorded as attending the
-fest only.
+Project Expo is handled separately with **Yes/No** radio choices. If the participant
+answers **Yes**, they are asked whether they are the Team Head. Only a Team Head can
+submit the Project Expo team registration; a team member is told to ask their Team
+Head to register, and the current registration continues without Project Expo. A
+Team Head’s own name is used for the team head field, then the project name, team size
+and other member names are collected. Answering **No** ends the Project Expo questions
+and continues to the registration summary.
 
 ## Registration IDs
 

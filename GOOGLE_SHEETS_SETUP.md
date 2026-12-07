@@ -201,10 +201,10 @@ because that could write the same entry into two databases.
    `public/google-sheets-config.js`, then build and deploy the website. (Done.) If the
    URL is ever empty the chat fails closed and never pretends an entry was saved.
 
-5. Test with an organiser-controlled registration: multiple technoholic events at
-   once, "No Event", a Project Expo team (answered **Yes** to the separate project
-   expo question), a correction through a code you read from the spreadsheet, then
-   cancel it.
+5. Test with an organiser-controlled registration: a visitor-only registration,
+   multiple technoholic events at once, Project Expo with the Team Head answering
+   **Yes**, and a team member answering **No** to the Team Head question. Then test
+   a correction through a code you read from the spreadsheet and cancel the entry.
    Confirm the event IDs are `D…`/`P…`/`E…`/`H…` (and `T…` for a student who is only
    attending the fest), that they never change on edits, and that the `Registration` tab
    stays consistent with each event tab.

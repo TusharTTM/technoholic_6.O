@@ -99,7 +99,7 @@ function cleanCollegeType(v) {
   throw Error('Please pick a college from the list, or type your college name.');
 }
 function cleanEvents(v) {
-  if (v == null || v === '') throw Error('Please choose at least one event, or No Event if you are attending the fest only.');
+  if (v == null || v === '') throw Error('Please provide an event list; use an empty list for visitor-only attendance.');
   if (!Array.isArray(v)) throw Error('Please choose the events you would like to participate in.');
   var seen = {}, out = [];
   v.forEach(function (raw) {
@@ -111,7 +111,7 @@ function cleanEvents(v) {
   });
   return out;
 }
-function cleanExpo(raw) {
+function cleanExpo(raw, registrantName, requireRegistrantHead) {
   if (!raw) throw Error('Please provide your Project Expo team details.');
   if (raw.head === false) throw Error('Only the Team Head should register a Project Expo team.');
   var project = need(raw.project, 'project name');
@@ -121,12 +121,15 @@ function cleanExpo(raw) {
   members = members.map(function (name, i) { return need(name, i === 0 ? 'Team Head name' : 'team member name'); });
   var head = raw.head === true ? members[0] : need(raw.head, 'Team Head name');
   if (members[0].toLowerCase() !== head.toLowerCase()) throw Error('Member 1 must be the Team Head.');
+  if (requireRegistrantHead && text(registrantName).toLowerCase() !== head.toLowerCase()) {
+    throw Error('Only the Team Head can register a Project Expo team.');
+  }
   var lower = members.map(function (n) { return n.toLowerCase(); });
   if (new Set(lower).size !== lower.length) throw Error('Please provide each team member only once.');
   if (Number(raw.size) && Number(raw.size) !== members.length) throw Error('The number of members must match the names you provided.');
   return { project: project, head: head, members: members };
 }
-function cleanRegistration(data) {
+function cleanRegistration(data, requireRegistrantHead) {
   data = data || {};
   var person = {
     name: need(data.name, 'full name'),
@@ -138,8 +141,8 @@ function cleanRegistration(data) {
   };
   var events = cleanEvents(data.events);
   var expo = data.expo || null;
-  if (events.indexOf(EXPO) !== -1) expo = cleanExpo(expo);
-  else if (expo && expo.members) expo = cleanExpo(expo);
+  if (events.indexOf(EXPO) !== -1) expo = cleanExpo(expo, person.name, requireRegistrantHead);
+  else if (expo && expo.members) expo = cleanExpo(expo, person.name, requireRegistrantHead);
   return { person: person, events: events, expo: expo };
 }
 function eventRows() {
@@ -233,7 +236,7 @@ function expoFor(registrationId) {
   return { sheet: ps, index: index, row: ps.getRange(index, 1, 1, HEADERS[EXPO].length).getValues()[0] };
 }
 function register(data) {
-  var clean = cleanRegistration(data);
+  var clean = cleanRegistration(data, true);
   var person = clean.person, events = clean.events;
   var registrationSheet = sheet(REGISTRATION);
   var all = rows(registrationSheet, HEADERS[REGISTRATION].length);
