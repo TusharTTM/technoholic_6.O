@@ -193,11 +193,12 @@ function hideCollegePicker() {
 const menuItems = () => MAIN_MENU.slice();
 function reset() {
   hideCollegePicker();
-  state = 'menu';
   data = {};
   messages.replaceChildren();
   say(WELCOME);
-  buttons(menuItems());
+  // The very first thing on screen is the pass choice: visitor or competition
+  // participant. Everything else follows from it.
+  askRegistrationType({ start: true });
 }
 function fail(message) { say(message); }
 function backToMenu() {
@@ -277,12 +278,17 @@ function askNext() {
 
 /* ----------------------------------------------------------- attendee type */
 
-function askRegistrationType() {
+function askRegistrationType(options = {}) {
   state = 'registrationType';
-  say('Are you a visitor or a competition participant?');
+  if (options.start) {
+    say('How would you like to attend TECHNOHOLIC 6.O? Choose Visitor or Competition Participant.');
+  } else {
+    say('Are you a visitor or a competition participant?');
+  }
   radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
 }
 function chooseRegistrationType(type) {
+  data = data || {};
   data.registrationType = type;
   say(type === 'Visitor'
     ? 'Visitor pass it is. You are attending the fest; no competition event is needed.'
@@ -297,6 +303,11 @@ function chooseRegistrationType(type) {
     data.attendOnly = false;
     data.expoParticipating = null;
     data.isTeamHead = null;
+  }
+  // A registration started from the opening radio has no backend warning yet.
+  if (!url && !data.warnedOffline) {
+    data.warnedOffline = true;
+    say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
   }
   // askNext() picks up from wherever the registration now stands: a visitor
   // whose details are complete goes straight to the summary, a participant is
@@ -589,10 +600,18 @@ function confirmation(result) {
 /* ------------------------------------------------------------- registration */
 
 function startRegistration() {
+  // The page already opened with the pass radio; tapping "Register for the
+  // Fest" must not reset a choice that was made there.
+  const waitingForPass = state === 'registrationType' && data && !data.registrationType;
+  if (waitingForPass) {
+    if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
+    say("You can also send several details at once, like name: ...; email: ...");
+    return;
+  }
   data = { registrationType: null, events: null, attendOnly: false, expo: null, expoParticipating: null, isTeamHead: null };
   hideCollegePicker();
   if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
-  say("First, choose the kind of pass you want. You can also send several details at once, like name: ...; email: ...");
+  say("You can also send several details at once, like name: ...; email: ...");
   askRegistrationType();
 }
 
@@ -642,6 +661,10 @@ async function handle(raw) {
       const lower = value.toLowerCase();
       if (lower === 'visitor') return chooseRegistrationType('Visitor');
       if (lower === 'competition participant' || lower === 'participant') return chooseRegistrationType('Competition Participant');
+      // The pass question comes first, but the event details stay reachable
+      // without choosing one: the student can ask about an event instead.
+      if (lower === 'event information' || lower === 'events' || lower === '2') return askEvent();
+      if (lower === 'main menu' || lower === 'menu') return backToMenu();
       say('Please choose Visitor or Competition Participant.');
       radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
       return;
