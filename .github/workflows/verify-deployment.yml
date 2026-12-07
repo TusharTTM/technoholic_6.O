@@ -44,8 +44,21 @@ jobs:
       # Read-only: which database does this deployment talk to, and as which
       # Google account? A deployment that runs as an anonymous visitor answers
       # but cannot read anything, and this is what shows that.
+      #
+      # A deployment on the older code has no status action, so it cannot be
+      # checked this way. That is a warning, not a failure: the smoke test
+      # below still proves that it writes, reads back and cancels.
       - name: Check the database the deployment uses
-        run: node scripts/check-deployment.mjs "${{ inputs.exec-url }}"
+        run: |
+          set +e
+          output=$(node scripts/check-deployment.mjs "${{ inputs.exec-url }}" 2>&1)
+          code=$?
+          echo "$output"
+          if [ $code -ne 0 ] && echo "$output" | grep -q "without the status action"; then
+            echo "::warning::This deployment runs the older code, which has no status action, so it cannot report its database. The smoke test below still proves it writes."
+          elif [ $code -ne 0 ]; then
+            exit 1
+          fi
 
       # Writes one clearly-marked test row, then reads it back and cancels it.
       # Run it once without the access code to create the row, read the code
