@@ -16,31 +16,43 @@
  * (mandharetushar338@gmail.com) and is opened by ID, so the same code serves it
  * from that account.
  *
- * There is no general/west-wide registration ID: event IDs are generated here,
- * per event, from that event tab's own counter and never by the chat.
+ * Every ID is issued here, never by the chat:
+ *
+ *   - Registration_ID is the student's own short ID, one series per kind of
+ *     student: V1, V2... for a visitor and T1, T2... for a competition
+ *     participant;
+ *   - each event tab counts its own IDs (D1, P1, E1, H1...).
  *
  * Every response is JSON: {ok:true, result:...} or {ok:false, error:'...'}.
- * Errors are written for students to read. Registration IDs are bearer
- * credentials: restrict spreadsheet access to organisers and never publish IDs.
+ * Errors are written for students to read. The 64-character Access_Code is a
+ * bearer credential: restrict spreadsheet access to organisers and never
+ * publish it.
  */
 var REGISTRATION = 'Registration', DEVIBES = 'Devibes AI', PROMPT = 'Prompt4Planet', ECOHYPE = 'EcoHype', EXPO = 'Project Expo';
 var EVENT_SHEETS = [DEVIBES, PROMPT, ECOHYPE, EXPO];
 var COLLEGE_TYPES = ['Degree College', 'Junior College'];
 
 var HEADERS = {};
+// Every header is one Title_Case word per underscore: no header carries a hint
+// about who a person is or which list they came from. A visitor and a
+// competition participant are both Registration_ID entries (V1, V2... and
+// T1, T2... respectively).
 HEADERS[REGISTRATION] = [
   'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream',
   'Devibes_AI_ID', 'Prompt4Planet_ID', 'EcoHype_ID', 'Project_Expo_ID',
-  'Attending_Only', 'Registration_Date', 'Registration_Status', 'Last_Updated', 'Attending_Only_ID'
+  'Attending_Only', 'Registration_Date', 'Registration_Status', 'Last_Updated', 'Access_Code'
 ];
+// The event tabs key their rows by the private access code, so the second
+// column is Access_Code — never Registration_ID, which is the student's short
+// T/V ID and lives on the Registration tab.
 HEADERS[DEVIBES] = [
-  'Event_ID', 'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream',
+  'Event_ID', 'Access_Code', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream',
   'Registration_Date', 'Registration_Status', 'Last_Updated'
 ];
 HEADERS[PROMPT] = HEADERS[DEVIBES].slice();
 HEADERS[ECOHYPE] = HEADERS[DEVIBES].slice();
 HEADERS[EXPO] = [
-  'Event_ID', 'Registration_ID', 'Team_Head_Name', 'Email_Address', 'College_Type', 'College_Name', 'Project_Name',
+  'Event_ID', 'Access_Code', 'Team_Head_Name', 'Email_Address', 'College_Type', 'College_Name', 'Project_Name',
   'Number_Of_Members', 'Member_1_Name', 'Member_2_Name', 'Member_3_Name', 'Member_4_Name',
   'Registration_Date', 'Registration_Status', 'Last_Updated'
 ];
@@ -49,18 +61,24 @@ HEADERS[EXPO] = [
 var EVENTS = 'Events';
 HEADERS[EVENTS] = ['Event_ID', 'Event_Name', 'Event_Description', 'Event_Date', 'Event_Time', 'Venue', 'Eligibility', 'Registration_Status', 'Maximum_Participants', 'Current_Registrations', 'Available_Seats', 'Registration_Deadline'];
 
-// Registration IDs. Every event has its own letter, and a student who is
-// only attending the fest gets a T ID: D1 (Devibes AI), P1 (Prompt4Planet),
-// E1 (EcoHype), H1 (Project Expo) and T1 (attending the fest only).
+// Registration IDs. Every event has its own letter, and Registration_ID is a
+// short ID of the student's own, counted separately for each kind of student:
+//
+//   V1, V2...  a visitor — attending the fest and no competition event;
+//   T1, T2...  a competition participant — one or more events.
+//
+// The competition events that belong to a participant are named in their own
+// columns: D1 (Devibes AI), P1 (Prompt4Planet), E1 (EcoHype), H1 (Project Expo).
 var ID_PREFIX = {};
 ID_PREFIX[DEVIBES] = 'D';
 ID_PREFIX[PROMPT] = 'P';
 ID_PREFIX[ECOHYPE] = 'E';
 ID_PREFIX[EXPO] = 'H';
-var ATTENDING_PREFIX = 'T';
-// The column that holds the T ID. It is the last column, so an older
-// deployment that knows only the first fifteen columns keeps working.
-var ATTENDING_ID_COLUMN = HEADERS[REGISTRATION].length - 1;
+var VISITOR_PREFIX = 'V';
+var PARTICIPANT_PREFIX = 'T';
+// The private access code is the last column, so an older deployment that
+// knows only the first fifteen columns keeps working.
+var ACCESS_CODE_COLUMN = HEADERS[REGISTRATION].length;
 var ID_COLUMN = {};
 ID_COLUMN[DEVIBES] = 'H';
 ID_COLUMN[PROMPT] = 'I';
@@ -99,8 +117,8 @@ function token() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getU
  *
  * It is an identifier, not a credential - access still depends on the account
  * running the deployment being allowed to edit the sheet. The private access
- * codes in column A of the Registration tab (and column B of the event tabs)
- * are protected ranges that only the owner account may edit.
+ * codes in column P (Access_Code) of the Registration tab and in column B of
+ * the event tabs are protected ranges that only the owner account may edit.
  */
 var SPREADSHEET_ID = '1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI';
 
@@ -307,14 +325,18 @@ function nextEventId(name, eventRowsForTab) {
   return prefix + (max + 1);
 }
 
-/** Next ID for a student who is only attending the fest, from the master tab. */
-function nextAttendingId(registrationRows) {
+/**
+ * Next Registration_ID, from the master tab's own Registration_ID column.
+ * Visitors count up from V1 and competition participants from T1; each series
+ * is counted on its own, so the two never consume each other's numbers.
+ */
+function nextRegistrationId(registrationRows, prefix) {
   var max = 0;
   registrationRows.forEach(function (r) {
-    var match = text(r[ATTENDING_ID_COLUMN]).toUpperCase().match(/^([A-Z])(\d+)$/);
-    if (match && match[1] === ATTENDING_PREFIX) max = Math.max(max, Number(match[2]));
+    var match = text(r[0]).toUpperCase().match(/^([A-Z])(\d+)$/);
+    if (match && match[1] === prefix) max = Math.max(max, Number(match[2]));
   });
-  return ATTENDING_PREFIX + (max + 1);
+  return prefix + (max + 1);
 }
 
 /** The Registration master row for a private access code (organiser-issued). */
@@ -322,7 +344,7 @@ function findRegistration(code) {
   code = text(code);
   if (!/^[a-f0-9]{64}$/i.test(code)) throw Error('Registration not found. Please check the access code the organisers gave you.');
   var s = sheet(REGISTRATION);
-  var index = rowIndexFor(s, 1, code);
+  var index = rowIndexFor(s, ACCESS_CODE_COLUMN, code);
   if (index < 0) throw Error('Registration not found. Please check the access code the organisers gave you.');
   var row = s.getRange(index, 1, 1, HEADERS[REGISTRATION].length).getValues()[0];
   return { sheet: s, index: index, row: row };
@@ -345,9 +367,9 @@ function personEvents(row) {
   return events;
 }
 
-function expoFor(registrationId) {
+function expoFor(accessCode) {
   var ps = sheet(EXPO);
-  var index = rowIndexFor(ps, 2, registrationId);
+  var index = rowIndexFor(ps, 2, accessCode);
   if (index < 0) return null;
   return { sheet: ps, index: index, row: ps.getRange(index, 1, 1, HEADERS[EXPO].length).getValues()[0] };
 }
@@ -374,13 +396,14 @@ function register(data) {
   var now = new Date().toISOString();
   var ids = {};
   events.forEach(function (name) { ids[name] = nextEventId(name, eventRowsFor(name)); });
-  // A student who is only attending the fest gets a T ID of their own.
-  var attendingId = events.length ? '' : nextAttendingId(all);
+  // Registration_ID comes first in the row: V1, V2... for a visitor, T1, T2...
+  // for a competition participant.
+  var registrationId = nextRegistrationId(all, events.length ? PARTICIPANT_PREFIX : VISITOR_PREFIX);
 
   var registrationRow = [
-    accessCode, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream),
+    registrationId, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream),
     ids[DEVIBES] || '', ids[PROMPT] || '', ids[ECOHYPE] || '', ids[EXPO] || '',
-    events.length ? 'No' : 'Yes', now, 'Confirmed', now, attendingId
+    events.length ? 'No' : 'Yes', now, 'Confirmed', now, accessCode
   ];
   var eventRowsToWrite = events.filter(function (name) { return name !== EXPO; }).map(function (name) {
     return [ids[name], accessCode, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream), now, 'Confirmed', now];
@@ -420,7 +443,7 @@ function register(data) {
     // Mark what may have been written as Incomplete so it is never counted, and
     // never report success. Do not delete rows: organisers reconcile them.
     try {
-      if (text(registrationSheet.getRange(registrationRowIndex, 1).getValue()) === accessCode) registrationSheet.getRange(registrationRowIndex, 14).setValue('Incomplete');
+      if (text(registrationSheet.getRange(registrationRowIndex, ACCESS_CODE_COLUMN).getValue()) === accessCode) registrationSheet.getRange(registrationRowIndex, 14).setValue('Incomplete');
       events.forEach(function (name) {
         if (name === EXPO) return;
         var target = book().getSheetByName(name);
@@ -444,8 +467,8 @@ function register(data) {
   // it is the key to this entry, so organisers hand it over on request instead.
   return {
     status: 'Confirmed',
+    registrationId: registrationId,
     attendingOnly: events.length === 0,
-    attendingId: attendingId,
     events: events.map(function (name) { return { event: name, id: ids[name] }; })
   };
 }
@@ -453,7 +476,7 @@ function register(data) {
 function lookup(code) {
   var found = findRegistration(code);
   var row = found.row;
-  var expo = expoFor(text(row[0]));
+  var expo = expoFor(text(row[ACCESS_CODE_COLUMN - 1]));
   return {
     name: text(row[1]),
     email: text(row[2]),
@@ -461,8 +484,8 @@ function lookup(code) {
     college: text(row[4]),
     year: text(row[5]),
     stream: text(row[6]),
+    registrationId: text(row[0]),
     attendingOnly: text(row[11]) === 'Yes',
-    attendingId: text(row[ATTENDING_ID_COLUMN]),
     status: text(row[13]),
     events: personEvents(row),
     expo: expo ? {
@@ -476,14 +499,14 @@ function lookup(code) {
 function cancel(code) {
   var found = findRegistration(code);
   if (text(found.row[13]) !== 'Confirmed') throw Error('This registration is not active.');
-  var registrationId = text(found.row[0]);
+  var accessCode = text(found.row[ACCESS_CODE_COLUMN - 1]);
   var events = personEvents(found.row);
   var now = new Date().toISOString();
   try {
     found.sheet.getRange(found.index, 14, 1, 2).setValues([['Cancelled', now]]);
     events.forEach(function (entry) {
       var target = sheet(entry.event);
-      var index = rowIndexFor(target, 2, registrationId);
+      var index = rowIndexFor(target, 2, accessCode);
       var columns = statusColumns(entry.event);
       if (index > 0) target.getRange(index, columns.status, 1, 2).setValues([['Cancelled', now]]);
       else throw Error('An event entry is missing from the ' + entry.event + ' tab.');
@@ -514,10 +537,10 @@ function update(code, data) {
   var removed = existingEvents.filter(function (name) { return clean.events.indexOf(name) === -1; });
   if (added.length) throw Error('To add ' + added.join(', ') + ', please contact the organisers or register again after cancelling.');
   if (removed.length) throw Error('To remove ' + removed.join(', ') + ', please contact the organisers.');
-  var registrationId = text(found.row[0]);
+  var accessCode = text(found.row[ACCESS_CODE_COLUMN - 1]);
   var all = rows(found.sheet, HEADERS[REGISTRATION].length);
   if (all.some(function (r) {
-    return text(r[0]) !== registrationId && text(r[13]).toLowerCase() === 'confirmed' &&
+    return text(r[ACCESS_CODE_COLUMN - 1]) !== accessCode && text(r[13]).toLowerCase() === 'confirmed' &&
       text(r[1]).toLowerCase() === person.name.toLowerCase() &&
       text(r[2]).toLowerCase() === person.email &&
       text(r[4]).toLowerCase() === person.college.toLowerCase();
@@ -528,7 +551,7 @@ function update(code, data) {
   row[4] = safe(person.college); row[5] = safe(person.year); row[6] = safe(person.stream); row[14] = now;
   var eventUpdates = clean.events.filter(function (name) { return name !== EXPO; }).map(function (name) {
     var target = sheet(name);
-    var index = rowIndexFor(target, 2, registrationId);
+    var index = rowIndexFor(target, 2, accessCode);
     if (index < 0) throw Error('An event entry is missing from the ' + name + ' tab. Please contact the organisers.');
     var values = target.getRange(index, 1, 1, HEADERS[name].length).getValues()[0];
     values[2] = safe(person.name); values[3] = safe(person.email); values[4] = person.collegeType;
@@ -538,7 +561,7 @@ function update(code, data) {
   });
   var expoUpdate = null;
   if (clean.expo) {
-    var expo = expoFor(registrationId);
+    var expo = expoFor(accessCode);
     if (!expo) throw Error('Your Project Expo team record is missing. Please contact the organisers.');
     var values = expo.row.slice();
     var members = clean.expo.members;

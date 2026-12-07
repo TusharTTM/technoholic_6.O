@@ -60,19 +60,26 @@ and continues to the registration summary.
 
 ## Registration IDs
 
-Every event has its own letter, and a student who is only attending the fest gets a
-`T` ID of their own, so there are five IDs in all:
+Every student gets a short `Registration_ID` of their own, and every event they
+enter gets its own ID from that event's own series:
 
 | ID | Who it belongs to |
 | --- | --- |
+| `V1`, `V2`… | A visitor — attending the fest and no competition event |
+| `T1`, `T2`… | A competition participant — one or more events |
 | `D1`, `D2`… | Devibes AI |
 | `P1`, `P2`… | Prompt4Planet |
 | `E1`, `E2`… | EcoHype |
 | `H1`, `H2`… | Project Expo |
-| `T1`, `T2`… | Attending the fest only, no event |
 
-The IDs are issued by the Apps Script backend, never by the chat, and a student can
-enter several events in one registration and get one ID per event.
+The `V` and `T` series are counted separately, so the first visitor is `V1` and
+the first participant is `T1`, each counting up on its own. The IDs are issued by
+the Apps Script backend, never by the chat, and a student can enter several events
+in one registration and get one ID per event.
+
+The 64-character private access code is **not** a registration ID. It lives in its
+own `Access_Code` column, keys the row for check, edit and cancel, and is never
+shown to a browser.
 
 **Registration is live.** The chat saves to the organisers' spreadsheet
 `Technoholic 6.0 — Registrations`, which has the five released tabs with the exact

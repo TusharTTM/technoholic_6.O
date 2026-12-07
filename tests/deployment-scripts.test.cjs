@@ -157,14 +157,14 @@ test('the smoke test still writes on a deployment without the status action', as
   // status action. It must still be possible to prove that it writes.
   const { server, url } = await startServer(payload => {
     if (payload.action === 'status') return { ok: false, error: 'Unknown request.' };
-    if (payload.action === 'register') return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+    if (payload.action === 'register') return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     return { ok: false, error: 'Unknown request.' };
   });
   try {
     const { code, output } = await run('scripts/smoke-test.mjs', [url]);
     assert.equal(code, 0, output);
     assert.match(output, /no status action/);
-    assert.match(output, /registered  smoke-test@technoholic\.invalid -> Devibes AI D9/);
+    assert.match(output, /registered  smoke-test@technoholic\.invalid -> T9, Devibes AI D9/);
   } finally {
     server.close();
   }
@@ -210,7 +210,7 @@ test('the smoke test does not register a second time when it is given an access 
   const { server, url } = await startServer(payload => {
     calls.push(payload.action);
     if (payload.action === 'status') return { ok: true, result: reachableStatus };
-    if (payload.action === 'register') return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+    if (payload.action === 'register') return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     if (payload.action === 'lookup') {
       if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your access code.' };
       return { ok: true, result: { email: 'smoke-test@technoholic.invalid' } };
@@ -235,14 +235,14 @@ test('the smoke test writes and counts against a working deployment', async () =
     if (payload.action === 'status') return { ok: true, result: { ...reachableStatus, registrations: state.registrations } };
     if (payload.action === 'register') {
       state.registrations += 1;
-      return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+      return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     }
     return { ok: false, error: 'Unknown request.' };
   });
   try {
     const { code, output } = await run('scripts/smoke-test.mjs', [url]);
     assert.equal(code, 0, output);
-    assert.match(output, /registered  smoke-test@technoholic\.invalid -> Devibes AI D9/);
+    assert.match(output, /registered  smoke-test@technoholic\.invalid -> T9, Devibes AI D9/);
     assert.match(output, /the sheet now holds 9 confirmed registrations/);
   } finally {
     server.close();
@@ -276,7 +276,7 @@ test('the smoke test fails when a cancelled entry still reads back', async () =>
     if (payload.action === 'status') return { ok: true, result: { ...reachableStatus, registrations: state.registrations } };
     if (payload.action === 'register') {
       state.registrations += 1;
-      return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+      return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     }
     if (payload.action === 'cancel') return { ok: true, result: { cancelled: true } };
     return { ok: true, result: { email: 'smoke-test@technoholic.invalid' } };

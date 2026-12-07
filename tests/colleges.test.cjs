@@ -52,7 +52,18 @@ test('the official college list is complete and unedited', () => {
   ]) {
     assert.ok(names.includes(expected), expected);
   }
-  // The junior schools from the earlier list, which the Degree College List does not cover.
+  // The JR College List, Srno 1-21, verbatim. Five of them also appear on the
+  // Degree College List, so the dropdown offers each of those once.
+  for (const expected of [
+    'Sheth N.KT.T College Of Commerce And Sheth J.T.T College Of Science And Arts',
+    'K.V.Pendharkar College of Arts, Science and Commerce',
+    'G.R. Patil College Of Arts, Science & Commerce,bms & Junior College',
+    'A. E. Kalsekar Jr College',
+    "Jnan Vikas Mandal's Mehta Degree College",
+  ]) {
+    assert.ok(names.includes(expected), expected);
+  }
+  // The rest of the JR College List, which the Degree College List does not cover.
   for (const expected of [
     'New Girls School & Jr. College',
     'St. John The Baptist High School and Jr. College',
@@ -77,6 +88,24 @@ test('the official college list is complete and unedited', () => {
   assert.equal(new Set(names).size, names.length, 'no duplicates');
 });
 
+test('each official list is offered exactly once, and the two lists make fifty colleges', () => {
+  const colleges = load();
+  const names = colleges.list.map(c => c.name);
+  assert.equal(names.length, 50, 'the 34 degree colleges plus the 16 JR-only colleges');
+  // The five colleges printed on both lists are typed by the Degree College List.
+  for (const shared of [
+    'Sheth N.KT.T College Of Commerce And Sheth J.T.T College Of Science And Arts',
+    'K.V.Pendharkar College of Arts, Science and Commerce',
+    'G.R. Patil College Of Arts, Science & Commerce,bms & Junior College',
+    'A. E. Kalsekar Jr College',
+    "Jnan Vikas Mandal's Mehta Degree College",
+  ]) {
+    assert.equal(colleges.match(shared).level, 'degree', shared);
+  }
+  // Every college carries the location printed next to it.
+  for (const college of colleges.list) assert.ok(college.location, `${college.name} has no location`);
+});
+
 test('the locations from the Degree College List are kept', () => {
   const colleges = load();
   const location = name => (colleges.match(name) || {}).location;
@@ -91,6 +120,11 @@ test('the locations from the Degree College List are kept', () => {
   assert.equal(location('Smt. Janakibai Rama Salvi College'), 'Kalwa');
   assert.equal(location('S.K. College of Science and Commerce'), 'Nerul');
   assert.equal(location('Ramniranjan Jhunjhunwala College of Arts. Science & Commerce'), 'Ghatkopar');
+  // The JR College List prints its own locations, and the chat shows them too.
+  assert.equal(location('St Lawrence High School'), 'Thane');
+  assert.equal(location('Royal College of Science & Commerce'), 'Dombivli');
+  assert.equal(location('Arya Gurukul International College'), 'Airoli');
+  assert.equal(location('New Kalwa High School & Junior College Kalwa'), 'Kalwa');
 });
 
 test('the label shows the location next to the college name', () => {
@@ -103,6 +137,8 @@ test('the college type comes from the list, and Other College for anything else'
   const colleges = load();
   assert.equal(colleges.typeFor(colleges.match('DAV College')), 'Degree College');
   assert.equal(colleges.typeFor(colleges.match('St Lawrence High School')), 'Junior College');
+  assert.equal(colleges.typeFor(colleges.match('Royal College of Science & Commerce')), 'Junior College');
+  assert.equal(colleges.typeFor(colleges.match('A. E. Kalsekar Jr College')), 'Degree College');
   assert.equal(colleges.typeFor(null), 'Other College');
   assert.equal(colleges.otherType, 'Other College');
 });

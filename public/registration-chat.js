@@ -14,9 +14,9 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
  *    "No Event" option;
  *  - asks about Project Expo and accepts a team entry only from its Team Head;
  *  - shows a full summary and saves only after explicit confirmation;
- *  - shows only the IDs the backend issues: D1 (Devibes AI), P1
- *    (Prompt4Planet), E1 (EcoHype), H1 (Project Expo) and T1 for a student
- *    who is only attending the fest;
+ *  - shows only the IDs the backend issues: a Registration_ID of V1, V2... for
+ *    a visitor or T1, T2... for a competition participant, plus D1 (Devibes
+ *    AI), P1 (Prompt4Planet), E1 (EcoHype) and H1 (Project Expo) per event;
  *  - never claims success when the backend fails.
  *
  * The chat covers three things: registering, the official details of an event
@@ -563,7 +563,9 @@ function submitPayload() {
 }
 function idLines(result) {
   const lines = [];
-  if (result.attendingId) lines.push('Your registration ID: ' + result.attendingId);
+  // A visitor's Registration_ID is the fest ticket; a participant's is theirs
+  // alongside one ID per event they entered.
+  if (result.registrationId) lines.push('Your registration ID: ' + result.registrationId);
   if (result.events && result.events.length) {
     lines.push('Your Event IDs:');
     result.events.forEach(entry => lines.push('• ' + entry.event + ': ' + entry.id));
@@ -585,7 +587,7 @@ function confirmation(result) {
 function describeRegistration(result) {
   const type = result.collegeType && result.collegeType !== OTHER_COLLEGE_TYPE ? ' (' + result.collegeType + ')' : '';
   const lines = ['Here is your registration:', 'Name: ' + result.name, 'Email: ' + result.email, 'College: ' + result.college + type, 'Class / year: ' + result.year, 'Department: ' + result.stream, 'Status: ' + result.status];
-  if (result.attendingId) lines.push('Registration ID: ' + result.attendingId);
+  if (result.registrationId) lines.push('Registration ID: ' + result.registrationId);
   if (!result.events.length) lines.push('Registration type: visitor attendance only');
   else lines.push('Events & IDs: ' + result.events.map(entry => entry.event + ' ' + entry.id).join(', '));
   if (result.expo) lines.push('Project Expo team: ' + (result.expo.head || result.expo.members[0]) + ' (Team Head) · ' + result.expo.project + ' (' + result.expo.members.join(', ') + ')');

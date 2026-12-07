@@ -130,7 +130,9 @@ if (!accessCode) {
 
   const eventId = created.result.events?.[0]?.id;
   if (!eventId) fail('the registration returned no event ID');
-  console.log(`registered  ${TEST_EMAIL} -> ${TEST_EVENT} ${eventId}`);
+  const registrationId = created.result.registrationId;
+  if (!registrationId) fail('the registration returned no Registration_ID');
+  console.log(`registered  ${TEST_EMAIL} -> ${registrationId}, ${TEST_EVENT} ${eventId}`);
 
   // The row must actually be in the sheet, and the count must have moved.
   if (hasStatus) {

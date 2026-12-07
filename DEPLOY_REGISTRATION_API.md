@@ -166,7 +166,8 @@ student's registration.
 
 It stops there on purpose. The access code of the test row is only in the
 spreadsheet, and that is where it belongs, so it is never printed or sent
-anywhere. Read it from column A of the `Registration` tab (the row whose email
+anywhere. Read it from the `Access_Code` column (column P) of the `Registration` tab
+(the row whose email
 is `smoke-test@technoholic.invalid`) and finish the test:
 
 ```
@@ -185,12 +186,13 @@ student (use `+test` in the email so it is obvious):
 
 1. Choose two events plus a Project Expo team → confirm.
 2. Check that the `Registration` tab got one row, each chosen event tab got one row with
-   a `D…`/`P…`/`E…`/`H…` ID, and `Project Expo` got the team row. A registration with
-   no event gets a `T…` ID in `Attending_Only_ID` instead.
+   a `D…`/`P…`/`E…`/`H…` ID, and `Project Expo` got the team row. The row's
+   `Registration_ID` is `T…` for a competition participant and `V…` for a visitor
+   (a registration with no event).
 3. Check the `Events` tab counts went up.
-4. Read the private access code from column A of the new `Registration` row and use it to
-   check, edit and then cancel the entry. Students never see this code; the chat only
-   ever shows event IDs.
+4. Read the private access code from the `Access_Code` column (column P) of the new
+   `Registration` row and use it to check, edit and then cancel the entry. Students
+   never see this code; the chat only ever shows registration and event IDs.
 5. Delete (or cancel) the test rows afterwards.
 
 If a write or its verification fails, the API marks the entry `Incomplete`, tells the
