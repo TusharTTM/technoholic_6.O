@@ -15,7 +15,7 @@ test('the site root is the registration bot', () => {
     assert.match(html, new RegExp(`id="${id}"`), `the root page is missing #${id}`);
   }
   for (const script of ['google-sheets-config.js', 'event-rules.js', 'colleges.js', 'registration-chat.js']) {
-    assert.match(html, new RegExp(`src="/${script.replace(/\./g, '\\.')}"`), `the root page does not load ${script}`);
+    assert.match(html, new RegExp(`src="\\./${script.replace(/\./g, '\\.')}"`), `the root page does not load ${script}`);
   }
 });
 

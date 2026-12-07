@@ -83,7 +83,7 @@ test('first message and menu follow the organisers\' instructions', async () => 
   const { transcript, replies } = setup();
   assert.match(transcript(), /Welcome to TECHNOHOLIC 6\.O! 🎉/);
   assert.match(transcript(), /Sankalp: Recode the Future, Rebuild the Planet 🌍/);
-  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Event Information', 'Check my registration']);
+  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Event Information']);
 });
 
 test('the menu offers registration, event information and the ID lookup, and nothing else', async () => {
@@ -142,7 +142,7 @@ test('the college list offers every official name and nothing else', async () =>
   }
   assert.equal(options.length, 51, 'the fifty colleges and the empty placeholder');
   assert.ok(!options.some(option => /other college/i.test(option)), 'no Other College in the list');
-  assert.equal(elements['#chat-input'].hidden, false, 'a college that is not listed can still be typed');
+  assert.equal(elements['#chat-input'].hidden, true, 'the text input is hidden while choosing a college');
 });
 
 test('the dropdown shows the location next to each college', async () => {
@@ -155,15 +155,11 @@ test('the dropdown shows the location next to each college', async () => {
   assert.match(labelled.textContent, /Datta Meghe College Of Engineering — Airoli/);
 });
 
-test('a college that is not on the list can be typed and is recorded as it was typed', async () => {
+test('an unlisted college is rejected', async () => {
   const { send, context, transcript } = setup();
-  await send('Register for the Fest');
-  await send('Alice');
-  await send('a@b.co');
-  await send('Vivekanand College, Chembur');
-  assert.equal(vm.runInContext('data.college', context), 'Vivekanand College, Chembur');
-  assert.equal(vm.runInContext('data.collegeType', context), 'Other College');
-  assert.match(transcript(), /not in the official list/);
+  for (const answer of ['Register for the Fest', 'Alice', 'a@b.co', 'Vivekanand College, Chembur']) await send(answer);
+  assert.equal(vm.runInContext('state', context), 'college');
+  assert.match(transcript(), /Please select a college from the list/);
 });
 
 test('several events can be selected at once in one registration', async () => {
@@ -367,48 +363,11 @@ test('a failed save is never reported as success', async () => {
   assert.match(said, /could not be completed/i);
 });
 
-test('check, edit and cancel are reachable from the menu and need an organiser code', async () => {
-  const existing = {
-    name: 'Alice', email: 'a@b.co', collegeType: 'Degree College', college: 'Royal College of Science & Commerce',
-    year: 'Second year', stream: 'CS', attendingOnly: false, status: 'Confirmed',
-    events: [{ event: 'Devibes AI', id: 'D4' }], expo: null,
-  };
-  const { send, calls, transcript, lastSaid, replies } = setup({
-    lookup: () => ({ ok: true, result: existing }),
-    update: () => ({ ok: true, result: existing }),
-    cancel: () => ({ ok: true, result: { status: 'Cancelled' } }),
-  });
+test('registration lookup is not accessible from the menu', async () => {
+  const { send, calls, replies } = setup();
   await send('Check my registration');
-  await send('c'.repeat(64));
-  assert.match(transcript(), /Devibes AI D4/);
-  assert.deepEqual(Array.from(replies()), ['Edit registration', 'Cancel registration', 'Main menu']);
-
-  await send('Edit registration');
-  assert.match(transcript(), /You can correct any detail/);
-  await send('year: Third year');
-  await send('Confirm registration');
-  const update = calls.find(call => call.action === 'update');
-  assert.equal(update.data.year, 'Third year');
-  assert.equal(update.id, 'c'.repeat(64));
-});
-
-test('a registration can be cancelled with the same code', async () => {
-  const existing = {
-    name: 'Alice', email: 'a@b.co', collegeType: 'Degree College', college: 'Royal College of Science & Commerce',
-    year: 'Second year', stream: 'CS', attendingOnly: false, status: 'Confirmed',
-    events: [{ event: 'Devibes AI', id: 'D4' }], expo: null,
-  };
-  const { send, calls, transcript } = setup({
-    lookup: () => ({ ok: true, result: existing }),
-    cancel: () => ({ ok: true, result: { status: 'Cancelled' } }),
-  });
-  await send('Check my registration');
-  await send('c'.repeat(64));
-  await send('Cancel registration');
-  assert.match(transcript(), /Cancel your TECHNOHOLIC 6\.O registration/);
-  await send('Confirm cancellation');
-  assert.equal(calls.filter(call => call.action === 'cancel').length, 1);
-  assert.match(transcript(), /has been cancelled/);
+  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Event Information']);
+  assert.equal(calls.filter(call => call.action === 'lookup').length, 0);
 });
 
 test('event information shows the official details of each event', async () => {
@@ -450,10 +409,7 @@ test('without the sheets backend the bot shows steps but never saves or invents 
   assert.doesNotMatch(transcript(), /confirmed! 🎉/);
   assert.doesNotMatch(transcript(), /• EcoHype: E\d/);
 
-  await send('Check my registration');
-  await send('c'.repeat(64));
-  assert.match(transcript(), /not connected yet, so nothing can be saved/);
-  assert.match(transcript(), /Nothing has been changed/);
+
 });
 
 test('without the sheets backend the event details still show', async () => {
@@ -498,24 +454,6 @@ test('the college type follows a correction to the college', async () => {
   await send('college: St Lawrence High School');
   assert.equal(vm.runInContext('data.college', context), 'St Lawrence High School');
   assert.equal(vm.runInContext('data.collegeType', context), 'Junior College');
-});
-
-test('an unlisted college against an API that still asks for a type explains itself', async () => {
-  // The running deployment still carries the older code that demands a degree
-  // or junior college type. That must not read as a generic failure.
-  const { send, transcript, calls } = setup({
-    register: () => ({ ok: false, error: 'Please choose Degree College or Junior College.' }),
-  });
-  await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Vivekanand College, Chembur', 'Second year', 'CS', 'EcoHype']) await send(answer);
-  await send('Done');
-  await send('No');
-  await send('Confirm registration');
-  assert.match(transcript(), /Nothing was saved/);
-  assert.match(transcript(), /not on the official list/);
-  assert.match(transcript(), /contact the TECHNOHOLIC 6\.O organizing team/i);
-  assert.doesNotMatch(transcript(), /confirmed! 🎉/);
-  assert.equal(calls.filter(call => call.action === 'register').length, 1);
 });
 
 test('a team head the running deployment refuses explains itself too', async () => {

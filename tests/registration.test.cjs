@@ -187,11 +187,18 @@ test('an unlisted college is accepted exactly as entered and typed as Other Coll
   assert.equal(sheets.Registration.rows[1][3], 'Other College');
 });
 
-test('duplicate email plus event is rejected, and events stay independent', () => {
-  const { post } = setup();
+test('matching name, email and college cannot register twice, even for different events', () => {
+  const { post, sheets } = setup();
   assert.equal(post('register', { data: person({ events: ['EcoHype'] }) }).ok, true);
-  assert.match(post('register', { data: person({ events: ['EcoHype'] }) }).error, /already exists/);
-  assert.equal(post('register', { data: person({ events: ['Devibes AI'] }) }).ok, true);
+  assert.match(post('register', { data: person({ name: ' ALICE SMITH ', email: 'ALICE@EXAMPLE.COM', college: 'royal college of science & commerce', events: ['Devibes AI'] }) }).error, /already exists/);
+  assert.equal(post('register', { data: person({ name: 'Another Person', events: ['EcoHype'] }) }).ok, true);
+  assert.equal(sheets.Registration.rows.length, 3);
+});
+
+test('attending-only duplicates are rejected', () => {
+  const { post } = setup();
+  assert.equal(post('register', { data: person({ events: [] }) }).ok, true);
+  assert.match(post('register', { data: person({ events: [] }) }).error, /already exists/);
 });
 
 test('lookup, update and cancel use the private access code across all tabs', async () => {

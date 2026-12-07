@@ -41,7 +41,7 @@ const EXPO_EVENT = 'Project Expo';
 const EVENT_LIST = TECH_EVENTS.concat([EXPO_EVENT]);
 const EXPO_ALIASES = ['expo', 'project expo', 'projectexpo'];
 const ATTEND_ONLY = 'No Event — Not in any of these three';
-const MAIN_MENU = ['Register for the Fest', 'Event Information', 'Check my registration'];
+const MAIN_MENU = ['Register for the Fest', 'Event Information'];
 const UNKNOWN = "I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.";
 const WELCOME = [
   'Welcome to TECHNOHOLIC 6.O! 🎉',
@@ -139,15 +139,12 @@ function showCollegePicker(options) {
     option.textContent = college && collegeData && collegeData.label ? collegeData.label(college) : name;
     collegeSelect.appendChild(option);
   });
-  input.hidden = false;
-  input.disabled = false;
+  input.hidden = true;
+  input.disabled = true;
   input.required = false;
-  input.placeholder = 'Or type your college name';
   collegeSelect.hidden = false;
   collegeSelect.disabled = false;
-  // Not "required" in the browser: the student may type a college that is not
-  // on the list, and native validation would block that.
-  collegeSelect.required = false;
+  collegeSelect.required = true;
   collegeSelect.setAttribute('aria-required', 'true');
   collegeSelect.value = '';
   form.className = 'chat-compose has-picker';
@@ -240,7 +237,7 @@ function askNext() {
     stream: 'What is your department or stream?',
   };
   if (missing === 'college') {
-    say('Please select your college from the list below. If your college is not in the list, type its name in the message box.');
+    say('Please select your college from the list below.');
     showCollegePicker(collegeList.map(college => college.name));
     buttons([]);
     return;
@@ -425,7 +422,8 @@ function applyPairs(message) {
         data.expo.project = validate('name', value);
       } else if (key === 'college') {
         const matched = collegeData ? collegeData.match(value) : null;
-        data.college = validate('college', matched ? matched.name : value);
+        if (!matched) throw Error('Please select a college from the list.');
+        data.college = validate('college', matched.name);
         data.collegeType = collegeTypeOf(data.college);
       } else {
         data[key] = validate(key, value);
@@ -607,20 +605,12 @@ async function handle(raw) {
 
     if (state === 'menu') {
       const lower = value.toLowerCase();
-      const lookup = {
-        'check my registration': 'check', 'check registration': 'check', 'my registration': 'check',
-        'edit registration': 'update', 'edit my registration': 'update',
-        'cancel registration': 'cancel', 'cancel my registration': 'cancel',
-      };
-      const phrase = lookup[lower] || (/^(check|edit|cancel)\b/.test(lower) ? lower.split(' ')[0] : '');
       if (lower === 'register' || lower === 'register for the fest' || lower === '1') {
         startRegistration();
       } else if (lower === 'event information' || lower === '2') {
         askEvent();
-      } else if (phrase) {
-        startLookup(phrase === 'cancel' ? 'cancel' : phrase === 'edit' ? 'update' : phrase);
       } else {
-        say(UNKNOWN + ' You can register for the fest, look up an event’s details, or check your registration.');
+        say(UNKNOWN + ' You can register for the fest or look up an event’s details.');
         buttons(menuItems());
       }
       return;
@@ -830,14 +820,9 @@ function collegeTypeOf(name) {
 }
 
 function saveCollege(value) {
-  let college = value;
-  const matched = collegeData ? collegeData.match(college) : null;
-  if (matched) college = matched.name;
-  else {
-    // A college that is not on the official list is still recorded, but the
-    // student is told that it is not one of the listed colleges.
-    say('This college is not in the official list. I will record it exactly as you typed it: ' + college);
-  }
+  const matched = collegeData ? collegeData.match(value) : null;
+  if (!matched) throw Error('Please select a college from the list.');
+  const college = matched.name;
   data.college = validate('college', college);
   data.collegeType = collegeTypeOf(data.college);
   hideCollegePicker();
@@ -863,10 +848,8 @@ function restoreButtons() {
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (state === 'college') {
-    const typed = input.value.trim();
-    if (typed) { handle(typed); return; }
     const picked = collegeSelect.value;
-    if (!picked) { say('Please select your college from the list, or type its name in the message box.'); return; }
+    if (!picked) { say('Please select your college from the list.'); return; }
     handle(picked);
     return;
   }
@@ -879,8 +862,13 @@ collegeSelect.addEventListener('change', () => {
   handle(picked);
 });
 document.querySelector('#reset-chat').onclick = reset;
-document.querySelector('#theme-toggle').onclick = () => {
-  document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+const themeToggle = document.querySelector('#theme-toggle');
+themeToggle.onclick = () => {
+  const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = nextTheme;
+  const label = nextTheme === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('title', label);
 };
 reset();
 loadEvents();
