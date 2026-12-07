@@ -201,8 +201,9 @@ because that could write the same entry into two databases.
    `public/google-sheets-config.js`, then build and deploy the website. (Done.) If the
    URL is ever empty the chat fails closed and never pretends an entry was saved.
 
-5. Test with an organiser-controlled registration: multiple events at once, "No Event",
-   a Project Expo team, a correction through a code you read from the spreadsheet, then
+5. Test with an organiser-controlled registration: multiple technoholic events at
+   once, "No Event", a Project Expo team (answered **Yes** to the separate project
+   expo question), a correction through a code you read from the spreadsheet, then
    cancel it.
    Confirm the event IDs are `D…`/`P…`/`E…`/`H…` (and `T…` for a student who is only
    attending the fest), that they never change on edits, and that the `Registration` tab
@@ -221,17 +222,28 @@ existing keys:
 | Migrated entry | `Registration` row | Event tab row |
 | --- | --- | --- |
 | Tushar, `tusharttm@gmail.com`, Devibes AI team | access code `2aa9958e…cff81f`, `D1` | `Devibes AI` row `D1`, `Project Expo` row `H1` |
-| Tushar, `ttm@gmail.com`, Prompt4Planet | access code `180eb694…2c2a8`, `P6001` | `Prompt4Planet` row `P6001`, `Project Expo` row `H2` |
+| Tushar, `ttm@gmail.com`, Prompt4Planet | access code `180eb694…2c2a8`, `P1` | `Prompt4Planet` row `P1`, `Project Expo` row `H2` |
 
 Those two entries therefore keep the event IDs the students may already have been
 given, and their private access codes still work. Their Project Expo rows were renamed
 from the old `E1`/`E2` to `H1`/`H2` when Project Expo got its own letter, so the
 Project Expo column holds no IDs that look like EcoHype ones.
 
-All eight registrations — the two above and the six made since — were copied into the
-new-account spreadsheet with their IDs and access codes unchanged, so switching the site
-over loses nobody. The access codes in column A of the `Registration` tab are the same
-in both spreadsheets.
+**The Prompt4Planet IDs were renumbered once, on 7 December 2026.** The oldest version
+of the API gave every event ID a floor of `6000`, so the first Prompt4Planet entry was
+migrated in as `P6001` and the ones after it followed as `P6002`, `P6003` and `P6004`.
+The floor was removed with the rewrite in `621d183`, but the migrated row kept the
+number it was given, and the allocator takes the highest ID already in the tab — so the
+series kept climbing from `6001`. The four rows were renamed to `P1`, `P2`, `P3` and
+`P4` in **both** the `Registration` tab (column `Prompt4Planet_ID`) and the
+`Prompt4Planet` tab (column `Event_ID`), in one pass, so no row was left behind. The
+next Prompt4Planet registration is therefore `P5`, and the series matches every other
+event. Only the IDs changed: the registration keys, the students' details, the
+`Registration_Date` and the `Last_Updated` stamps are exactly as they were.
+
+Every registration was copied into the new-account spreadsheet with its IDs and access
+codes unchanged, so switching the site over loses nobody. The access codes in column A
+of the `Registration` tab are the same in both spreadsheets.
 
 ## Operations and security
 

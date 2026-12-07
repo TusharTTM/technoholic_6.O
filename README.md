@@ -47,10 +47,17 @@ student whose college is not on the list types the name, which is recorded exact
 entered and counted as `Other College`.
 
 A student picks their events by tapping the chips — **several events in one
-registration** — and finishes with `Done`. "No Event — Attending the fest only" is
-the alternative. For Project Expo the chat asks for the **name of the Team Head**
-(their own name or another member's), the project name, the team size and the rest of
-the team.
+registration** — and finishes with `Done`. The three technoholic events are
+**Devibes AI**, **Prompt4Planet** and **EcoHype**; "No Event — Not in any of these
+three" is the alternative.
+
+Project Expo is **not** one of those chips: it is asked as its own question —
+*"Are you participating in project expo?"* — with **Yes/No** answers, so a student
+never has to pick it out of a list. Answering **Yes** asks for the **name of the Team
+Head** (their own name or another member's), the project name, the team size and the
+rest of the team. A student who answers **No** is registered without a project expo
+team, and one who picked no technoholic event either is recorded as attending the
+fest only.
 
 ## Registration IDs
 
