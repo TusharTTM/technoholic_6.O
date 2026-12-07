@@ -26,10 +26,9 @@ jobs:
           for label in OLD NEW; do
             if [ "$label" = OLD ]; then url="$OLD"; else url="$NEW"; fi
             echo "===== $label ====="
-            echo "--- check:deployment script ---"
-            node scripts/check-deployment.mjs "$url" 2>&1 | head -20
-            echo "[exit ${PIPESTATUS[0]}]"
-            echo "--- POST lookup with a bogus code (proves the sheet is readable) ---"
+            echo "--- GET ---"
+            curl -sSL -m 40 -w '\n[http %{http_code}]\n' "$url" || echo "[GET failed]"
+            echo "--- POST lookup with a bogus code ---"
             curl -sSL -m 40 -H 'Content-Type: application/json' \
               --data '{"action":"lookup","id":"0000000000000000000000000000000000000000000000000000000000000000"}' \
               "$url"

@@ -58,22 +58,30 @@ try {
 if (!payload || payload.ok !== true || !payload.result) {
   console.error('The deployment did not answer the status check:');
   console.error(JSON.stringify(payload, null, 2));
+  console.error('\nIf it says "Unknown request.", this deployment runs an older version of the');
+  console.error('API without the status action. Redeploy the current google-apps-script/Code.gs.');
   process.exit(1);
 }
 
-const { spreadsheetId, spreadsheetTitle, account, registrations, counts } = payload.result;
+const { spreadsheetId, spreadsheetTitle, account, registrations, counts, reachable, problem, configuredSpreadsheetId } = payload.result;
 console.log(`deployment  ${url}`);
-console.log(`spreadsheet ${spreadsheetId}`);
-console.log(`title       ${spreadsheetTitle}`);
+console.log(`spreadsheet ${spreadsheetId || '(none reachable)'}`);
+console.log(`title       ${spreadsheetTitle || '(none reachable)'}`);
 console.log(`account     ${account || '(not reported)'}`);
 console.log(`confirmed   ${registrations}`);
 for (const [event, count] of Object.entries(counts || {})) console.log(`  ${event.padEnd(14)} ${count}`);
 
 const problems = [];
-if (spreadsheetId !== EXPECTED_SPREADSHEET_ID) {
+if (reachable === false) {
+  console.error('\nThis deployment cannot reach the registration database:');
+  if (problem) console.error(`  ${problem}`);
+  if (configuredSpreadsheetId) console.error(`  It is configured for spreadsheet ${configuredSpreadsheetId}.`);
+  problems.push('the registration database is not reachable from this deployment');
+}
+if (spreadsheetId && spreadsheetId !== EXPECTED_SPREADSHEET_ID) {
   problems.push(`it writes to spreadsheet ${spreadsheetId}, expected ${EXPECTED_SPREADSHEET_ID}`);
 }
-if (account !== EXPECTED_ACCOUNT) {
+if (account && account !== EXPECTED_ACCOUNT) {
   problems.push(`it runs as ${account || '(unknown account)'}, expected ${EXPECTED_ACCOUNT}`);
 }
 

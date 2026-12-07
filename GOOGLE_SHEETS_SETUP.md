@@ -101,10 +101,22 @@ deployment has to be allowed to edit the sheet.
 3. **Deploy → Manage deployments → edit the deployment → Version: New version**,
    execute as **Me**, access **Anyone**. The same `/exec` URL keeps working, so
    `public/google-sheets-config.js` needs no change.
+
+   Open the script from the sheet itself (**Extensions → Apps Script**), not
+   from a standalone project (**File → New → Project**). A script opened from the
+   sheet is bound to it, so it can always reach the database; a standalone
+   project depends entirely on the account running it having access to the
+   spreadsheet named in `SPREADSHEET_ID`.
 4. Check the deployment before trusting it:
    `npm run check:deployment -- '<exec-url>'`. It only passes when the deployment
    writes to `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` **and** runs as
    `mandharetushar338@gmail.com`.
+
+   It also catches a deployment that answers but cannot reach the spreadsheet at
+   all. That reads `spreadsheet (none reachable)` and explains which
+   spreadsheet it wanted and which account it runs as — every registration
+   against such a deployment would fail, so it must not be put in
+   `WEB_APP_URL`.
 5. Run the smoke test in
    [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md) against that sheet.
 

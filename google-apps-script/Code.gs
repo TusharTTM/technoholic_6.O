@@ -113,20 +113,37 @@ var _book = null;
  * - an older deployment whose account has no access to the new sheet - the
  * spreadsheet the script is bound to is used instead, so an older deployment
  * keeps working rather than failing.
+ *
+ * A standalone project (File -> New -> Project) has no bound spreadsheet, so
+ * when the configured sheet cannot be opened there is nothing to fall back to.
+ * That is a deployment mistake, not a transient fault, so the reason is kept
+ * for the organiser-only "status" action instead of being lost: a raw Google
+ * scope error ("no permission to call getActiveSpreadsheet") tells them
+ * nothing about what to change.
  */
 function book() {
   if (_book) return _book;
+  var byIdReason = '';
   if (SPREADSHEET_ID) {
     try {
       var byId = SpreadsheetApp.openById(SPREADSHEET_ID);
       if (byId) { _book = byId; return _book; }
+      byIdReason = 'the spreadsheet could not be opened';
     } catch (err) {
-      // This account cannot open the configured sheet; fall back below.
+      byIdReason = err && err.message ? err.message : 'the spreadsheet could not be opened';
     }
   }
-  var active = SpreadsheetApp.getActiveSpreadsheet();
-  if (active) { _book = active; return _book; }
-  throw Error('Database is not configured: the registration spreadsheet is not reachable from this account. Please contact the organisers.');
+  try {
+    var active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active) { _book = active; return _book; }
+  } catch (err) {
+    // A standalone project has no bound spreadsheet; say so below.
+  }
+  var error = Error('Database is not configured: the registration spreadsheet is not reachable from this account. Please contact the organisers.');
+  error.detail = 'The registration spreadsheet ' + SPREADSHEET_ID + ' could not be opened by the account running this deployment ('
+    + (accountEmail() || 'unknown account') + '): ' + byIdReason
+    + '. Deploy this script from the registration spreadsheet itself (Extensions -> Apps Script), or share the spreadsheet with the account running the deployment.';
+  throw error;
 }
 
 function sheet(name) {
@@ -568,20 +585,38 @@ function accountEmail() {
  * account runs it, so a cutover to another account can be verified with a
  * single request instead of a guess. It returns no student data and no access
  * codes - only the database, the account and the event counts.
+ *
+ * When the database cannot be reached it says so and explains why, rather
+ * than failing with a bare Google permission error. "reachable" is false in
+ * that case, so a verifier can never mistake a broken deployment for a
+ * working one.
  */
 function status() {
-  var b = book();
+  var base = {
+    spreadsheetId: '',
+    spreadsheetTitle: '',
+    configuredSpreadsheetId: SPREADSHEET_ID,
+    account: accountEmail(),
+    registrations: 0,
+    counts: {},
+    reachable: false,
+    problem: ''
+  };
+  var b;
+  try {
+    b = book();
+  } catch (err) {
+    base.problem = err && err.detail ? err.detail : (err && err.message ? err.message : 'the registration spreadsheet could not be reached');
+    return base;
+  }
+  base.spreadsheetId = text(b.getId());
+  base.spreadsheetTitle = text(b.getName());
+  base.reachable = true;
   var registrations = rows(sheet(REGISTRATION), HEADERS[REGISTRATION].length);
   var expo = rows(sheet(EXPO), HEADERS[EXPO].length);
-  var counts = {};
-  EVENT_SHEETS.forEach(function (name) { counts[name] = activeCount(name, registrations, expo); });
-  return {
-    spreadsheetId: text(b.getId()),
-    spreadsheetTitle: text(b.getName()),
-    account: accountEmail(),
-    registrations: registrations.filter(function (r) { return text(r[13]).toLowerCase() === 'confirmed'; }).length,
-    counts: counts
-  };
+  EVENT_SHEETS.forEach(function (name) { base.counts[name] = activeCount(name, registrations, expo); });
+  base.registrations = registrations.filter(function (r) { return text(r[13]).toLowerCase() === 'confirmed'; }).length;
+  return base;
 }
 
 function publicEvents() {

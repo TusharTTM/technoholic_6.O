@@ -326,6 +326,28 @@ test('an unreachable spreadsheet fails closed instead of writing anywhere', () =
   assert.match(response.error, /not reachable/i);
 });
 
+test('the status action explains an unreachable database instead of failing obscurely', () => {
+  // A deployment that cannot open the sheet must say which sheet it wanted,
+  // which account it runs as, and that the sheet was not reachable. A raw
+  // Google scope error tells the organiser nothing about what to change.
+  const { ctx, post } = setup({ bound: false, canOpen: false });
+  const result = post('status').result;
+  assert.equal(result.reachable, false);
+  assert.equal(result.configuredSpreadsheetId, ctx.SPREADSHEET_ID);
+  assert.equal(result.spreadsheetId, '');
+  assert.equal(result.account, 'mandharetushar338@gmail.com');
+  assert.match(result.problem, /could not be opened by the account running this deployment/);
+  assert.match(result.problem, /Extensions -> Apps Script/);
+  assert.ok(!/Required permissions/.test(result.problem), 'no raw Google scope error is shown');
+});
+
+test('the status action reports a reachable database', () => {
+  const { post } = setup();
+  const result = post('status').result;
+  assert.equal(result.reachable, true);
+  assert.equal(result.problem, '');
+});
+
 test('the database is the spreadsheet owned by the organisers account', () => {
   // The registration database lives in mandharetushar338@gmail.com. The ID is
   // checked here so a cutover to another sheet cannot pass unnoticed.

@@ -107,6 +107,36 @@ If a write or its verification fails, the API marks the entry `Incomplete`, tell
 student nothing was saved, and leaves the rows for an organiser to reconcile. Never
 email a student an ID from an `Incomplete` row.
 
+## When the checker says the database is not reachable
+
+```
+$ npm run check:deployment -- '<exec-url>'
+deployment  https://script.google.com/macros/s/AKfy…/exec
+spreadsheet (none reachable)
+title       (none reachable)
+account     mandharetushar338@gmail.com
+
+This deployment cannot reach the registration database:
+  The registration spreadsheet 1_abSi… could not be opened by the account
+  running this deployment (mandharetushar338@gmail.com): …
+```
+
+The deployment is live and answering, but it cannot open the spreadsheet, so
+**every registration would fail**. The site must not be pointed at it.
+
+The cause is almost always one of these:
+
+| Cause | Fix |
+| --- | --- |
+| The script was created as a standalone project (**File → New → Project**) instead of from the sheet, and it has no access to the spreadsheet. | Open the registration spreadsheet in **mandharetushar338@gmail.com**, choose **Extensions → Apps Script**, paste `google-apps-script/Code.gs` there, and deploy from that copy. A script opened from the sheet is bound to it and can always reach it. |
+| The deployment was made in a different Google account that has no access to the spreadsheet. | Share the spreadsheet with that account as an editor, or deploy from the account that owns it. |
+| The deployment runs an older version of the API (the checker says **Unknown request.**). | Redeploy the current `google-apps-script/Code.gs` with **Manage deployments → edit → Version: New version**. |
+
+A standalone project is not a dead end: the API opens the spreadsheet by ID, so
+a standalone project works as long as the account running it can edit that
+spreadsheet. What it cannot do is fall back to a bound sheet when the
+configured ID is unreachable.
+
 ## Moving the database to another Google account
 
 The database lives in the organisers' account **mandharetushar338@gmail.com**, and
