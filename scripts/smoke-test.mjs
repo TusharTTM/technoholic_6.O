@@ -7,21 +7,21 @@
  * cover: a deployment that reads fine but cannot write would silently drop
  * every student's registration.
  *
- * It registers one clearly-marked test student, looks the entry up with the
- * access code the organiser reads from the sheet, then cancels the entry and
- * checks it is no longer active. The row is left in the sheet, marked
- * Cancelled, so the count of attempts is visible rather than hidden.
+ * It registers one clearly-marked test student, reads the entry back with the
+ * Registration_ID the API issued, then cancels the entry and checks it is no
+ * longer active. The row is left in the sheet, marked Cancelled, so the count
+ * of attempts is visible rather than hidden.
  *
  *   node scripts/smoke-test.mjs <exec-url>
- *   node scripts/smoke-test.mjs <exec-url> '<access code>'
+ *   node scripts/smoke-test.mjs <exec-url> '<Registration_ID>'
  *   node scripts/smoke-test.mjs            # uses WEB_APP_URL from the site config
  *
- * The test runs in two steps, because the access code is in the spreadsheet
- * and not in the script. The first run creates the row; the second run, with
- * the access code, only reads it back and cancels it.
+ * The test runs in two steps, because the Registration_ID is only known once
+ * the row exists. The first run creates the row; the second run, with that
+ * Registration_ID, only reads it back and cancels it.
  *
- * The access code is read from the spreadsheet, never printed: the script only
- * reports whether the lookup worked.
+ * There is no private access code: the Registration_ID is not a secret, and
+ * this script is the only place it is used as a key.
  *
  * Exit code 0 means the deployment wrote, read back and cancelled a
  * registration in the live database; 1 means it did not.
@@ -76,10 +76,10 @@ function fail(message) {
 
 console.log(`deployment  ${url}\n`);
 
-// The access code identifies the row an earlier run created. With it, this run
-// only has to read the entry back and cancel it; without it, this run creates
-// the row and proves that the write works.
-const accessCode = process.argv[3];
+// The Registration_ID identifies the row an earlier run created. With it, this
+// run only has to read the entry back and cancel it; without it, this run
+// creates the row and proves that the write works.
+const registrationId = process.argv[3];
 
 // 1. It must at least answer. The status action only exists in the current
 //    code, so a deployment that is still on the older one is not a failure:
@@ -89,7 +89,7 @@ const hasStatus = status.ok === true && status.result;
 if (!hasStatus && !/unknown request/i.test(status.error || '')) {
   // Finishing an earlier run matters more than this check, so it is only
   // fatal when there is no row to clean up.
-  if (accessCode) {
+  if (registrationId) {
     console.log(`warning     the status action did not answer: ${status.error}\n`);
   } else {
     fail(`the status action did not answer: ${status.error}`);
@@ -114,7 +114,7 @@ if (hasStatus) {
 // 3. It must be able to write.
 const before = hasStatus ? status.result.registrations : null;
 
-if (!accessCode) {
+if (!registrationId) {
   const created = await call('register', {
     data: {
       name: TEST_NAME,
@@ -130,7 +130,9 @@ if (!accessCode) {
 
   const eventId = created.result.events?.[0]?.id;
   if (!eventId) fail('the registration returned no event ID');
-  console.log(`registered  ${TEST_EMAIL} -> ${TEST_EVENT} ${eventId}`);
+  const registrationId = created.result.registrationId;
+  if (!registrationId) fail('the registration returned no Registration_ID');
+  console.log(`registered  ${TEST_EMAIL} -> ${registrationId}, ${TEST_EVENT} ${eventId}`);
 
   // The row must actually be in the sheet, and the count must have moved.
   if (hasStatus) {
@@ -143,27 +145,27 @@ if (!accessCode) {
   }
 
   console.log('\nThe write worked and the sheet counted it.');
-  console.log('To finish, re-run with the access code of the test row as the third argument:');
-  console.log(`  node scripts/smoke-test.mjs '${url}' '<access code>'`);
+  console.log('To finish, re-run with the Registration_ID of the test row as the third argument:');
+  console.log(`  node scripts/smoke-test.mjs '${url}' '${registrationId}'`);
   console.log(`The row is in ${SPREADSHEET_ID}, Registration tab, email ${TEST_EMAIL}.`);
-  console.log('Delete it, or cancel it with that code, when you are done.');
+  console.log('Delete it, or cancel it with that Registration_ID, when you are done.');
   process.exit(0);
 }
 
-console.log('using the access code of the row an earlier run created\n');
+console.log('using the Registration_ID of the row an earlier run created\n');
 
-// The access code must read the entry back.
-const found = await call('lookup', { id: accessCode });
-if (!found.ok) fail(`the access code did not read the entry back: ${found.error}`);
+// The Registration_ID must read the entry back.
+const found = await call('lookup', { id: registrationId });
+if (!found.ok) fail(`the Registration_ID did not read the entry back: ${found.error}`);
 if (found.result.email?.toLowerCase() !== TEST_EMAIL) {
   fail(`the lookup returned a different registration: ${JSON.stringify(found.result)}`);
 }
-console.log('looked up   the access code read the entry back');
+console.log('looked up   the Registration_ID read the entry back');
 
 // And it must be able to cancel it, which is the other write students rely on.
-const cancelled = await call('cancel', { id: accessCode });
+const cancelled = await call('cancel', { id: registrationId });
 if (!cancelled.ok) fail(`the cancellation was refused: ${cancelled.error}`);
-const gone = await call('lookup', { id: accessCode });
+const gone = await call('lookup', { id: registrationId });
 if (gone.ok) fail('the entry is still active after cancelling it');
 
 console.log('cancelled   the entry was cancelled and no longer reads back');

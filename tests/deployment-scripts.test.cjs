@@ -157,14 +157,14 @@ test('the smoke test still writes on a deployment without the status action', as
   // status action. It must still be possible to prove that it writes.
   const { server, url } = await startServer(payload => {
     if (payload.action === 'status') return { ok: false, error: 'Unknown request.' };
-    if (payload.action === 'register') return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+    if (payload.action === 'register') return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     return { ok: false, error: 'Unknown request.' };
   });
   try {
     const { code, output } = await run('scripts/smoke-test.mjs', [url]);
     assert.equal(code, 0, output);
     assert.match(output, /no status action/);
-    assert.match(output, /registered  smoke-test@technoholic\.invalid -> Devibes AI D9/);
+    assert.match(output, /registered  smoke-test@technoholic\.invalid -> T9, Devibes AI D9/);
   } finally {
     server.close();
   }
@@ -175,14 +175,14 @@ test('the smoke test reads back and cancels on a deployment without the status a
   const { server, url } = await startServer(payload => {
     if (payload.action === 'status') return { ok: false, error: 'Unknown request.' };
     if (payload.action === 'lookup') {
-      if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your access code.' };
+      if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your Registration ID.' };
       return { ok: true, result: { email: 'smoke-test@technoholic.invalid' } };
     }
     if (payload.action === 'cancel') { state.cancelled = true; return { ok: true, result: { cancelled: true } }; }
     return { ok: false, error: 'Unknown request.' };
   });
   try {
-    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'a'.repeat(64)]);
+    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'T9']);
     assert.equal(code, 0, output);
     assert.match(output, /looked up/);
     assert.match(output, /cancelled/);
@@ -202,24 +202,24 @@ test('the smoke test refuses a deployment whose status action fails for another 
   }
 });
 
-test('the smoke test does not register a second time when it is given an access code', async () => {
-  // The access code belongs to the row an earlier run created, so the run
+test('the smoke test does not register a second time when it is given a Registration_ID', async () => {
+  // The Registration_ID belongs to the row an earlier run created, so the run
   // that finishes the test must not try to register the same student again.
   const calls = [];
   const state = { cancelled: false };
   const { server, url } = await startServer(payload => {
     calls.push(payload.action);
     if (payload.action === 'status') return { ok: true, result: reachableStatus };
-    if (payload.action === 'register') return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+    if (payload.action === 'register') return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     if (payload.action === 'lookup') {
-      if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your access code.' };
+      if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your Registration ID.' };
       return { ok: true, result: { email: 'smoke-test@technoholic.invalid' } };
     }
     if (payload.action === 'cancel') { state.cancelled = true; return { ok: true, result: { cancelled: true } }; }
     return { ok: false, error: 'Unknown request.' };
   });
   try {
-    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'a'.repeat(64)]);
+    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'T9']);
     assert.equal(code, 0, output);
     assert.equal(calls.filter(action => action === 'register').length, 0, 'no second registration');
     assert.match(output, /looked up/);
@@ -235,14 +235,14 @@ test('the smoke test writes and counts against a working deployment', async () =
     if (payload.action === 'status') return { ok: true, result: { ...reachableStatus, registrations: state.registrations } };
     if (payload.action === 'register') {
       state.registrations += 1;
-      return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+      return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     }
     return { ok: false, error: 'Unknown request.' };
   });
   try {
     const { code, output } = await run('scripts/smoke-test.mjs', [url]);
     assert.equal(code, 0, output);
-    assert.match(output, /registered  smoke-test@technoholic\.invalid -> Devibes AI D9/);
+    assert.match(output, /registered  smoke-test@technoholic\.invalid -> T9, Devibes AI D9/);
     assert.match(output, /the sheet now holds 9 confirmed registrations/);
   } finally {
     server.close();
@@ -254,14 +254,14 @@ test('the smoke test reads back and cancels against a working deployment', async
   const { server, url } = await startServer(payload => {
     if (payload.action === 'status') return { ok: true, result: reachableStatus };
     if (payload.action === 'lookup') {
-      if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your access code.' };
+      if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your Registration ID.' };
       return { ok: true, result: { email: 'smoke-test@technoholic.invalid' } };
     }
     if (payload.action === 'cancel') { state.cancelled = true; return { ok: true, result: { cancelled: true } }; }
     return { ok: false, error: 'Unknown request.' };
   });
   try {
-    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'a'.repeat(64)]);
+    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'T9']);
     assert.equal(code, 0, output);
     assert.match(output, /looked up/);
     assert.match(output, /cancelled/);
@@ -276,13 +276,13 @@ test('the smoke test fails when a cancelled entry still reads back', async () =>
     if (payload.action === 'status') return { ok: true, result: { ...reachableStatus, registrations: state.registrations } };
     if (payload.action === 'register') {
       state.registrations += 1;
-      return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+      return { ok: true, result: { registrationId: 'T9', events: [{ event: 'Devibes AI', id: 'D9' }] } };
     }
     if (payload.action === 'cancel') return { ok: true, result: { cancelled: true } };
     return { ok: true, result: { email: 'smoke-test@technoholic.invalid' } };
   });
   try {
-    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'a'.repeat(64)]);
+    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'T9']);
     assert.equal(code, 1, output);
     assert.match(output, /still active after cancelling/);
   } finally {

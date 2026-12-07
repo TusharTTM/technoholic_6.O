@@ -74,51 +74,63 @@ function setup(backend = {}, options = {}) {
   const send = async text => {
     const state = vm.runInContext('state', context);
     const answer = String(text).toLowerCase();
-    if (state === 'registrationType' && answer !== 'visitor' && answer !== 'competition participant') {
+    // The page opens on the pass radio. Scenario tests that start with a
+    // personal detail answer it implicitly; anything that is a navigation
+    // command is left to the chat itself.
+    const commands = ['visitor', 'competition participant', 'event information', 'main menu', 'start over', 'check my registration'];
+    if (state === 'registrationType' && !commands.includes(answer)) {
       await sendRaw('Competition Participant');
     }
     return sendRaw(text);
   };
   // Tap a quick reply by its position in the row.
   const tap = index => elements['#quick-replies'].children[index].onclick();
-  return { context, elements, calls, transcript, lastSaid, replies, send, tap };
+  return { context, elements, calls, transcript, lastSaid, replies, send, sendRaw, tap };
 }
 
 const registration = (overrides = {}) => ({
   ok: true,
   result: {
-    accessCode: 'a'.repeat(64), status: 'Confirmed', attendingOnly: false,
+    status: 'Confirmed', attendingOnly: false,
     events: [{ event: 'EcoHype', id: 'E7' }], ...overrides,
   },
 });
 
-test('first message and menu follow the organisers\' instructions', async () => {
-  const { transcript, replies } = setup();
+test('the very first thing on screen is the pass radio, above the menu', async () => {
+  const { transcript, replies, context, elements } = setup();
   assert.match(transcript(), /Welcome to TECHNOHOLIC 6\.O! 🎉/);
   assert.match(transcript(), /Sankalp: Recode the Future, Rebuild the Planet 🌍/);
-  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Event Information']);
+  assert.match(transcript(), /How would you like to attend\?/);
+  // One opening bubble, and the radios sit directly under it.
+  assert.equal(elements['#chat-messages'].children.length, 1, 'no welcome bubble stacks above the question');
+  assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant'], 'the radio, not the menu, is shown first');
+  assert.equal(vm.runInContext('state', context), 'registrationType');
+  assert.equal(vm.runInContext("document.querySelector('#quick-replies').attributes.role", context), 'radiogroup');
+  assert.equal(vm.runInContext("document.querySelector('#quick-replies').children[0].attributes.role", context), 'radio');
 });
 
-test('the menu offers registration, event information and the ID lookup, and nothing else', async () => {
-  const { send, replies, transcript } = setup();
-  const menu = Array.from(replies());
-  assert.ok(!menu.some(label => /faq|rules|help/i.test(label)), 'no FAQ or rules option');
-  assert.ok(!menu.some(label => /other college/i.test(label)), 'no Other College option');
-
-  // Asking a question about the rulebooks is not answered any more.
-  await send('how long should the reel be?');
-  assert.match(transcript(), /I don't have confirmed information about that yet/);
+test('event information stays reachable from the opening pass question', async () => {
+  const { send, sendRaw, replies, transcript } = setup();
+  // Typed straight away: no pass type is picked first.
+  await sendRaw('Event Information');
+  assert.match(transcript(), /Which event would you like to know about\?/);
+  assert.deepEqual(Array.from(replies()), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']);
+  await send('EcoHype');
+  assert.match(transcript(), /EcoHype/);
+  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Main menu']);
+  // The menu offers just the two actions, with no FAQ or rules option.
+  await send('Main menu');
+  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Event Information']);
 });
 
 test('registration asks one question at a time and never asks Student or Teacher', async () => {
   const { send, transcript, context, calls, replies } = setup({ register: () => registration({ events: [{ event: 'Devibes AI', id: 'D3' }] }) });
-  await send('Register for the Fest');
-  assert.match(transcript(), /Are you a visitor or a competition participant\?/i);
-  assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant']);
-  assert.equal(vm.runInContext("document.querySelector('#quick-replies').attributes.role", context), 'radiogroup');
-  assert.equal(vm.runInContext("document.querySelector('#quick-replies').children[0].attributes.role", context), 'radio');
   await send('Competition Participant');
-  assert.match(transcript(), /What is your full name\?/);
+  assert.match(transcript(), /Competition participant it is/);
+  assert.match(transcript(), /What is your full name\?/, 'choosing a pass starts the registration');
+  // The event details are still only an answer away, never a question.
+  assert.ok(!/how long should the reel be/i.test(transcript()));
+  assert.doesNotMatch(transcript().toLowerCase(), /student or teacher/);
   await send('Alice Smith');
   assert.match(transcript(), /What is your email address\?/);
   await send('alice@example.com');
@@ -140,9 +152,37 @@ test('registration asks one question at a time and never asks Student or Teacher
   assert.equal(calls.filter(call => call.action === 'register').length, 0);
 });
 
+test('the pass radio comes first: visitor or competition participant before any detail', async () => {
+  const { context, transcript, replies } = setup();
+  // Nothing is tapped: the radio is already the opening question.
+  assert.equal(vm.runInContext('state', context), 'registrationType');
+  assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant']);
+  assert.equal(vm.runInContext("document.querySelector('#quick-replies').attributes.role", context), 'radiogroup');
+  assert.ok(!/full name|email address|select your college/i.test(transcript()), 'no personal detail is asked before the pass');
+});
+
+test('the pass type can be switched from the summary before confirming', async () => {
+  const { send, context, transcript, replies, calls } = setup({ register: () => registration() });
+  await send('Visitor');
+  for (const answer of ['Alice', 'a@b.co', 'R J Thakur Jr College', 'First year', 'Commerce']) await send(answer);
+  assert.equal(vm.runInContext('state', context), 'confirm');
+  assert.match(transcript(), /Registration type[\s\S]*Visitor/);
+
+  // Edit details now offers the pass type, and choosing it re-opens the radio.
+  await send('Edit details');
+  assert.ok(Array.from(replies()).includes('Pass type'));
+  await send('Pass type');
+  assert.equal(vm.runInContext('state', context), 'registrationType');
+  assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant']);
+  await send('Competition Participant');
+  // Back on the summary, as a participant who still has to pick events.
+  assert.match(transcript(), /Competition participant it is/);
+  assert.equal(vm.runInContext('state', context), 'events');
+  assert.equal(calls.filter(call => call.action === 'register').length, 0, 'nothing saved yet');
+});
+
 test('the college list offers every official name and nothing else', async () => {
   const { send, elements } = setup();
-  await send('Register for the Fest');
   await send('Alice');
   await send('a@b.co');
   const options = elements['#college-select'].children.map(option => option.value);
@@ -165,7 +205,6 @@ test('the college list offers every official name and nothing else', async () =>
 
 test('the dropdown shows the location next to each college', async () => {
   const { send, elements } = setup();
-  await send('Register for the Fest');
   await send('Alice');
   await send('a@b.co');
   const options = elements['#college-select'].children;
@@ -182,7 +221,6 @@ test('an unlisted college is rejected', async () => {
 
 test('several events can be selected at once in one registration', async () => {
   const { send, context, replies, tap } = setup();
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Third year', 'BSc IT']) await send(answer);
   assert.deepEqual(Array.from(replies()), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Done']);
 
@@ -208,7 +246,6 @@ test('several events can be selected at once in one registration', async () => {
 
 test('events can also be typed, and the selection is kept until Done', async () => {
   const { send, context } = setup();
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Third year', 'BSc IT']) await send(answer);
   await send('Devibes AI');
   assert.equal(vm.runInContext('state', context), 'events');
@@ -222,8 +259,7 @@ test('events can also be typed, and the selection is kept until Done', async () 
 });
 
 test('visitors can register for the fest without being shown event or Expo choices', async () => {
-  const { send, context, transcript, replies, calls } = setup({ register: () => ({ ok: true, result: { status: 'Confirmed', attendingOnly: true, attendingId: 'T1', events: [] } }) });
-  await send('Register for the Fest');
+  const { send, context, transcript, replies, calls } = setup({ register: () => ({ ok: true, result: { status: 'Confirmed', registrationId: 'V1', attendingOnly: true, events: [] } }) });
   assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant']);
   await send('Visitor');
   for (const answer of ['Alice', 'a@b.co', 'R J Thakur Jr College', 'First year', 'Commerce']) await send(answer);
@@ -233,13 +269,13 @@ test('visitors can register for the fest without being shown event or Expo choic
   await send('Confirm registration');
   const payload = calls.find(call => call.action === 'register');
   assert.deepEqual(Array.from(payload.data.events), []);
-  assert.match(transcript(), /Your registration ID: T1/);
+  assert.match(transcript(), /Your registration ID: V1/);
+  assert.match(transcript(), /no competition event ID was issued/);
   assert.doesNotMatch(transcript(), /• .*: [DPEH]\d/);
 });
 
 test('Project Expo asks if the participant is the Team Head before collecting team details', async () => {
   const { send, context, transcript, replies } = setup();
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS']) await send(answer);
   await send('Done');
   assert.equal(vm.runInContext('state', context), 'expoAsk');
@@ -266,7 +302,6 @@ test('Project Expo asks if the participant is the Team Head before collecting te
 
 test('only the Team Head is submitted for Project Expo registration', async () => {
   const { send, calls } = setup({ register: () => registration() });
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS']) await send(answer);
   await send('Done');
   await send('Yes');
@@ -282,7 +317,6 @@ test('only the Team Head is submitted for Project Expo registration', async () =
 
 test('a team member gets the Team Head message and cannot submit Project Expo', async () => {
   const { send, context, transcript, calls } = setup({ register: () => registration() });
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS', 'EcoHype']) await send(answer);
   await send('Done');
   await send('Yes');
@@ -297,7 +331,6 @@ test('a team member gets the Team Head message and cannot submit Project Expo', 
 
 test('answering no to Project Expo skips the Team Head question and submits no Expo event', async () => {
   const { send, context, calls } = setup({ register: () => registration() });
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS', 'EcoHype']) await send(answer);
   await send('Done');
   assert.equal(vm.runInContext('state', context), 'expoAsk');
@@ -312,7 +345,6 @@ test('answering no to Project Expo skips the Team Head question and submits no E
 
 test('an answer to the project expo question that is neither yes nor no is refused', async () => {
   const { send, context, transcript, replies } = setup();
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS', 'EcoHype']) await send(answer);
   await send('Done');
   await send('maybe');
@@ -323,7 +355,6 @@ test('an answer to the project expo question that is neither yes nor no is refus
 
 test('a student can join project expo without joining any technoholic event', async () => {
   const { send, context, calls, tap } = setup({ register: () => registration() });
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS']) await send(answer);
   await send('Done');
   assert.equal(vm.runInContext('state', context), 'expoAsk');
@@ -338,7 +369,6 @@ test('a student can join project expo without joining any technoholic event', as
 
 test('Project Expo yes/no questions use radio choices and show no change-event option', async () => {
   const { send, context, replies } = setup();
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS']) await send(answer);
   await send('Done');
   assert.equal(vm.runInContext('state', context), 'expoAsk');
@@ -347,13 +377,12 @@ test('Project Expo yes/no questions use radio choices and show no change-event o
 });
 
 test('the summary is shown and nothing saves until the student confirms', async () => {
-  const { send, transcript, replies, calls, lastSaid } = setup({ register: () => registration() });
-  await send('Register for the Fest');
-  for (const answer of ['Alice Smith', 'alice@example.com', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) await send(answer);
+  const { send, transcript, replies, calls, lastSaid } = setup({ register: () => registration({ registrationId: 'T1' }) });
+  for (const answer of ['Alice Smith', 'alice@example.com', 'DAV College', 'Second year', 'Computer Science', 'EcoHype']) await send(answer);
   await send('Done');
   await send('No');
   assert.match(transcript(), /Please check your details\. Would you like to confirm your registration or edit anything\?/);
-  for (const expected of ['Alice Smith', 'alice@example.com', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) {
+  for (const expected of ['Alice Smith', 'alice@example.com', 'DAV College', 'Second year', 'Computer Science', 'EcoHype']) {
     assert.ok(transcript().includes(expected), expected);
   }
   assert.match(transcript(), /Degree College/, 'the derived college type is shown in the summary');
@@ -364,14 +393,14 @@ test('the summary is shown and nothing saves until the student confirms', async 
   assert.equal(calls.filter(call => call.action === 'register').length, 1);
   assert.match(transcript(), /Your registration for TECHNOHOLIC 6\.O is confirmed! 🎉/);
   assert.match(transcript(), /EcoHype: E7/);
-  assert.doesNotMatch(transcript(), /a{8}/, 'the private access code must never be shown to the student');
-  assert.doesNotMatch(transcript(), /Private access code/i);
+  assert.match(transcript(), /Your registration ID: T1/, 'the participant sees their own Registration_ID');
+  assert.doesNotMatch(transcript(), /no competition event ID was issued/);
+  assert.doesNotMatch(transcript(), /[a-f0-9]{32}/, 'no internal key is ever shown to the student');
   assert.match(transcript(), /contact the TECHNOHOLIC 6\.O organizing team/);
 });
 
 test('details can be corrected before confirming', async () => {
   const { send, context, transcript } = setup();
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
   await send('Done');
   await send('No');
@@ -386,7 +415,6 @@ test('details can be corrected before confirming', async () => {
 
 test('a failed save is never reported as success', async () => {
   const { send, lastSaid } = setup({ register: () => ({ ok: false, error: 'Registration could not be completed. No confirmation was saved for you — please contact the organisers before trying again.' }) });
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
   await send('Done');
   await send('No');
@@ -397,9 +425,10 @@ test('a failed save is never reported as success', async () => {
 });
 
 test('registration lookup is not accessible from the menu', async () => {
-  const { send, calls, replies } = setup();
-  await send('Check my registration');
-  assert.deepEqual(Array.from(replies()), ['Register for the Fest', 'Event Information']);
+  const { sendRaw, calls, replies } = setup();
+  await sendRaw('Check my registration');
+  assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant'], 'the chat is still waiting for a pass type');
+  assert.equal(calls.filter(call => call.action === 'lookup').length, 0);
   assert.equal(calls.filter(call => call.action === 'lookup').length, 0);
 });
 
@@ -423,14 +452,19 @@ test('the Project Expo details come from the official rulebook', async () => {
 });
 
 test('unknown answers get the confirmed-information fallback, never invented facts', async () => {
-  const { send, lastSaid } = setup();
-  await send('xyzzy plugh');
+  const { sendRaw, lastSaid } = setup();
+  // At the opening pass question the chat asks for a pass type...
+  await sendRaw('xyzzy plugh');
+  assert.match(lastSaid(), /Please choose Visitor or Competition Participant\./);
+  // ...and an unknown event name gets the confirmed-information fallback.
+  await sendRaw('Event Information');
+  await sendRaw('xyzzy plugh');
   assert.match(lastSaid(), /I'm sorry, I don't have confirmed information about that yet\. Please contact the TECHNOHOLIC 6\.O organizing team\./);
 });
 
 test('without the sheets backend the bot shows steps but never saves or invents IDs', async () => {
   const { send, context, transcript, elements } = setup({}, { offline: true });
-  await send('Register for the Fest');
+  await send('Competition Participant');
   assert.match(transcript(), /cannot save anything/);
   assert.match(elements['#bot-status'].textContent, /Not connected/);
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
@@ -455,8 +489,7 @@ test('without the sheets backend the event details still show', async () => {
 
 test('the college type is derived from the college that was picked, never asked', async () => {
   const { send, context, calls, transcript } = setup({ register: () => registration() });
-  await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Datta Meghe College Of Engineering', 'Third year', 'CS', 'EcoHype']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'DAV College', 'Third year', 'CS', 'EcoHype']) await send(answer);
   await send('Done');
   await send('No');
   assert.equal(vm.runInContext('data.collegeType', context), 'Degree College');
@@ -468,7 +501,6 @@ test('the college type is derived from the college that was picked, never asked'
 
 test('a junior college from the list records a Junior College type', async () => {
   const { send, context, calls } = setup({ register: () => registration() });
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'St Lawrence High School', 'First year', 'Commerce', 'EcoHype']) await send(answer);
   await send('Done');
   await send('No');
@@ -479,8 +511,7 @@ test('a junior college from the list records a Junior College type', async () =>
 
 test('the college type follows a correction to the college', async () => {
   const { send, context } = setup({ register: () => registration() });
-  await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Third year', 'CS', 'EcoHype']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'DAV College', 'Third year', 'CS', 'EcoHype']) await send(answer);
   await send('Done');
   await send('No');
   assert.equal(vm.runInContext('data.collegeType', context), 'Degree College');
@@ -493,7 +524,6 @@ test('a backend refusal for Project Expo is reported without claiming success', 
   const { send, transcript, calls } = setup({
     register: () => ({ ok: false, error: 'Only the Team Head can register a Project Expo team.' }),
   });
-  await send('Register for the Fest');
   for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Second year', 'CS']) await send(answer);
   await send('Done');
   await send('Yes');
@@ -517,7 +547,6 @@ test('the chat saves through the fallback endpoint when the primary one is unrea
     },
   };
   const { send, transcript } = setup(backend, { fallback: true, deadUrl: 'example.test' });
-  await send('Register for the Fest');
   for (const answer of ['Asha Patil', 'asha@example.com', 'DAV College', 'Second year', 'Computer Science', 'Devibes AI']) await send(answer);
   await send('Done');
   await send('No');
@@ -535,7 +564,6 @@ test('a rejected registration is not retried on the fallback endpoint', async ()
     register: () => ({ ok: false, error: 'Registration could not be completed. No confirmation was saved for you — please contact the organisers before trying again.' }),
   };
   const { send, transcript, calls } = setup(backend, { fallback: true });
-  await send('Register for the Fest');
   for (const answer of ['Alice Smith', 'alice@example.com', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'Devibes AI']) await send(answer);
   await send('Done');
   await send('No');

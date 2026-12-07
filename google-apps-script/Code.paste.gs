@@ -5,7 +5,7 @@ var HEADERS = {};
 HEADERS[REGISTRATION] = [
   'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream',
   'Devibes_AI_ID', 'Prompt4Planet_ID', 'EcoHype_ID', 'Project_Expo_ID',
-  'Attending_Only', 'Registration_Date', 'Registration_Status', 'Last_Updated', 'Attending_Only_ID'
+  'Attending_Only', 'Registration_Date', 'Registration_Status', 'Last_Updated'
 ];
 HEADERS[DEVIBES] = [
   'Event_ID', 'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream',
@@ -25,8 +25,8 @@ ID_PREFIX[DEVIBES] = 'D';
 ID_PREFIX[PROMPT] = 'P';
 ID_PREFIX[ECOHYPE] = 'E';
 ID_PREFIX[EXPO] = 'H';
-var ATTENDING_PREFIX = 'T';
-var ATTENDING_ID_COLUMN = HEADERS[REGISTRATION].length - 1;
+var VISITOR_PREFIX = 'V';
+var PARTICIPANT_PREFIX = 'T';
 var ID_COLUMN = {};
 ID_COLUMN[DEVIBES] = 'H';
 ID_COLUMN[PROMPT] = 'I';
@@ -43,7 +43,6 @@ function cleanEmail(v) {
 }
 function iso(v) { return v instanceof Date ? v.toISOString() : text(v); }
 function sameRow(actual, expected) { return expected.every(function (v, i) { return String(actual[i] == null ? '' : actual[i]) === String(v == null ? '' : v); }); }
-function token() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); }
 var SPREADSHEET_ID = '1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI';
 var _book = null;
 function book() {
@@ -199,20 +198,20 @@ function nextEventId(name, eventRowsForTab) {
   });
   return prefix + (max + 1);
 }
-function nextAttendingId(registrationRows) {
+function nextRegistrationId(registrationRows, prefix) {
   var max = 0;
   registrationRows.forEach(function (r) {
-    var match = text(r[ATTENDING_ID_COLUMN]).toUpperCase().match(/^([A-Z])(\d+)$/);
-    if (match && match[1] === ATTENDING_PREFIX) max = Math.max(max, Number(match[2]));
+    var match = text(r[0]).toUpperCase().match(/^([A-Z])(\d+)$/);
+    if (match && match[1] === prefix) max = Math.max(max, Number(match[2]));
   });
-  return ATTENDING_PREFIX + (max + 1);
+  return prefix + (max + 1);
 }
-function findRegistration(code) {
-  code = text(code);
-  if (!/^[a-f0-9]{64}$/i.test(code)) throw Error('Registration not found. Please check the access code the organisers gave you.');
+function findRegistration(registrationId) {
+  registrationId = text(registrationId).toUpperCase();
+  if (!/^[VT]\d+$/.test(registrationId)) throw Error('Registration not found. Please check your Registration ID.');
   var s = sheet(REGISTRATION);
-  var index = rowIndexFor(s, 1, code);
-  if (index < 0) throw Error('Registration not found. Please check the access code the organisers gave you.');
+  var index = rowIndexFor(s, 1, registrationId);
+  if (index < 0) throw Error('Registration not found. Please check your Registration ID.');
   var row = s.getRange(index, 1, 1, HEADERS[REGISTRATION].length).getValues()[0];
   return { sheet: s, index: index, row: row };
 }
@@ -249,22 +248,21 @@ function register(data) {
   });
   if (already) throw Error('An active registration already exists for this name, email address and college. Please contact the organisers.');
   events.forEach(function (name) { availability(name, all, expoRows); });
-  var accessCode = token();
   var now = new Date().toISOString();
   var ids = {};
   events.forEach(function (name) { ids[name] = nextEventId(name, eventRowsFor(name)); });
-  var attendingId = events.length ? '' : nextAttendingId(all);
+  var registrationId = nextRegistrationId(all, events.length ? PARTICIPANT_PREFIX : VISITOR_PREFIX);
   var registrationRow = [
-    accessCode, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream),
+    registrationId, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream),
     ids[DEVIBES] || '', ids[PROMPT] || '', ids[ECOHYPE] || '', ids[EXPO] || '',
-    events.length ? 'No' : 'Yes', now, 'Confirmed', now, attendingId
+    events.length ? 'No' : 'Yes', now, 'Confirmed', now
   ];
   var eventRowsToWrite = events.filter(function (name) { return name !== EXPO; }).map(function (name) {
-    return [ids[name], accessCode, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream), now, 'Confirmed', now];
+    return [ids[name], registrationId, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream), now, 'Confirmed', now];
   });
   var members = clean.expo ? clean.expo.members : [];
   var expoRow = ids[EXPO] ? [
-    ids[EXPO], accessCode, safe(clean.expo.head), safe(person.email), person.collegeType, safe(person.college), safe(clean.expo.project),
+    ids[EXPO], registrationId, safe(clean.expo.head), safe(person.email), person.collegeType, safe(person.college), safe(clean.expo.project),
     members.length, safe(members[0]), safe(members[1]), safe(members[2]), safe(members[3]), now, 'Confirmed', now
   ] : null;
   var registrationRowIndex = registrationSheet.getLastRow() + 1;
@@ -294,17 +292,17 @@ function register(data) {
     SpreadsheetApp.flush();
   } catch (err) {
     try {
-      if (text(registrationSheet.getRange(registrationRowIndex, 1).getValue()) === accessCode) registrationSheet.getRange(registrationRowIndex, 14).setValue('Incomplete');
+      if (text(registrationSheet.getRange(registrationRowIndex, 1).getValue()) === registrationId) registrationSheet.getRange(registrationRowIndex, 14).setValue('Incomplete');
       events.forEach(function (name) {
         if (name === EXPO) return;
         var target = book().getSheetByName(name);
         if (!target) return;
-        var index = rowIndexFor(target, 2, accessCode);
+        var index = rowIndexFor(target, 2, registrationId);
         if (index > 0) target.getRange(index, statusColumns(name).status).setValue('Incomplete');
       });
       var expoSheetElse = book().getSheetByName(EXPO);
       if (expoRow && expoSheetElse) {
-        var expoIndexElse = rowIndexFor(expoSheetElse, 2, accessCode);
+        var expoIndexElse = rowIndexFor(expoSheetElse, 2, registrationId);
         if (expoIndexElse > 0) expoSheetElse.getRange(expoIndexElse, 14).setValue('Incomplete');
       }
       updateCounts();
@@ -315,13 +313,13 @@ function register(data) {
   }
   return {
     status: 'Confirmed',
+    registrationId: registrationId,
     attendingOnly: events.length === 0,
-    attendingId: attendingId,
     events: events.map(function (name) { return { event: name, id: ids[name] }; })
   };
 }
-function lookup(code) {
-  var found = findRegistration(code);
+function lookup(registrationId) {
+  var found = findRegistration(registrationId);
   var row = found.row;
   var expo = expoFor(text(row[0]));
   return {
@@ -331,8 +329,8 @@ function lookup(code) {
     college: text(row[4]),
     year: text(row[5]),
     stream: text(row[6]),
+    registrationId: text(row[0]),
     attendingOnly: text(row[11]) === 'Yes',
-    attendingId: text(row[ATTENDING_ID_COLUMN]),
     status: text(row[13]),
     events: personEvents(row),
     expo: expo ? {
@@ -342,17 +340,17 @@ function lookup(code) {
     } : null
   };
 }
-function cancel(code) {
-  var found = findRegistration(code);
+function cancel(registrationId) {
+  var found = findRegistration(registrationId);
   if (text(found.row[13]) !== 'Confirmed') throw Error('This registration is not active.');
-  var registrationId = text(found.row[0]);
+  var key = text(found.row[0]);
   var events = personEvents(found.row);
   var now = new Date().toISOString();
   try {
     found.sheet.getRange(found.index, 14, 1, 2).setValues([['Cancelled', now]]);
     events.forEach(function (entry) {
       var target = sheet(entry.event);
-      var index = rowIndexFor(target, 2, registrationId);
+      var index = rowIndexFor(target, 2, key);
       var columns = statusColumns(entry.event);
       if (index > 0) target.getRange(index, columns.status, 1, 2).setValues([['Cancelled', now]]);
       else throw Error('An event entry is missing from the ' + entry.event + ' tab.');
@@ -365,10 +363,10 @@ function cancel(code) {
   }
   return { status: 'Cancelled' };
 }
-function update(code, data) {
-  var found = findRegistration(code);
+function update(registrationId, data) {
+  var found = findRegistration(registrationId);
   if (text(found.row[13]) !== 'Confirmed') throw Error('This registration is not active.');
-  var current = lookup(code);
+  var current = lookup(registrationId);
   var merged = Object.assign({}, {
     name: current.name, email: current.email, collegeType: current.collegeType, college: current.college,
     year: current.year, stream: current.stream
@@ -382,10 +380,10 @@ function update(code, data) {
   var removed = existingEvents.filter(function (name) { return clean.events.indexOf(name) === -1; });
   if (added.length) throw Error('To add ' + added.join(', ') + ', please contact the organisers or register again after cancelling.');
   if (removed.length) throw Error('To remove ' + removed.join(', ') + ', please contact the organisers.');
-  var registrationId = text(found.row[0]);
+  var key = text(found.row[0]);
   var all = rows(found.sheet, HEADERS[REGISTRATION].length);
   if (all.some(function (r) {
-    return text(r[0]) !== registrationId && text(r[13]).toLowerCase() === 'confirmed' &&
+    return text(r[0]) !== key && text(r[13]).toLowerCase() === 'confirmed' &&
       text(r[1]).toLowerCase() === person.name.toLowerCase() &&
       text(r[2]).toLowerCase() === person.email &&
       text(r[4]).toLowerCase() === person.college.toLowerCase();
@@ -396,7 +394,7 @@ function update(code, data) {
   row[4] = safe(person.college); row[5] = safe(person.year); row[6] = safe(person.stream); row[14] = now;
   var eventUpdates = clean.events.filter(function (name) { return name !== EXPO; }).map(function (name) {
     var target = sheet(name);
-    var index = rowIndexFor(target, 2, registrationId);
+    var index = rowIndexFor(target, 2, key);
     if (index < 0) throw Error('An event entry is missing from the ' + name + ' tab. Please contact the organisers.');
     var values = target.getRange(index, 1, 1, HEADERS[name].length).getValues()[0];
     values[2] = safe(person.name); values[3] = safe(person.email); values[4] = person.collegeType;
@@ -406,7 +404,7 @@ function update(code, data) {
   });
   var expoUpdate = null;
   if (clean.expo) {
-    var expo = expoFor(registrationId);
+    var expo = expoFor(key);
     if (!expo) throw Error('Your Project Expo team record is missing. Please contact the organisers.');
     var values = expo.row.slice();
     var members = clean.expo.members;
@@ -433,7 +431,7 @@ function update(code, data) {
     } catch (ignored) {                                 }
     throw Error('Update could not be verified. Please contact the organisers.');
   }
-  return lookup(code);
+  return lookup(registrationId);
 }
 function accountEmail() {
   try { return text(Session.getEffectiveUser().getEmail()); } catch (e) { return ''; }
