@@ -152,6 +152,43 @@ test('the smoke test fails a deployment that refuses the registration', async ()
   }
 });
 
+test('the smoke test still writes, reads back and cancels on a deployment without the status action', async () => {
+  // The deployment that is live right now runs the older code, which has no
+  // status action. It must still be possible to prove that it writes.
+  const state = { cancelled: false };
+  const { server, url } = await startServer(payload => {
+    if (payload.action === 'status') return { ok: false, error: 'Unknown request.' };
+    if (payload.action === 'register') return { ok: true, result: { events: [{ event: 'Devibes AI', id: 'D9' }] } };
+    if (payload.action === 'lookup') {
+      if (state.cancelled) return { ok: false, error: 'Registration not found. Please check your access code.' };
+      return { ok: true, result: { email: 'smoke-test@technoholic.invalid' } };
+    }
+    if (payload.action === 'cancel') { state.cancelled = true; return { ok: true, result: { cancelled: true } }; }
+    return { ok: false, error: 'Unknown request.' };
+  });
+  try {
+    const { code, output } = await run('scripts/smoke-test.mjs', [url, 'a'.repeat(64)]);
+    assert.equal(code, 0, output);
+    assert.match(output, /no status action/);
+    assert.match(output, /registered  smoke-test@technoholic\.invalid -> Devibes AI D9/);
+    assert.match(output, /looked up/);
+    assert.match(output, /cancelled/);
+  } finally {
+    server.close();
+  }
+});
+
+test('the smoke test refuses a deployment whose status action fails for another reason', async () => {
+  const { server, url } = await startServer(() => ({ ok: false, error: 'Something went wrong.' }));
+  try {
+    const { code, output } = await run('scripts/smoke-test.mjs', [url]);
+    assert.equal(code, 1, output);
+    assert.match(output, /the status action did not answer/);
+  } finally {
+    server.close();
+  }
+});
+
 test('the smoke test writes, reads back and cancels against a working deployment', async () => {
   const state = { registrations: 8, cancelled: false };
   const { server, url } = await startServer(payload => {

@@ -1,0 +1,61 @@
+# Checks a registration deployment from inside GitHub.
+#
+# The site has to be pointed at a deployment that reads the organisers'
+# database and can also write to it. Both checks run here, because the
+# Apps Script host is only reachable from a network that can reach
+# script.google.com.
+#
+# This workflow never runs on its own: it is started by hand, with the
+# /exec URL of the deployment to check.
+name: Verify a registration deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      exec-url:
+        description: 'The /exec URL of the deployment to check'
+        required: true
+        type: string
+      access-code:
+        description: 'Access code of the test row, to finish the lookup and cancel steps'
+        required: false
+        type: string
+      event:
+        description: 'Event to register the test student for'
+        required: false
+        default: 'Devibes AI'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm ci
+
+      # Read-only: which database does this deployment talk to, and as which
+      # Google account? A deployment that runs as an anonymous visitor answers
+      # but cannot read anything, and this is what shows that.
+      - name: Check the database the deployment uses
+        run: node scripts/check-deployment.mjs "${{ inputs.exec-url }}"
+
+      # Writes one clearly-marked test row, then reads it back and cancels it.
+      # Run it once without the access code to create the row, read the code
+      # from column A of the Registration tab, and run it again with the code.
+      - name: Smoke test the deployment
+        env:
+          SMOKE_TEST_EVENT: ${{ inputs.event }}
+        run: |
+          if [ -n "${{ inputs.access-code }}" ]; then
+            node scripts/smoke-test.mjs "${{ inputs.exec-url }}" "${{ inputs.access-code }}"
+          else
+            node scripts/smoke-test.mjs "${{ inputs.exec-url }}"
+          fi
