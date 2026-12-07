@@ -16,6 +16,7 @@ jobs:
           set -u
           OLD='https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec'
           NEW='https://script.google.com/macros/s/AKfycbwQderbimMOEMdGaIiRdIIH4pIrPTFSbD2T7UEE_UteLFhlsfy55efz6fKSIMRGF_lU/exec'
+          {
           for label in OLD NEW; do
             if [ "$label" = OLD ]; then url="$OLD"; else url="$NEW"; fi
             echo "===== $label ====="
@@ -27,3 +28,9 @@ jobs:
               --data '{"action":"status"}' "$url" || echo "[POST transport failed]"
             echo
           done
+          } > diagnostics.txt 2>&1 || true
+          cat diagnostics.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics
+          path: diagnostics.txt
