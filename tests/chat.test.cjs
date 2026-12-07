@@ -342,3 +342,19 @@ test('the college type follows a correction to the college', async () => {
   assert.equal(vm.runInContext('data.college', context), 'St Lawrence High School');
   assert.equal(vm.runInContext('data.collegeType', context), 'Junior College');
 });
+
+test('an unlisted college against an API that still asks for a type explains itself', async () => {
+  // The running deployment still carries the older code that demands a degree
+  // or junior college type. That must not read as a generic failure.
+  const { send, transcript, calls } = setup({
+    register: () => ({ ok: false, error: 'Please choose Degree College or Junior College.' }),
+  });
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Vivekanand College, Chembur', 'Second year', 'CS', 'EcoHype']) await send(answer);
+  await send('Confirm registration');
+  assert.match(transcript(), /Nothing was saved/);
+  assert.match(transcript(), /not on the official list/);
+  assert.match(transcript(), /contact the TECHNOHOLIC 6\.O organizing team/i);
+  assert.doesNotMatch(transcript(), /confirmed! 🎉/);
+  assert.equal(calls.filter(call => call.action === 'register').length, 1);
+});
