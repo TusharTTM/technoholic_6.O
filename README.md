@@ -44,9 +44,9 @@ to each name. The college type is **derived from the list**, never asked for. A
 student must select a college from the list; there is no free-text or Other College option.
 An active registration with the same name, email address and college cannot be submitted twice, even for different events.
 
-Registration starts with **Visitor** or **Competition Participant** radio choices.
-Visitors provide their details and register as fest attendees; they are not shown
-competition or Project Expo questions. Competition participants select one or more
+Registration starts with **Visitor** or **Competition Participant** radio choices,
+before any personal detail is asked. Visitors provide their details and register as
+fest attendees; they are not shown competition or Project Expo questions. Competition participants select one or more
 of **Devibes AI**, **Prompt4Planet** and **EcoHype** and finish the selection with
 `Done` — there is no “No Event” option.
 

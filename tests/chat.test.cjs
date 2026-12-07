@@ -115,6 +115,7 @@ test('registration asks one question at a time and never asks Student or Teacher
   await send('Register for the Fest');
   assert.match(transcript(), /Are you a visitor or a competition participant\?/i);
   assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant']);
+  assert.ok(!/What is your full name\?/.test(transcript()), 'the pass type is asked before any detail');
   assert.equal(vm.runInContext("document.querySelector('#quick-replies').attributes.role", context), 'radiogroup');
   assert.equal(vm.runInContext("document.querySelector('#quick-replies').children[0].attributes.role", context), 'radio');
   await send('Competition Participant');
@@ -138,6 +139,41 @@ test('registration asks one question at a time and never asks Student or Teacher
   assert.doesNotMatch(all, /student or teacher|are you a student|are you a teacher/);
   // nothing is written to the backend before confirmation
   assert.equal(calls.filter(call => call.action === 'register').length, 0);
+});
+
+test('the pass radio comes first: visitor or competition participant before any detail', async () => {
+  const { send, context, transcript, replies } = setup();
+  await send('Register for the Fest');
+  // The intr+o mentions the pass, and the radio group is the first question.
+  assert.match(transcript(), /First, choose the kind of pass you want/);
+  assert.equal(vm.runInContext('state', context), 'registrationType');
+  assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant']);
+  assert.equal(vm.runInContext("document.querySelector('#quick-replies').attributes.role", context), 'radiogroup');
+  assert.ok(!/full name|email address|select your college/i.test(transcript()), 'no personal detail is asked before the pass');
+  await send('Visitor');
+  assert.match(transcript(), /Visitor pass it is/);
+  assert.match(transcript(), /What is your full name\?/);
+});
+
+test('the pass type can be switched from the summary before confirming', async () => {
+  const { send, context, transcript, replies, calls } = setup({ register: () => registration() });
+  await send('Register for the Fest');
+  await send('Visitor');
+  for (const answer of ['Alice', 'a@b.co', 'R J Thakur Jr College', 'First year', 'Commerce']) await send(answer);
+  assert.equal(vm.runInContext('state', context), 'confirm');
+  assert.match(transcript(), /Registration type[\s\S]*Visitor/);
+
+  // Edit details now offers the pass type, and choosing it re-opens the radio.
+  await send('Edit details');
+  assert.ok(Array.from(replies()).includes('Pass type'));
+  await send('Pass type');
+  assert.equal(vm.runInContext('state', context), 'registrationType');
+  assert.deepEqual(Array.from(replies()), ['Visitor', 'Competition Participant']);
+  await send('Competition Participant');
+  // Back on the summary, as a participant who still has to pick events.
+  assert.match(transcript(), /Competition participant it is/);
+  assert.equal(vm.runInContext('state', context), 'events');
+  assert.equal(calls.filter(call => call.action === 'register').length, 0, 'nothing saved yet');
 });
 
 test('the college list offers every official name and nothing else', async () => {

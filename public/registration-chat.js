@@ -245,9 +245,11 @@ function nextMissing() {
   return fields.find(key => !data[key]);
 }
 function askNext() {
+  // The very first question of a registration is the kind of pass the student
+  // wants: a visitor pass or a competition participant pass.
+  if (!data.registrationType) return askRegistrationType();
   const missing = nextMissing();
   if (!missing) {
-    if (!data.registrationType) return askRegistrationType();
     if (data.registrationType === 'Visitor') return showSummary();
     if (!Array.isArray(data.events)) return askEvents();
     if (data.expoParticipating === null || data.expoParticipating === undefined) return askExpoParticipation();
@@ -282,17 +284,23 @@ function askRegistrationType() {
 }
 function chooseRegistrationType(type) {
   data.registrationType = type;
+  say(type === 'Visitor'
+    ? 'Visitor pass it is. You are attending the fest; no competition event is needed.'
+    : 'Competition participant it is. You will be able to pick your events after your details.');
   if (type === 'Visitor') {
     data.events = [];
     data.attendOnly = true;
     data.expoParticipating = false;
     data.isTeamHead = false;
-    return askNext();
+  } else {
+    data.events = null;
+    data.attendOnly = false;
+    data.expoParticipating = null;
+    data.isTeamHead = null;
   }
-  data.events = null;
-  data.attendOnly = false;
-  data.expoParticipating = null;
-  data.isTeamHead = null;
+  // askNext() picks up from wherever the registration now stands: a visitor
+  // whose details are complete goes straight to the summary, a participant is
+  // asked for their events, and a new registration starts with the full name.
   return askNext();
 }
 
@@ -584,7 +592,7 @@ function startRegistration() {
   data = { registrationType: null, events: null, attendOnly: false, expo: null, expoParticipating: null, isTeamHead: null };
   hideCollegePicker();
   if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
-  say("Let's collect your details. You can also send several at once, like name: ...; email: ...");
+  say("First, choose the kind of pass you want. You can also send several details at once, like name: ...; email: ...");
   askRegistrationType();
 }
 
@@ -694,7 +702,7 @@ async function handle(raw) {
       const lower = value.toLowerCase();
       if (lower === 'edit details') {
         say('Which detail would you like to change? Type it as "field: value", for example "year: Second year" or "year: Second year". You can also type "events: EcoHype" to change your events.');
-        buttons(['Name', 'Email', 'College', 'Class / year', 'Department / stream', 'Events', 'Project Expo', 'Back to summary']);
+        buttons(['Pass type', 'Name', 'Email', 'College', 'Class / year', 'Department / stream', 'Events', 'Project Expo', 'Back to summary']);
         state = 'editPick';
         return;
       }
@@ -727,9 +735,10 @@ async function handle(raw) {
     if (state === 'editPick') {
       const lower = value.toLowerCase();
       if (lower === 'back to summary' || lower === 'main menu') return showSummary();
-      const keys = { name: 'name', email: 'email', college: 'college', 'class / year': 'year', 'class/year': 'year', year: 'year', 'department / stream': 'stream', stream: 'stream', events: 'events', 'project expo': 'expo' };
+      const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', college: 'college', 'class / year': 'year', 'class/year': 'year', year: 'year', 'department / stream': 'stream', stream: 'stream', events: 'events', 'project expo': 'expo' };
       const key = keys[lower];
       if (!key) { say('Please choose one of the listed details, or type a correction like "year: Second year".'); return; }
+      if (key === 'registrationType') return askRegistrationType();
       if (key === 'expo') {
         if (!data.expoParticipating) { say('You are not participating in project expo. Choose Events to change your selection.'); buttons(['Back to summary']); return; }
         return askExpoHead();
