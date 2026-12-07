@@ -74,8 +74,8 @@ const confirmed = (events = [{ event: 'EcoHype', id: 'E7' }]) => ({
 
 async function participantToEvents(chat, name = 'Alice Smith', email = 'alice@example.com') {
   await chat.send('Competition Participant');
-  await chat.send(name);
   await chat.send(email);
+  await chat.send(name);
   await chat.send('Royal College of Science & Commerce');
 }
 
@@ -93,16 +93,17 @@ test('opening starts with Visitor/Competition Participant radios; exact particip
   assert.equal(vm.runInContext('state', chat.context), 'registrationType');
   await chat.send('Competition Participant');
   assert.match(chat.transcript(), /Competition Participant - You can select your events after completing your registration details\./);
-  assert.match(chat.transcript(), /What is your full name\?/);
+  assert.match(chat.transcript(), /What is your email address\?/);
+  assert.equal(vm.runInContext('state', chat.context), 'participantEmail');
 });
 
 test('registration requests only name, email, and college; it never asks class or department', async () => {
   const chat = setup();
   await chat.send('Competition Participant');
-  assert.match(chat.transcript(), /What is your full name\?/);
-  await chat.send('Alice Smith');
   assert.match(chat.transcript(), /What is your email address\?/);
   await chat.send('alice@example.com');
+  assert.match(chat.transcript(), /What is your full name\?/);
+  await chat.send('Alice Smith');
   assert.match(chat.transcript(), /select your college/i);
   await chat.send('Royal College of Science & Commerce');
   assert.match(chat.transcript(), /Which events would you like to participate in\?/);
@@ -114,13 +115,76 @@ test('registration requests only name, email, and college; it never asks class o
 test('the college chooser retains its official list', async () => {
   const chat = setup();
   await chat.send('Competition Participant');
-  await chat.send('Alice');
   await chat.send('a@b.co');
+  await chat.send('Alice');
   const colleges = chat.elements['#college-select'].children.map(option => option.value);
-  assert.equal(colleges.length, 51);
+  assert.equal(colleges.length, 52);
   assert.ok(colleges.includes('Royal College of Science & Commerce'));
   assert.ok(colleges.includes('St Lawrence High School'));
-  assert.ok(!colleges.some(name => /other college/i.test(name)));
+  assert.ok(colleges.includes('Other College'));
+});
+
+test('Other College opens a text prompt and stores the typed college as Other College', async () => {
+  const chat = setup();
+  await chat.send('Competition Participant');
+  await chat.send('alice@example.com');
+  await chat.send('Alice Smith');
+  await chat.send('Other College');
+  assert.equal(vm.runInContext('state', chat.context), 'collegeOther');
+  assert.match(chat.transcript(), /Please type your college name/);
+  await chat.send('Independent University');
+  assert.equal(vm.runInContext('data.college', chat.context), 'Independent University');
+  assert.equal(vm.runInContext('data.collegeType', chat.context), 'Other College');
+  assert.equal(vm.runInContext('state', chat.context), 'events');
+});
+
+test('unregistered participant email continues the new registration flow', async () => {
+  const chat = setup({ lookupEmail: () => ({ ok: true, result: { registrations: [] } }) });
+  await chat.send('Competition Participant');
+  await chat.send('new@example.com');
+  assert.match(chat.transcript(), /What is your full name\?/);
+  assert.equal(vm.runInContext('data.email', chat.context), 'new@example.com');
+  assert.equal(chat.calls.find(call => call.action === 'lookupEmail').email, 'new@example.com');
+});
+
+test('an active email match offers update and Yes saves edits through the update API', async () => {
+  const existing = {
+    registrationId: 'T9', name: 'Alice Smith', email: 'alice@example.com',
+    collegeType: 'Degree College', college: 'Royal College of Science & Commerce',
+    attendingOnly: false, events: [{ event: 'EcoHype', id: 'E9' }], expo: null,
+  };
+  const chat = setup({
+    lookupEmail: () => ({ ok: true, result: { registrations: [{ registrationId: 'T9', events: [{ event: 'EcoHype', id: 'E9' }] }] } }),
+    lookup: () => ({ ok: true, result: existing }),
+    update: payload => ({ ok: true, result: { registrationId: payload.id } }),
+  });
+  await chat.send('Competition Participant');
+  await chat.send('alice@example.com');
+  assert.match(chat.transcript(), /You have already registered for this competition\. Would you like to update any of your details\?/);
+  assert.deepEqual(Array.from(chat.replies()), ['Yes', 'No']);
+  await chat.tap(0);
+  assert.equal(vm.runInContext('state', chat.context), 'confirm');
+  assert.ok(chat.replies().includes('Save updated details'));
+  await chat.tap(1);
+  await chat.tap(0);
+  await chat.send('Alice Smith Updated');
+  await chat.tap(0);
+  const update = chat.calls.find(call => call.action === 'update');
+  assert.equal(update.id, 'T9');
+  assert.equal(update.data.name, 'Alice Smith Updated');
+  assert.match(chat.transcript(), /details have been updated successfully/);
+});
+
+test('an active email match with No continues the new registration flow', async () => {
+  const chat = setup({
+    lookupEmail: () => ({ ok: true, result: { registrations: [{ registrationId: 'T9', name: 'Alice', email: 'alice@example.com', events: [] }] } }),
+  });
+  await chat.send('Competition Participant');
+  await chat.send('alice@example.com');
+  await chat.tap(1);
+  assert.match(chat.transcript(), /What is your full name\?/);
+  assert.equal(vm.runInContext('data.email', chat.context), 'alice@example.com');
+  assert.equal(vm.runInContext('data.updateId', chat.context), null);
 });
 
 test('event buttons multi-select four events including Project Expo', async () => {
@@ -225,12 +289,18 @@ test('invalid lookup email is rejected and the email prompt remains available', 
   assert.equal(vm.runInContext('state', chat.context), 'lookupEmail');
 });
 
-test('event information includes Project Expo', async () => {
-  const chat = setup();
-  await chat.send('Event Information');
-  assert.deepEqual(Array.from(chat.replies()), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']);
-  await chat.send('Project Expo');
-  assert.match(chat.transcript(), /Project Expo/);
+test('event information lists all four events and does not disclose their rules', async () => {
+  const names = ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo'];
+  const menu = setup();
+  await menu.send('Event Information');
+  assert.deepEqual(Array.from(menu.replies()), names);
+  for (const name of names) {
+    const chat = setup();
+    await chat.send('Event Information');
+    await chat.send(name);
+    assert.match(chat.transcript(), new RegExp(name + ': The rules for the four events will be disclosed soon\\.'));
+    assert.doesNotMatch(chat.transcript(), /3 Minute Presentation|PPT presentation mandatory|SANKALP theme|Vibe Coding Competition/);
+  }
 });
 
 test('a backend refusal never claims registration succeeded', async () => {

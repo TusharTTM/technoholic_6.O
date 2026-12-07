@@ -40,13 +40,6 @@ const TECH_EVENTS = ['Devibes AI', 'Prompt4Planet', 'EcoHype', EXPO_EVENT];
 const EVENT_LIST = TECH_EVENTS.slice();
 const MAIN_MENU = ['Register for the Fest', 'Event Information', 'Check Registration IDs'];
 const UNKNOWN = "I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.";
-const WELCOME = [
-  'Welcome to TECHNOHOLIC 6.O! 🎉',
-  'Sankalp: Recode the Future, Rebuild the Planet 🌍',
-  "Let's get you registered for TECHNOHOLIC 6.O.",
-  'How can I help you today?',
-].join('\n');
-
 const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), secondaryQuick = document.querySelector('#secondary-replies');
 const collegeSelect = document.querySelector('#college-select');
 let state, data, events = [], busy = false;
@@ -191,7 +184,9 @@ function showReview() {
   bubble.appendChild(list);
   const hint = document.createElement('p');
   hint.className = 'review-hint';
-  hint.textContent = 'To change something, type a correction such as "email: you@example.com", or choose Edit details. Nothing is saved until you confirm.';
+  hint.textContent = data.updateId
+    ? 'To change your name, email address, or college, type a correction such as "email: you@example.com", or choose Edit details. You can also update your Project Expo project name if applicable. Existing event choices stay unchanged. Nothing is updated until you confirm.'
+    : 'To change something, type a correction such as "email: you@example.com", or choose Edit details. Nothing is saved until you confirm.';
   bubble.appendChild(hint);
   row.appendChild(bubble);
   messages.appendChild(row);
@@ -213,6 +208,10 @@ function showCollegePicker(options) {
     option.textContent = college && collegeData && collegeData.label ? collegeData.label(college) : name;
     collegeSelect.appendChild(option);
   });
+  const otherOption = document.createElement('option');
+  otherOption.value = OTHER_COLLEGE_TYPE;
+  otherOption.textContent = collegeData && collegeData.otherLabel ? collegeData.otherLabel : OTHER_COLLEGE_TYPE;
+  collegeSelect.appendChild(otherOption);
   hideTypingBox();
   collegeSelect.hidden = false;
   collegeSelect.disabled = false;
@@ -275,23 +274,7 @@ function registrationLookupMessage(result) {
 
 function ruleEvent(name) { return rulebook ? rulebook.find(String(name)) : null; }
 function eventDetails(name) {
-  const ruled = ruleEvent(name);
-  const official = events.find(entry => entry.name === name);
-  const lines = [ruled ? name + ' — ' + ruled.rulesTitle : name];
-  if (official) {
-    lines.push('Status: ' + (official.status || 'not provided'));
-    lines.push('Registration deadline: ' + (official.deadline || 'not provided'));
-    if (official.description) lines.push('About: ' + official.description);
-    if (official.date) lines.push('Date: ' + official.date);
-    if (official.time) lines.push('Time: ' + official.time);
-    if (official.venue) lines.push('Venue: ' + official.venue);
-    if (official.eligibility) lines.push('Eligibility: ' + official.eligibility);
-  }
-  if (ruled) {
-    lines.push('', ruled.summary);
-    ruled.meta.forEach(meta => lines.push(meta.label + ': ' + meta.value));
-  }
-  return lines.join('\n');
+  return name + ': The rules for the four events will be disclosed soon.';
 }
 function askEvent() {
   state = 'info';
@@ -386,10 +369,61 @@ function chooseRegistrationType(type) {
     data.warnedOffline = true;
     say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
   }
-  // askNext() picks up from wherever the registration now stands: a visitor
-  // whose details are complete goes straight to the summary, a participant is
-  // asked for their events, and a new registration starts with the full name.
+  // Participants identify an existing active registration by email before any
+  // other registration details are requested.
+  if (type === 'Competition Participant') return askParticipantEmail();
   return askNext();
+}
+
+function askParticipantEmail() {
+  state = 'participantEmail';
+  say('What is your email address?');
+  buttons([]);
+  showTypingBox();
+}
+function continueAsNewRegistration() {
+  data.updateId = null;
+  data.existingRegistrations = null;
+  data.events = null;
+  data.attendOnly = false;
+  return askNext();
+}
+async function loadUpdateRecord(record) {
+  if (!url) throw Error(NOT_CONNECTED);
+  busy = true;
+  const waiting = pending('Loading your active registration — please wait a moment.');
+  buttons([]);
+  let details;
+  try { details = await request({ action: 'lookup', id: record.registrationId }); }
+  catch (error) { waiting.remove(); busy = false; throw error; }
+  busy = false;
+  waiting.remove();
+  return beginUpdate(details);
+}
+function beginUpdate(record) {
+  data.updateId = record.registrationId;
+  data.name = record.name;
+  data.email = record.email;
+  data.college = record.college;
+  data.collegeType = record.collegeType;
+  data.events = (record.events || []).map(entry => entry.event);
+  data.attendOnly = Boolean(record.attendingOnly);
+  data.expoParticipating = data.events.indexOf(EXPO_EVENT) !== -1;
+  data.isTeamHead = data.expoParticipating;
+  data.expo = record.expo ? {
+    head: record.expo.head,
+    project: record.expo.project,
+    size: record.expo.members.length,
+    members: record.expo.members.slice(),
+  } : null;
+  say('Your active registration ' + record.registrationId + ' is ready to update. Review your details and choose Edit details.');
+  showSummary();
+}
+function offerExistingRegistration(records) {
+  data.existingRegistrations = records;
+  state = 'existingRegistrationDecision';
+  say('You have already registered for this competition. Would you like to update any of your details?');
+  buttons(['Yes', 'No']);
 }
 
 /* ---------------------------------------------------------------- the events */
@@ -484,7 +518,7 @@ function showSummary() {
   state = 'confirm';
   hideCollegePicker();
   showReview();
-  buttons(['Confirm registration', 'Edit details', 'Start over']);
+  buttons([data.updateId ? 'Save updated details' : 'Confirm registration', 'Edit details', 'Start over']);
 }
 
 /* ---------------------------------------------------------------- validation */
@@ -537,6 +571,7 @@ function applyPairs(message) {
   try {
     parsed.forEach(([key, value]) => {
       if (key === 'events') {
+        if (data.updateId) throw Error('Event selections cannot be changed in this update. Please contact the TECHNOHOLIC 6.O organizing team for event changes.');
         const parsed = parseEvents(value);
         data.events = parsed.events;
         data.attendOnly = !parsed.events.length;
@@ -549,8 +584,7 @@ function applyPairs(message) {
         data.expo.project = validate('name', value);
       } else if (key === 'college') {
         const matched = collegeData ? collegeData.match(value) : null;
-        if (!matched) throw Error('Please select a college from the list.');
-        data.college = validate('college', matched.name);
+        data.college = validate('college', matched ? matched.name : value);
         data.collegeType = collegeTypeOf(data.college);
       } else {
         data[key] = validate(key, value);
@@ -655,6 +689,9 @@ function confirmation(result) {
   lines.push('', 'We look forward to seeing you at TECHNOHOLIC 6.O! 🌍');
   return lines.join('\n');
 }
+function updateConfirmation(result) {
+  return 'Your registration details have been updated successfully. Your registration ID remains ' + (result.registrationId || data.updateId) + '.';
+}
 /* ------------------------------------------------------------- registration */
 
 function startRegistration() {
@@ -684,6 +721,45 @@ async function handle(raw) {
   buttons([]);
   try {
     if (value.toLowerCase() === 'start over') { reset(); return; }
+
+    if (state === 'participantEmail') {
+      const email = validate('email', value);
+      data.email = email;
+      if (!url) return askNext();
+      busy = true;
+      const waiting = pending('Checking for an active registration — please wait a moment.');
+      buttons([]);
+      let result;
+      try { result = await request({ action: 'lookupEmail', email }); }
+      catch (error) { waiting.remove(); busy = false; throw error; }
+      busy = false;
+      const records = result && Array.isArray(result.registrations) ? result.registrations : [];
+      waiting.remove();
+      if (records.length) return offerExistingRegistration(records);
+      return continueAsNewRegistration();
+    }
+
+    if (state === 'existingRegistrationDecision') {
+      const lower = value.toLowerCase();
+      if (lower === 'no' || lower === 'n') return continueAsNewRegistration();
+      if (lower === 'yes' || lower === 'y') {
+        const records = data.existingRegistrations || [];
+        if (records.length === 1) return loadUpdateRecord(records[0]);
+        state = 'chooseUpdateRegistration';
+        say('This email has more than one active registration. Choose the registration you want to update.');
+        buttons(records.map(record => ({ text: 'Registration ' + record.registrationId, value: record.registrationId })));
+        return;
+      }
+      say('Please choose Yes to update an existing registration, or No to continue as before.');
+      buttons(['Yes', 'No']);
+      return;
+    }
+
+    if (state === 'chooseUpdateRegistration') {
+      const record = (data.existingRegistrations || []).find(item => item.registrationId.toLowerCase() === value.toLowerCase());
+      if (!record) throw Error('Please choose one of the registrations shown.');
+      return loadUpdateRecord(record);
+    }
 
     if (state === 'lookupEmail') {
       const email = validate('email', value);
@@ -793,12 +869,33 @@ async function handle(raw) {
     if (state === 'confirm') {
       const lower = value.toLowerCase();
       if (lower === 'edit details') {
-        say('Which detail would you like to change? Type it as "field: value", for example "email: you@example.com". You can also type "events: EcoHype" to change your selection.');
-        buttons(['Pass type', 'Name', 'Email', 'College', 'Events', 'Project Expo', 'Back to summary']);
+        say(data.updateId
+          ? 'Which detail would you like to change? For an update, you can edit your name, email address, or college. Event selections cannot be changed here.'
+          : 'Which detail would you like to change? Type it as "field: value", for example "email: you@example.com". You can also type "events: EcoHype" to change your selection.');
+        buttons(data.updateId
+          ? ['Name', 'Email', 'College'].concat(data.expoParticipating ? ['Project Expo'] : [], ['Back to summary'])
+          : ['Pass type', 'Name', 'Email', 'College', 'Events', 'Project Expo', 'Back to summary']);
         state = 'editPick';
         return;
       }
-      if (lower === 'confirm registration' || lower === 'confirm') {
+      if (data.updateId && (lower === 'save updated details' || lower === 'confirm')) {
+        if (!url) throw Error(NOT_CONNECTED);
+        busy = true;
+        const waiting = pending('Your details are being updated — please wait a moment.');
+        buttons([]);
+        let result;
+        try {
+          result = await request({ action: 'update', id: data.updateId, data: submitPayload() });
+        } catch (error) {
+          waiting.remove();
+          throw error;
+        }
+        busy = false;
+        waiting.replace(updateConfirmation(result));
+        backToMenu();
+        return;
+      }
+      if (!data.updateId && (lower === 'confirm registration' || lower === 'confirm')) {
         if (!url) {
           say('I can\'t save your registration yet because the registration system is not connected. Nothing has been saved and no ID has been issued. Please contact the TECHNOHOLIC 6.O organizing team, or come back once registration opens.');
           buttons(['Main menu']);
@@ -830,25 +927,50 @@ async function handle(raw) {
         if (data.events && data.events.indexOf(EXPO_EVENT) !== -1 && !expoComplete()) return askExpoHead();
         return showSummary();
       }
-      say('Please confirm your registration, edit your details, or start over. Nothing has been saved yet.');
-      buttons(['Confirm registration', 'Edit details', 'Start over']);
+      say(data.updateId
+        ? 'Please save your updated details, edit them, or start over. Nothing has been updated yet.'
+        : 'Please confirm your registration, edit your details, or start over. Nothing has been saved yet.');
+      buttons([data.updateId ? 'Save updated details' : 'Confirm registration', 'Edit details', 'Start over']);
       return;
     }
 
     if (state === 'editPick') {
       const lower = value.toLowerCase();
       if (lower === 'back to summary' || lower === 'main menu') return showSummary();
-      const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', college: 'college', events: 'events', 'project expo': 'events' };
+      const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', college: 'college', events: 'events', 'project expo': data.updateId ? 'project' : 'events' };
       const key = keys[lower];
-      if (!key) { say('Please choose one of the listed details, or type a correction like "email: you@example.com".'); return; }
+      const updateFieldAllowed = key === 'name' || key === 'email' || key === 'college' || (key === 'project' && data.expoParticipating);
+      if (!key || (data.updateId && !updateFieldAllowed)) {
+        say('Please choose one of the listed details, or type a correction like "email: you@example.com".');
+        return;
+      }
       if (key === 'registrationType') return askRegistrationType();
       if (key === 'events') return askEvents();
+      if (data.updateId && key === 'project') {
+        state = 'updateProject';
+        say('What is the updated Project Expo project name?');
+        buttons([]);
+        showTypingBox();
+        return;
+      }
       data[key] = '';
       return askNext();
     }
 
-    if (state === 'college') {
+      if (state === 'college') {
       return saveCollege(value);
+    }
+
+    if (state === 'updateProject') {
+      data.expo.project = validate('name', value);
+      return showSummary();
+    }
+
+    if (state === 'collegeOther') {
+      data.college = validate('college', value);
+      data.collegeType = OTHER_COLLEGE_TYPE;
+      hideCollegePicker();
+      return askNext();
     }
 
     /* One question at a time: the answer goes to the field currently asked. */
@@ -873,8 +995,17 @@ function collegeTypeOf(name) {
 }
 
 function saveCollege(value) {
+  if (value === OTHER_COLLEGE_TYPE) {
+    state = 'collegeOther';
+    hideCollegePicker();
+    say('Please type your college name.');
+    buttons([]);
+    showTypingBox();
+    input.placeholder = 'Type your college name';
+    return;
+  }
   const matched = collegeData ? collegeData.match(value) : null;
-  if (!matched) throw Error('Please select a college from the list.');
+  if (!matched) throw Error('Please select a college from the list, or choose Other College to type it.');
   const college = matched.name;
   data.college = validate('college', college);
   data.collegeType = collegeTypeOf(data.college);
@@ -883,7 +1014,7 @@ function saveCollege(value) {
 }
 
 function restoreButtons() {
-  if (state === 'confirm') buttons(['Confirm registration', 'Edit details', 'Start over']);
+  if (state === 'confirm') buttons([data.updateId ? 'Save updated details' : 'Confirm registration', 'Edit details', 'Start over']);
   else if (state === 'menu') buttons(menuItems());
   else if (state === 'registrationType') radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
   else if (state === 'events') renderEventChoices();
@@ -891,7 +1022,11 @@ function restoreButtons() {
   else if (state === 'expoSize') { buttons(['1', '2', '3', '4']); showTypingBox(); }
   else if (state === 'editPick') buttons(['Back to summary']);
   else if (state === 'info') { buttons(['Register for the Fest', 'Main menu']); showTypingBox(); }
-  else if (state === 'lookupEmail') showTypingBox();
+  else if (state === 'lookupEmail' || state === 'participantEmail') showTypingBox();
+  else if (state === 'existingRegistrationDecision') buttons(['Yes', 'No']);
+  else if (state === 'chooseUpdateRegistration') {
+    buttons((data.existingRegistrations || []).map(record => ({ text: 'Registration ' + record.registrationId, value: record.registrationId })));
+  }
   else {
     // A detail question (name, email, college, project, member)
     // is answered by typing, so the textbox is the only way in.

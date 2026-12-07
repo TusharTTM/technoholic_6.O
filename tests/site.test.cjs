@@ -19,6 +19,11 @@ test('the site root is the registration bot', () => {
   }
   assert.match(html, /aria-label="Technoholic registration chat"/);
   assert.doesNotMatch(html, /Registration assistant|How would you like to attend TECHNOHOLIC|Choose Visitor or Competition Participant below|class="bot-title"|id="bot-status"|id="reset-chat"|class="chat-top"/);
+  assert.doesNotMatch(html, /h1,\s*h2|h2,\s*h3|^\s*h2\s*\{/m, 'unused heading styles should not remain');
+  assert.match(html, /max-width:\s*1200px/, 'the chat container width should be 20% larger');
+  assert.match(html, /height:\s*528px/, 'the desktop chat box height should be 20% larger');
+  assert.match(html, /height:\s*456px/, 'the tablet chat box height should be 20% larger');
+  assert.match(html, /height:\s*432px/, 'the mobile chat box height should be 20% larger');
 });
 
 test('the chatbot keeps every dependency it loads', () => {
@@ -29,11 +34,12 @@ test('the chatbot keeps every dependency it loads', () => {
     assert.ok(fs.existsSync(file), `${file} is missing`);
   }
   const chat = read('public/registration-chat.js');
+  assert.doesNotMatch(chat, /const WELCOME\s*=/, 'unused welcome text should not remain');
   for (const global of ['TECHNOHOLIC_SHEETS_CONFIG', 'TECHNOHOLIC_EVENT_RULES', 'TECHNOHOLIC_COLLEGES']) {
     assert.match(chat, new RegExp(global), `the chat no longer reads ${global}`);
   }
-  // The rules are out of the chat: it shows the official event details, but it
-  // does not search or quote the rulebooks.
+  // The rules are not disclosed in chat; event questions get a short notice
+  // that the rules will be announced soon.
   assert.doesNotMatch(chat, /TECHNOHOLIC_RULES_SEARCH/, 'the chat must not answer rule questions');
 });
 
