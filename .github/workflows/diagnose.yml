@@ -1,7 +1,8 @@
 name: Diagnose registration deployments
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [arena/1938de50-technoholic-6-o]
 
 permissions:
   contents: read
@@ -11,8 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check both deployments
-        env:
-          NEW_URL: ${{ vars.NEW_URL }}
         run: |
           set -u
           OLD='https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec'
