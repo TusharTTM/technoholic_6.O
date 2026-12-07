@@ -66,8 +66,26 @@ function say(message, outgoing = false) {
   messages.appendChild(row);
   messages.scrollTop = messages.scrollHeight;
 }
+/* The composer textbox exists only when a typed answer is expected. When the
+ * next answer is a button, a radio choice or the college list, typing is not a
+ * valid way in, so the textbox and its send button are taken away. */
+function showTypingBox() {
+  input.hidden = false;
+  input.disabled = false;
+  input.required = true;
+  input.placeholder = 'Type a message';
+  form.className = (form.className || '').replace(/ ?is-choice/g, '').trim();
+}
+function hideTypingBox() {
+  input.hidden = true;
+  input.disabled = true;
+  input.required = false;
+  input.value = '';
+  form.className = ((form.className || '').replace(/ ?is-choice/g, '') + ' is-choice').trim();
+}
 /* A button is either a plain label or an object: {text, selected, onClick}. */
 function buttons(items) {
+  if (items.length) hideTypingBox(); else showTypingBox();
   quick.replaceChildren();
   quick.removeAttribute('role');
   quick.setAttribute('aria-label', 'Suggested replies');
@@ -83,6 +101,7 @@ function buttons(items) {
   });
 }
 function radioChoices(items, label) {
+  hideTypingBox();
   quick.replaceChildren();
   quick.setAttribute('role', 'radiogroup');
   quick.setAttribute('aria-label', label);
@@ -167,9 +186,7 @@ function showCollegePicker(options) {
     option.textContent = college && collegeData && collegeData.label ? collegeData.label(college) : name;
     collegeSelect.appendChild(option);
   });
-  input.hidden = true;
-  input.disabled = true;
-  input.required = false;
+  hideTypingBox();
   collegeSelect.hidden = false;
   collegeSelect.disabled = false;
   collegeSelect.required = true;
@@ -181,11 +198,8 @@ function hideCollegePicker() {
   collegeSelect.hidden = true;
   collegeSelect.disabled = true;
   collegeSelect.required = false;
-  input.hidden = false;
-  input.disabled = false;
-  input.required = true;
-  input.placeholder = 'Type a message';
-  form.className = 'chat-compose';
+  // Keep the "no textbox" class when a choice prompt follows the picker.
+  if ((form.className || '').indexOf('is-choice') === -1) form.className = 'chat-compose';
 }
 
 /* ------------------------------------------------------------------- menus */
@@ -233,6 +247,7 @@ function askEvent() {
   state = 'info';
   say('Which event would you like to know about?');
   buttons(EVENT_LIST);
+  showTypingBox();
 }
 
 /* ---------------------------------------------------------- registration flow */
@@ -260,6 +275,7 @@ function askNext() {
   }
   state = missing;
   hideCollegePicker();
+  showTypingBox();
   const questions = {
     name: 'What is your full name?',
     email: 'What is your email address?',
@@ -268,8 +284,9 @@ function askNext() {
   };
   if (missing === 'college') {
     say('Please select your college from the list below.');
-    showCollegePicker(collegeList.map(college => college.name));
     buttons([]);
+    // The picker is shown last: it is what switches the textbox off.
+    showCollegePicker(collegeList.map(college => college.name));
     return;
   }
   say(questions[missing]);
@@ -401,11 +418,13 @@ function askExpoProject() {
   if (!data.expo || !data.isTeamHead) return askExpoHead();
   say('What is your project name?');
   buttons([]);
+  showTypingBox();
 }
 function askExpoSize() {
   state = 'expoSize';
-  say('How many members are in the team, including the Team Head? The maximum is 4.');
+  say('How many members are in the team, including the Team Head? Choose a number or type it. The maximum is 4.');
   buttons(['1', '2', '3', '4']);
+  showTypingBox();
 }
 function askExpoMembers(count) {
   data.expo.members = data.expo.members.slice(0, count);
@@ -414,6 +433,7 @@ function askExpoMembers(count) {
   state = 'expoMember';
   say('Please enter the name of team member ' + (data.expo.members.length + 1) + '.');
   buttons([]);
+  showTypingBox();
 }
 function showSummary() {
   state = 'confirm';
@@ -818,10 +838,15 @@ function restoreButtons() {
   else if (state === 'events') renderEventChoices();
   else if (state === 'expoAsk') radioChoices(['Yes', 'No'], 'Project Expo participation');
   else if (state === 'expoHeadAsk') radioChoices(['Yes', 'No'], 'Are you the Team Head?');
-  else if (state === 'expoSize') buttons(['1', '2', '3', '4']);
+  else if (state === 'expoSize') { buttons(['1', '2', '3', '4']); showTypingBox(); }
   else if (state === 'editPick') buttons(['Back to summary']);
-  else if (state === 'info') buttons(['Register for the Fest', 'Main menu']);
-  else buttons([]);
+  else if (state === 'info') { buttons(['Register for the Fest', 'Main menu']); showTypingBox(); }
+  else {
+    // A detail question (name, email, college, year, stream, project, member)
+    // is answered by typing, so the textbox is the only way in.
+    buttons([]);
+    showTypingBox();
+  }
 }
 
 /* ------------------------------------------------------------------ wiring */
