@@ -2,13 +2,18 @@
  * TECHNOHOLIC 6.O registration API.
  *
  * Bind this script to the registration spreadsheet and deploy it as a web app
- * (execute as the owner, accessible to anyone). It uses exactly five tabs:
+ * (execute as the owner, accessible to anyone). It uses five registration tabs
+ * plus one optional organiser tab:
  *
  *   1. Registration    one row per person attending, whatever they registered for
  *   2. Devibes AI      one row per Devibes AI entry   (IDs D1, D2, ...)
  *   3. Prompt4Planet   one row per Prompt4Planet entry (IDs P1, P2, ...)
  *   4. EcoHype         one row per EcoHype entry       (IDs E1, E2, ...)
- *   5. Project Expo    one row per Project Expo team   (IDs E1, E2, ...)
+ *   5. Project Expo    one row per Project Expo team   (IDs H1, H2, ...)
+ *   6. Events          optional, organiser-controlled event status and counts
+ *
+ * The database lives in the organisers' Google account (kbp.technoholic@gmail.com)
+ * and is opened by ID, so the same code serves it from that account.
  *
  * There is no general/west-wide registration ID: event IDs are generated here,
  * per event, from that event tab's own counter and never by the chat.
@@ -79,16 +84,24 @@ function token() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getU
 /**
  * The registration spreadsheet.
  *
- * This is the one live registration database. The API opens it by ID, so the
- * same script works from any Google account that can edit it: a script opened
- * from the sheet (Extensions -> Apps Script) and a standalone project
- * (File -> New -> Project) both land on this database. That is what lets the
- * registration move to another Google account without editing the code again.
+ * This is the one live registration database, owned by the organisers' Google
+ * account kbp.technoholic@gmail.com:
+ *
+ *   "Technoholic 6.0 - Registrations"
+ *   1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8
+ *
+ * The API opens it by ID, so the same script works from any Google account that
+ * can edit it: a script opened from the sheet (Extensions -> Apps Script) and a
+ * standalone project (File -> New -> Project) both land on this database. That
+ * is what lets the registration move to another Google account without editing
+ * the code again.
  *
  * It is an identifier, not a credential - access still depends on the account
- * running the deployment being allowed to edit the sheet.
+ * running the deployment being allowed to edit the sheet. The private access
+ * codes in column A of the Registration tab (and column B of the event tabs)
+ * are protected ranges that only the owner account may edit.
  */
-var SPREADSHEET_ID = '13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I';
+var SPREADSHEET_ID = '1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8';
 
 var _book = null;
 
@@ -542,6 +555,34 @@ function update(code, data) {
 
 /* -------------------------------------------------------------- public API */
 
+/** The Google account the script runs as (the owner of the deployment). */
+function accountEmail() {
+  try { return text(Session.getEffectiveUser().getEmail()); } catch (e) { return ''; }
+}
+
+/**
+ * A read-only self-check for organisers.
+ *
+ * It reports which spreadsheet this deployment writes to and which Google
+ * account runs it, so a cutover to another account can be verified with a
+ * single request instead of a guess. It returns no student data and no access
+ * codes - only the database, the account and the event counts.
+ */
+function status() {
+  var b = book();
+  var registrations = rows(sheet(REGISTRATION), HEADERS[REGISTRATION].length);
+  var expo = rows(sheet(EXPO), HEADERS[EXPO].length);
+  var counts = {};
+  EVENT_SHEETS.forEach(function (name) { counts[name] = activeCount(name, registrations, expo); });
+  return {
+    spreadsheetId: text(b.getId()),
+    spreadsheetTitle: text(b.getName()),
+    account: accountEmail(),
+    registrations: registrations.filter(function (r) { return text(r[13]).toLowerCase() === 'confirmed'; }).length,
+    counts: counts
+  };
+}
+
 function publicEvents() {
   var names = EVENT_SHEETS.map(function (name) {
     var e = findEvent(name);
@@ -574,6 +615,7 @@ function doPost(e) {
     else if (payload.action === 'lookup') result = lookup(payload.id);
     else if (payload.action === 'update') result = update(payload.id, payload.data);
     else if (payload.action === 'cancel') result = cancel(payload.id);
+    else if (payload.action === 'status') result = status();
     else throw Error('Unknown request.');
     return json({ ok: true, result: result });
   } catch (err) {
