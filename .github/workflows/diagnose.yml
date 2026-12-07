@@ -3,6 +3,8 @@ name: Diagnose registration deployments
 on:
   push:
     branches: [arena/1938de50-technoholic-6-o]
+    paths-ignore:
+      - 'diagnostics.txt'
 
 permissions:
   contents: write
@@ -24,10 +26,10 @@ jobs:
           for label in OLD NEW; do
             if [ "$label" = OLD ]; then url="$OLD"; else url="$NEW"; fi
             echo "===== $label ====="
-            echo "--- GET ---"
-            curl -sS -m 30 -w '\n[http %{http_code}]\n' "$url" || echo "[GET transport failed]"
-            echo "--- POST status ---"
-            curl -sS -m 30 -w '\n[http %{http_code}]\n' \
+            echo "--- GET (following redirects) ---"
+            curl -sSL -m 40 -w '\n[http %{http_code}]\n' "$url" || echo "[GET transport failed]"
+            echo "--- POST status (following redirects, keeping POST) ---"
+            curl -sSL --post302 -m 40 -w '\n[http %{http_code}]\n' \
               -X POST -H 'Content-Type: application/json' \
               --data '{"action":"status"}' "$url" || echo "[POST transport failed]"
             echo
