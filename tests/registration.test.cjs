@@ -116,7 +116,8 @@ test('Project Expo stores the team in its own tab with an E id', () => {
 
 test('college type, events and team size are validated', () => {
   const { post } = setup();
-  assert.match(post('register', { data: person({ collegeType: 'School', events: ['EcoHype'] }) }).error, /Degree College or Junior College/);
+  assert.match(post('register', { data: person({ collegeType: 'School', events: ['EcoHype'] }) }).error, /pick a college from the list/);
+  assert.equal(post('register', { data: person({ collegeType: 'Other College', events: ['EcoHype'] }) }).ok, true);
   assert.match(post('register', { data: person({ events: ['Rocketry'] }) }).error, /listed event/);
   assert.match(post('register', { data: person({ events: [] , email: 'bad' }) }).error, /valid email/);
   const tooBig = post('register', {
@@ -129,11 +130,12 @@ test('college type, events and team size are validated', () => {
   assert.match(notHead.error, /Team Head/);
 });
 
-test('an unlisted college is accepted exactly as entered', () => {
+test('an unlisted college is accepted exactly as entered and typed as Other College', () => {
   const { post, sheets } = setup();
-  const result = post('register', { data: person({ college: 'Some Other College, Thane', events: ['EcoHype'] }) });
+  const result = post('register', { data: person({ college: 'Some Other College, Thane', collegeType: 'Other College', events: ['EcoHype'] }) });
   assert.equal(result.ok, true);
   assert.equal(sheets.Registration.rows[1][4], 'Some Other College, Thane');
+  assert.equal(sheets.Registration.rows[1][3], 'Other College');
 });
 
 test('duplicate email plus event is rejected, and events stay independent', () => {

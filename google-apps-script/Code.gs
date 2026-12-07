@@ -104,12 +104,18 @@ function rowIndexFor(s, column, value) {
 
 /* ------------------------------------------------------------- validation */
 
+/**
+ * The college type. The chat no longer asks the student: it is derived from the
+ * college they picked in the official list, and a college they typed in
+ * themselves is recorded as "Other College".
+ */
 function cleanCollegeType(v) {
   var s = text(v).toLowerCase();
-  if (!s) throw Error('Please choose whether you study in a Degree College or a Junior College.');
+  if (!s) return 'Other College';
   if (s === 'degree' || s === 'degree college') return 'Degree College';
   if (s === 'junior' || s === 'junior college') return 'Junior College';
-  throw Error('Please choose Degree College or Junior College.');
+  if (s === 'other' || s === 'other college') return 'Other College';
+  throw Error('Please pick a college from the list, or type your college name.');
 }
 
 function cleanEvents(v) {

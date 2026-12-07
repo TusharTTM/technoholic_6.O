@@ -7,7 +7,8 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
  * Follows the organisers' chatbot instructions:
  *  - one question at a time, remembering earlier answers and never asking twice;
  *  - never asks Student/Teacher;
- *  - asks Degree College or Junior College, then shows the college list;
+ *  - shows the official college list as one dropdown, with no degree/junior
+ *    question: the college type is recorded from the list automatically;
  *  - allows several events at once, or "No Event" for attendees;
  *  - collects Project Expo team details only from the Team Head;
  *  - shows a full summary and saves only after explicit confirmation;
@@ -24,6 +25,7 @@ const ruleSearch = window.TECHNOHOLIC_RULES_SEARCH;
 const collegeData = window.TECHNOHOLIC_COLLEGES;
 const collegeList = (collegeData && collegeData.list) || [];
 const OTHER_COLLEGE = (collegeData && collegeData.otherLabel) || 'Other College — Please enter your college name';
+const OTHER_COLLEGE_TYPE = (collegeData && collegeData.otherType) || 'Other College';
 const EVENT_LIST = ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo'];
 const ATTEND_ONLY = 'No Event — Attending the fest only';
 const MAIN_MENU = ['Register for the Fest', 'Event Information', 'FAQ / Help'];
@@ -42,7 +44,7 @@ const RULE_NAMES = ruleLabels.length ? ruleLabels : EVENT_LIST;
 const ruleSummary = ruleConfig.map(row => row.shortName + ' — ' + row.event + ' (' + row.rulebook + ')').join('; ');
 let state, data, mode, code, events = [], busy = false, skipCollegeSelect = false;
 
-const labels = { name: 'full name', email: 'email address', collegeType: 'college type', college: 'college name', year: 'class / year', stream: 'department / stream' };
+const labels = { name: 'full name', email: 'email address', college: 'college name', year: 'class / year', stream: 'department / stream' };
 
 /* ------------------------------------------------------------------ output */
 
@@ -79,8 +81,10 @@ function showReview() {
   const list = document.createElement('dl');
   list.className = 'review-list';
   const reviewLabels = { name: 'Full name', email: 'Email address', collegeType: 'College type', college: 'College name', year: 'Class / year', stream: 'Department / stream', events: 'Selected events', expo: 'Project Expo team' };
+  // The college type is not asked about: it comes from the college that was picked.
   const values = {
-    name: data.name, email: data.email, collegeType: data.collegeType, college: data.college,
+    name: data.name, email: data.email, college: data.college,
+    collegeType: data.collegeType && data.collegeType !== OTHER_COLLEGE_TYPE ? data.collegeType : null,
     year: data.year, stream: data.stream,
     events: data.events.length ? data.events.join(', ') : 'No Event — Attending the fest only',
     expo: data.expo ? data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
@@ -119,7 +123,8 @@ function showCollegePicker(options) {
   options.forEach(name => {
     const option = document.createElement('option');
     option.value = name;
-    option.textContent = name;
+    const college = collegeData ? collegeData.match(name) : null;
+    option.textContent = college && collegeData && collegeData.label ? collegeData.label(college) : name;
     collegeSelect.appendChild(option);
   });
   input.hidden = true;
@@ -219,7 +224,7 @@ function rulePrompt() {
 /* ---------------------------------------------------------- registration flow */
 
 function requiredFields() {
-  const fields = ['name', 'email', 'collegeType', 'college', 'year', 'stream'];
+  const fields = ['name', 'email', 'college', 'year', 'stream'];
   return fields;
 }
 function nextMissing() {
@@ -238,7 +243,6 @@ function askNext() {
   const questions = {
     name: 'What is your full name?',
     email: 'What is your email address?',
-    collegeType: 'Are you studying in a Degree College or a Junior College?',
     year: 'Which class or year are you in?',
     stream: 'What is your department or stream?',
   };
@@ -249,8 +253,7 @@ function askNext() {
     return;
   }
   say(questions[missing]);
-  if (missing === 'collegeType') buttons(['Degree College', 'Junior College']);
-  else buttons([]);
+  buttons([]);
 }
 function askEvents() {
   state = 'events';
@@ -300,11 +303,6 @@ function validate(key, raw) {
   if (!value) throw Error('Please provide your ' + labels[key] + '.');
   if (value.length > 200) throw Error('Please keep your ' + labels[key] + ' under 200 characters.');
   if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw Error('Please provide a valid email address.');
-  if (key === 'collegeType') {
-    if (/^degree/i.test(value)) return 'Degree College';
-    if (/^junior/i.test(value)) return 'Junior College';
-    throw Error('Please choose Degree College or Junior College.');
-  }
   return value;
 }
 
@@ -327,7 +325,7 @@ function parseEvents(raw) {
 
 const ALIASES = {
   name: 'name', 'full name': 'name', email: 'email', 'email address': 'email',
-  college: 'college', 'college name': 'college', 'college type': 'collegeType', collegetype: 'collegeType',
+  college: 'college', 'college name': 'college',
   year: 'year', class: 'year', 'class/year': 'year',
   stream: 'stream', department: 'stream', 'department / stream': 'stream',
   events: 'events', event: 'events', project: 'project',
@@ -337,7 +335,11 @@ function applyPairs(message) {
   if (!pairs.length || !pairs.every(pair => pair.indexOf(':') > 0)) return false;
   const parsed = pairs.map(pair => {
     const at = pair.indexOf(':');
-    const key = ALIASES[pair.slice(0, at).trim().toLowerCase()];
+    const label = pair.slice(0, at).trim().toLowerCase();
+    if (label === 'college type' || label === 'collegetype') {
+      throw Error('The college type now comes from the college you pick. Just say "college: <name>" instead.');
+    }
+    const key = ALIASES[label];
     if (!key) throw Error('Unknown detail: ' + pair.slice(0, at).trim());
     return [key, pair.slice(at + 1)];
   });
@@ -350,6 +352,10 @@ function applyPairs(message) {
       } else if (key === 'project') {
         if (!data.expo) throw Error('Add Project Expo to your events first.');
         data.expo.project = validate('name', value);
+      } else if (key === 'college') {
+        const matched = collegeData ? collegeData.match(value) : null;
+        data.college = validate('college', matched ? matched.name : value);
+        data.collegeType = collegeTypeOf(data.college);
       } else {
         data[key] = validate(key, value);
       }
@@ -369,7 +375,16 @@ async function request(payload) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
   if (!response.ok) throw Error('The service could not be reached. Please contact the organisers.');
   const result = await response.json();
-  if (!result.ok) throw Error(result.error || 'Request failed.');
+  if (!result.ok) {
+    const error = result.error || '';
+    // The old API asked for a college type. It is not asked for any more, so the
+    // request only fails this way for a college that is not on the official list.
+    if (/degree college or junior college/i.test(error)) {
+      // The college is not on the official list, so there is no type to derive.
+      throw Error('Nothing was saved: your college is not on the official list, so the registration system could not record it. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register you.');
+    }
+    throw Error(error || 'Request failed.');
+  }
   return result.result;
 }
 async function loadEvents() {
@@ -408,7 +423,8 @@ function confirmation(result) {
   return lines.join('\n');
 }
 function describeRegistration(result) {
-  const lines = ['Here is your registration:', 'Name: ' + result.name, 'Email: ' + result.email, 'College: ' + result.collegeType + ' — ' + result.college, 'Class / year: ' + result.year, 'Department: ' + result.stream, 'Status: ' + result.status];
+  const type = result.collegeType && result.collegeType !== OTHER_COLLEGE_TYPE ? ' (' + result.collegeType + ')' : '';
+  const lines = ['Here is your registration:', 'Name: ' + result.name, 'Email: ' + result.email, 'College: ' + result.college + type, 'Class / year: ' + result.year, 'Department: ' + result.stream, 'Status: ' + result.status];
   if (!result.events.length) lines.push('Events: no event — attending the fest only');
   else lines.push('Events & IDs: ' + result.events.map(entry => entry.event + ' ' + entry.id).join(', '));
   if (result.expo) lines.push('Project Expo team: ' + result.expo.project + ' (' + result.expo.members.join(', ') + ')');
@@ -520,7 +536,9 @@ async function handle(raw) {
       } else {
         if (result.status !== 'Confirmed') throw Error('This registration is not active.');
         data = {
-          name: result.name, email: result.email, collegeType: result.collegeType, college: result.college,
+          // Keep the type already on record; it is re-derived only if the
+          // student changes their college.
+          name: result.name, email: result.email, collegeType: result.collegeType || collegeTypeOf(result.college), college: result.college,
           year: result.year, stream: result.stream,
           events: result.events.map(entry => entry.event),
           expo: result.expo ? { project: result.expo.project, members: result.expo.members.slice() } : null,
@@ -591,7 +609,7 @@ async function handle(raw) {
       const lower = value.toLowerCase();
       if (lower === 'edit details') {
         say('Which detail would you like to change? Type it as "field: value", for example "year: Second year" or "years: Second year". You can also type "events: EcoHype" to change your events.');
-        buttons(['Name', 'Email', 'College type', 'College', 'Class / year', 'Department / stream', 'Events', 'Project Expo', 'Back to summary']);
+        buttons(['Name', 'Email', 'College', 'Class / year', 'Department / stream', 'Events', 'Project Expo', 'Back to summary']);
         state = 'editPick';
         return;
       }
@@ -626,7 +644,7 @@ async function handle(raw) {
     if (state === 'editPick') {
       const lower = value.toLowerCase();
       if (lower === 'back to summary' || lower === 'main menu') return showSummary();
-      const keys = { name: 'name', email: 'email', 'college type': 'collegeType', college: 'college', 'class / year': 'year', 'class/year': 'year', year: 'year', 'department / stream': 'stream', stream: 'stream', events: 'events', 'project expo': 'expo' };
+      const keys = { name: 'name', email: 'email', college: 'college', 'class / year': 'year', 'class/year': 'year', year: 'year', 'department / stream': 'stream', stream: 'stream', events: 'events', 'project expo': 'expo' };
       const key = keys[lower];
       if (!key) { say('Please choose one of the listed details, or type a correction like "year: Second year".'); return; }
       if (key === 'expo') {
@@ -644,7 +662,7 @@ async function handle(raw) {
     }
 
     /* One question at a time: the answer goes to the field currently asked. */
-    if (['name', 'email', 'collegeType', 'year', 'stream'].indexOf(state) !== -1) {
+    if (['name', 'email', 'year', 'stream'].indexOf(state) !== -1) {
       data[state] = validate(state, value);
       return askNext();
     }
@@ -659,6 +677,12 @@ async function handle(raw) {
 }
 
 let infoEventName = '';
+
+/** The college type that goes with a college name: from the list, or Other. */
+function collegeTypeOf(name) {
+  const matched = collegeData ? collegeData.match(name) : null;
+  return collegeData && collegeData.typeFor ? collegeData.typeFor(matched) : OTHER_COLLEGE_TYPE;
+}
 
 function saveCollege(value) {
   let college = value;
@@ -676,6 +700,7 @@ function saveCollege(value) {
     say('This college is not in the official list. I will record it exactly as you typed it: ' + college);
   }
   data.college = validate('college', college);
+  data.collegeType = collegeTypeOf(data.college);
   hideCollegePicker();
   return askNext();
 }
@@ -684,7 +709,6 @@ function restoreButtons() {
   if (state === 'confirm') buttons(['Confirm registration', 'Edit details', 'Start over']);
   else if (state === 'menu') buttons(menuItems());
   else if (state === 'events') buttons(EVENT_LIST.concat([ATTEND_ONLY]));
-  else if (state === 'collegeType') buttons(['Degree College', 'Junior College']);
   else if (state === 'expoHead') buttons(['Yes, I am the Team Head', 'No']);
   else if (state === 'expoSize') buttons(['1', '2', '3', '4']);
   else if (state === 'editPick') buttons(['Back to summary']);
