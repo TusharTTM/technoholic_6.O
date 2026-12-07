@@ -4,6 +4,11 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 
+/* The API source under test. It can be pointed at another copy — the
+ * comment-free one the organisers paste into Apps Script, for instance — so the
+ * same suite proves both behave the same way. */
+const CODE_PATH = process.env.CODE_PATH || 'google-apps-script/Code.gs';
+
 /* Minimal in-memory SpreadsheetApp matching the API Code.gs relies on. */
 function setup(options = {}) {
   class Sheet {
@@ -59,7 +64,7 @@ function setup(options = {}) {
     console,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('google-apps-script/Code.gs', 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(CODE_PATH, 'utf8'), ctx);
   const sheets = {};
   for (const name of Object.keys(ctx.HEADERS)) sheets[name] = new Sheet([Array.from(ctx.HEADERS[name])]);
   if (options.events !== false) {

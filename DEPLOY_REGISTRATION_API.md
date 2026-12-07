@@ -33,6 +33,23 @@ Google account (the last one is at the bottom of this file).
 > keeps the same `/exec` URL, so `public/google-sheets-config.js` needs no change and
 > the site needs no rebuild.
 
+> **A second deployment exists but does not work, and the site must not be pointed at
+> it.** The deployment
+>
+> ```
+> https://script.google.com/macros/s/AKfycbwQderbimMOEMdGaIiRdIIH4pIrPTFSbD2T7UEE_UteLFhlsfy55efz6fKSIMRGF_lU/exec
+> ```
+>
+> answers, but it cannot read the registration spreadsheet: it replies
+> `{"ok":false,"error":"Event information is unavailable."}` to the site’s status
+> request. That is what a deployment set to **Execute as: User accessing the web app**
+> looks like — it runs as an anonymous visitor, who holds no granted spreadsheet
+> scope, so every read and every write fails while the app itself still answers. Fix
+> it in **Deploy → Manage deployments → edit → Execute as: Me** (the account that owns
+> the spreadsheet), then redeploy it with the current code and check it with
+> `npm run check:deployment -- '<exec-url>'`. The site keeps pointing at the working
+> legacy deployment until that check passes.
+
 Deploying cannot be automated from outside Google — an Apps Script web app must be
 created from inside the account that owns the spreadsheet (no Apps Script connector or
 `clasp` credential exists in this environment).
@@ -61,6 +78,20 @@ it only has to run as you.
 Copy the whole of `google-apps-script/Code.gs` from this repository, paste it into
 `Code.gs` in the editor, and **Save** (⌘/Ctrl+S). The file has to be named `Code.gs`,
 which it already is by default.
+
+**There is a paste-ready copy: `google-apps-script/Code.paste.gs`.** It is the same
+program with every comment removed, so it is easier to paste and easier to read in
+the editor. It is generated, not written by hand:
+
+```
+npm run strip:comments
+```
+
+The comments are blanked out rather than deleted, so no token moves and the code
+cannot change meaning. The test suite proves it: the whole backend suite has to
+pass against the comment-free copy as well, and a test fails if the copy in the
+repository no longer matches the source it was made from. If you change
+`Code.gs`, run `npm run strip:comments` again before pasting.
 
 ### 2a. Set the manifest
 
