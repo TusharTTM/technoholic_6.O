@@ -76,7 +76,44 @@ function iso(v) { return v instanceof Date ? v.toISOString() : text(v); }
 function sameRow(actual, expected) { return expected.every(function (v, i) { return String(actual[i] == null ? '' : actual[i]) === String(v == null ? '' : v); }); }
 function token() { return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); }
 
-function book() { return SpreadsheetApp.getActiveSpreadsheet(); }
+/**
+ * The registration spreadsheet.
+ *
+ * This is the one live registration database. The API opens it by ID, so the
+ * same script works from any Google account that can edit it: a script opened
+ * from the sheet (Extensions -> Apps Script) and a standalone project
+ * (File -> New -> Project) both land on this database. That is what lets the
+ * registration move to another Google account without editing the code again.
+ *
+ * It is an identifier, not a credential - access still depends on the account
+ * running the deployment being allowed to edit the sheet.
+ */
+var SPREADSHEET_ID = '13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I';
+
+var _book = null;
+
+/**
+ * The spreadsheet the API writes to.
+ *
+ * The configured sheet is used whenever this account can open it. If it cannot
+ * - an older deployment whose account has no access to the new sheet - the
+ * spreadsheet the script is bound to is used instead, so an older deployment
+ * keeps working rather than failing.
+ */
+function book() {
+  if (_book) return _book;
+  if (SPREADSHEET_ID) {
+    try {
+      var byId = SpreadsheetApp.openById(SPREADSHEET_ID);
+      if (byId) { _book = byId; return _book; }
+    } catch (err) {
+      // This account cannot open the configured sheet; fall back below.
+    }
+  }
+  var active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) { _book = active; return _book; }
+  throw Error('Database is not configured: the registration spreadsheet is not reachable from this account. Please contact the organisers.');
+}
 
 function sheet(name) {
   var s = book().getSheetByName(name);

@@ -33,24 +33,71 @@ the edit directly.
 
 ## Current status of the live spreadsheet
 
-The organisers' spreadsheet — `Technoholic 6.0 — Registrations`, ID
-`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` — is **live**: it has the five tabs below
-with the released headers, the earlier entries migrated, and the Apps Script API deployed
-as a web app. Its `/exec` URL is `WEB_APP_URL` in `public/google-sheets-config.js`.
+There are now **two** copies of the database, both titled
+`Technoholic 6.0 — Registrations`. The API reads whichever one its Apps Script
+deployment is bound to.
 
-Tabs now in the spreadsheet:
+| Spreadsheet | ID | State |
+| --- | --- | --- |
+| Current live database | `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` | **live** — the running Apps Script deployment is bound to this sheet, and the site's `WEB_APP_URL` points at it. Registrations still land here. |
+| New account copy | `13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I` | **prepared, not yet live** — created in the newly connected Google account with the same tabs, headers and Events rows, and every existing registration copied over with its event IDs and private access codes intact. It becomes live only when an Apps Script deployment is bound to it (see below). |
+
+https://docs.google.com/spreadsheets/d/13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I/edit
+
+Both spreadsheets have the same six tabs and the same contents:
 
 | Tab | State |
 | --- | --- |
 | `Registration` | released headers, existing entries |
 | `Devibes AI` | released headers, existing entries |
 | `Prompt4Planet` | released headers, existing entries |
-| `EcoHype` | released headers, no entries yet |
+| `EcoHype` | released headers, existing entries |
 | `Project Expo` | released headers, existing entries |
 | `Events` | four event rows, all `Open`, deadline 19 December 2026 |
-| `Legacy - Registrations`, `Legacy - Student Registrations`, `Legacy - Project Expo` | untouched read-only backups of the superseded layout |
+
+The `Legacy - *` backup tabs that used to be in the old spreadsheet are gone from it
+as well; nothing reads them.
+
+### Switching the site over to the new account
+
+The new sheet is already built and populated, so the switch is one manual step plus
+a rebuild. It cannot be done from outside Google: an Apps Script deployment must be
+created from inside the account that owns the spreadsheet.
+
+The API resolves its target sheet by **ID** (`SPREADSHEET_ID` in
+`google-apps-script/Code.gs`), so the script writes to the new sheet whether it was
+opened from that sheet or is a standalone project. Only the account running the
+deployment has to be allowed to edit the sheet.
+
+1. In the **new** account, open the **new** spreadsheet and choose **Extensions →
+   Apps Script**. (A standalone **File → New → Project** works too.)
+2. Delete any existing code, paste `google-apps-script/Code.gs`, and save.
+3. **Deploy → New deployment → Web app**, execute as **Me**, access **Anyone**.
+   Copy the resulting `/exec` URL.
+4. Put that URL in `WEB_APP_URL` and the old deployment's URL in
+   `FALLBACK_WEB_APP_URL` in `public/google-sheets-config.js`. The site tries the
+   primary first and only falls back when the primary cannot be reached, so the
+   cutover never leaves the site unable to save.
+5. `npm run build` and deploy the site. Run the smoke test in
+   [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md), then blank
+   `FALLBACK_WEB_APP_URL` and rebuild.
+
+Until that is done the site keeps writing to the old sheet, which is correct: the
+running deployment is bound to it, and the new deployment does not exist yet.
 
 ## Required before opening registration
+
+0. **Which spreadsheet the API writes to.** `SPREADSHEET_ID` in
+   `google-apps-script/Code.gs` names the one live registration database. The API
+   opens that sheet by ID whenever the running account is allowed to edit it, so
+   the same script serves the database from whichever Google account owns it —
+   that is what makes moving the database between accounts a deployment change
+   rather than a rewrite. If the account cannot open it, the API falls back to
+   the spreadsheet the script is bound to, so an older deployment keeps working
+   instead of failing. If neither is available the API fails closed with
+   "Database is not configured" and writes nothing. The ID identifies the sheet;
+   it is not a credential — access still depends on the account running the
+   deployment.
 
 1. Create the five tabs with these exact headers (row 1, same order). The API fails
    closed with "Database is not configured" if a tab or header is missing or renamed.
@@ -106,10 +153,11 @@ Tabs now in the spreadsheet:
 
 Earlier versions used `Student Registrations`, `Registrations` (legacy) and other extra
 tabs. The instructions now require exactly five tabs, so this API no longer reads them.
-In the live spreadsheet those three tabs were renamed `Legacy - Registrations`,
-`Legacy - Student Registrations` and `Legacy - Project Expo` and their contents were
-left exactly as they were. Every row that was already a real registration was also
-migrated into the new tabs, keeping its existing keys:
+Those three tabs were kept for a while as `Legacy - Registrations`,
+`Legacy - Student Registrations` and `Legacy - Project Expo`, with their contents left
+exactly as they were, and have since been removed from the live spreadsheet. Every row
+that was already a real registration was also migrated into the new tabs, keeping its
+existing keys:
 
 | Migrated entry | `Registration` row | Event tab row |
 | --- | --- | --- |
@@ -119,9 +167,12 @@ migrated into the new tabs, keeping its existing keys:
 Those two entries therefore keep the event IDs the students may already have been
 given, and their private access codes still work. Their Project Expo rows were renamed
 from the old `E1`/`E2` to `H1`/`H2` when Project Expo got its own letter, so the
-Project Expo column holds no IDs that look like EcoHype ones. The `Legacy - *` tabs are ignored by
-the chat: nothing in them is counted, checked for duplicates or shown to students.
-Reconcile them by hand and delete them once you are satisfied.
+Project Expo column holds no IDs that look like EcoHype ones.
+
+All eight registrations — the two above and the six made since — were copied into the
+new-account spreadsheet with their IDs and access codes unchanged, so switching the site
+over loses nobody. The access codes in column A of the `Registration` tab are the same
+in both spreadsheets.
 
 ## Operations and security
 

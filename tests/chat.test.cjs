@@ -29,12 +29,17 @@ function setup(backend = {}, options = {}) {
   const fetch = async (url, options) => {
     const payload = options && options.body ? JSON.parse(options.body) : null;
     calls.push(payload || { action: 'GET' });
+    // An endpoint can be made unreachable, to model the cutover to the
+    // deployment in the new Google account.
+    if (options.deadUrl && String(url).includes(options.deadUrl)) throw Error('network down');
     if (!payload) return { ok: true, json: async () => ({ ok: true, events: [] }) };
     const handler = backend[payload.action];
     const result = handler ? handler(payload) : { ok: true, result: {} };
     return { ok: true, json: async () => result };
   };
-  const window = { TECHNOHOLIC_SHEETS_CONFIG: { WEB_APP_URL: options.offline ? '' : 'https://example.test/exec' }, fetch };
+  const config = { WEB_APP_URL: options.offline ? '' : 'https://example.test/exec' };
+  if (options.fallback) config.FALLBACK_WEB_APP_URL = 'https://fallback.test/exec';
+  const window = { TECHNOHOLIC_SHEETS_CONFIG: config, fetch };
   window.self = window.top = window;
   const context = vm.createContext({ window, document, console, fetch });
   for (const file of ['public/event-rules.js', 'public/colleges.js', 'public/registration-chat.js']) {
@@ -459,4 +464,41 @@ test('a team head the running deployment refuses explains itself too', async () 
   assert.match(transcript(), /name of the Team Head/);
   assert.doesNotMatch(transcript(), /confirmed! 🎉/);
   assert.equal(calls.filter(call => call.action === 'register').length, 1);
+});
+
+test('the chat saves through the fallback endpoint when the primary one is unreachable', async () => {
+  // The database is moving to a new Google account, so the site tries the
+  // new deployment first and falls back to the old one while the cutover
+  // happens. A registration must still be saved, never silently dropped.
+  const saved = [];
+  const backend = {
+    register: payload => {
+      saved.push(payload.data);
+      return { ok: true, result: { status: 'Confirmed', events: [{ event: 'Devibes AI', id: 'D1' }] } };
+    },
+  };
+  const { send, transcript } = setup(backend, { fallback: true, deadUrl: 'example.test' });
+  await send('Register for the Fest');
+  for (const answer of ['Asha Patil', 'asha@example.com', 'DAV College', 'Second year', 'Computer Science', 'Devibes AI']) await send(answer);
+  await send('Done');
+  await send('Confirm registration');
+  assert.equal(saved.length, 1, 'the registration was saved through the fallback');
+  assert.equal(saved[0].email, 'asha@example.com');
+  assert.match(transcript(), /D1/);
+});
+
+test('a rejected registration is not retried on the fallback endpoint', async () => {
+  // The primary backend answered and refused the registration. Falling back
+  // then could save the same entry to a second database, so the refusal is
+  // reported as it is.
+  const backend = {
+    register: () => ({ ok: false, error: 'Registration could not be completed. No confirmation was saved for you — please contact the organisers before trying again.' }),
+  };
+  const { send, transcript, calls } = setup(backend, { fallback: true });
+  await send('Register for the Fest');
+  for (const answer of ['Alice Smith', 'alice@example.com', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'Devibes AI']) await send(answer);
+  await send('Done');
+  await send('Confirm registration');
+  assert.equal(calls.filter(call => call.action === 'register').length, 1, 'the refusal was reported once, not retried');
+  assert.match(transcript(), /could not be completed/i);
 });

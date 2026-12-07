@@ -23,7 +23,12 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
  * the rulebooks — the organising team handles those.
  */
 
-const url = window.TECHNOHOLIC_SHEETS_CONFIG.WEB_APP_URL;
+const config = window.TECHNOHOLIC_SHEETS_CONFIG || {};
+// The primary backend, and an optional fallback used only when the primary
+// cannot be reached. This keeps the site saving registrations across the move
+// of the database to the new Google account.
+const urls = [config.WEB_APP_URL, config.FALLBACK_WEB_APP_URL].filter(Boolean);
+const url = urls[0] || '';
 const rulebook = window.TECHNOHOLIC_EVENT_RULES;
 const collegeData = window.TECHNOHOLIC_COLLEGES;
 const collegeList = (collegeData && collegeData.list) || [];
@@ -396,32 +401,55 @@ function applyPairs(message) {
 
 const NOT_CONNECTED = 'Registration is not connected yet, so nothing can be saved. Please contact the TECHNOHOLIC 6.O organizing team.';
 async function request(payload) {
-  if (!url) throw Error(NOT_CONNECTED);
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
-  if (!response.ok) throw Error('The service could not be reached. Please contact the organisers.');
-  const result = await response.json();
-  if (!result.ok) {
-    const error = result.error || '';
-    // The old API asked for a college type. It is not asked for any more, so the
-    // request only fails this way for a college that is not on the official list.
-    if (/degree college or junior college/i.test(error)) {
-      // The college is not on the official list, so there is no type to derive.
-      throw Error('Nothing was saved: your college is not on the official list, so the registration system could not record it. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register you.');
+  if (!urls.length) throw Error(NOT_CONNECTED);
+  let lastError = null;
+  for (const endpoint of urls) {
+    let response;
+    try {
+      response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
+    } catch (err) {
+      // This endpoint could not be reached at all; try the next one.
+      lastError = err;
+      continue;
     }
-    // The running deployment still insists that the student registering the
-    // team is the Team Head, so it refuses a team with another head.
-    if (/member 1 must be the team head/i.test(error)) {
-      throw Error('Nothing was saved: the registration system could not accept the name of the Team Head. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register your team.');
+    if (!response.ok) {
+      lastError = Error('The service could not be reached. Please contact the organisers.');
+      continue;
     }
-    throw Error(error || 'Request failed.');
+    const result = await response.json();
+    if (!result.ok) {
+      const error = result.error || '';
+      // The old API asked for a college type. It is not asked for any more, so the
+      // request only fails this way for a college that is not on the official list.
+      if (/degree college or junior college/i.test(error)) {
+        // The college is not on the official list, so there is no type to derive.
+        throw Error('Nothing was saved: your college is not on the official list, so the registration system could not record it. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register you.');
+      }
+      // The running deployment still insists that the student registering the
+      // team is the Team Head, so it refuses a team with another head.
+      if (/member 1 must be the team head/i.test(error)) {
+        throw Error('Nothing was saved: the registration system could not accept the name of the Team Head. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register your team.');
+      }
+      throw Error(error || 'Request failed.');
+    }
+    return result.result;
   }
-  return result.result;
+  throw lastError || Error('The service could not be reached. Please contact the organisers.');
 }
 async function loadEvents() {
-  if (!url) { status.textContent = 'Not connected'; return; }
+  if (!urls.length) { status.textContent = 'Not connected'; return; }
   try {
-    const response = await fetch(url);
-    const payload = await response.json();
+    let payload = null;
+    for (const endpoint of urls) {
+      try {
+        const response = await fetch(endpoint);
+        const candidate = await response.json();
+        if (candidate && candidate.ok) { payload = candidate; break; }
+      } catch (err) {
+        // Try the next endpoint.
+      }
+    }
+    if (!payload) throw Error();
     if (!payload.ok) throw Error();
     events = payload.events || [];
     status.textContent = 'Connected';
