@@ -47,7 +47,7 @@ const WELCOME = [
   'How can I help you today?',
 ].join('\n');
 
-const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), secondaryQuick = document.querySelector('#secondary-replies'), status = document.querySelector('#bot-status');
+const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), secondaryQuick = document.querySelector('#secondary-replies');
 const collegeSelect = document.querySelector('#college-select');
 let state, data, events = [], busy = false;
 
@@ -601,24 +601,17 @@ async function request(payload) {
   throw lastError || Error('The service could not be reached. Please contact the organisers.');
 }
 async function loadEvents() {
-  if (!urls.length) { status.textContent = 'Not connected'; return; }
-  try {
-    let payload = null;
-    for (const endpoint of urls) {
-      try {
-        const response = await fetch(endpoint);
-        const candidate = await response.json();
-        if (candidate && candidate.ok) { payload = candidate; break; }
-      } catch (err) {
-        // Try the next endpoint.
+  for (const endpoint of urls) {
+    try {
+      const response = await fetch(endpoint);
+      const payload = await response.json();
+      if (payload && payload.ok) {
+        events = payload.events || [];
+        return;
       }
+    } catch (_) {
+      // Live event details are optional; official rulebook details remain available.
     }
-    if (!payload) throw Error();
-    if (!payload.ok) throw Error();
-    events = payload.events || [];
-    status.textContent = 'Connected';
-  } catch (_) {
-    status.textContent = 'Connection unavailable';
   }
 }
 /* Events selected from the shared multi-select list. */
@@ -925,7 +918,6 @@ collegeSelect.addEventListener('change', () => {
   collegeSelect.value = '';
   handle(picked);
 });
-document.querySelector('#reset-chat').onclick = reset;
 const themeToggle = document.querySelector('#theme-toggle');
 themeToggle.onclick = () => {
   const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';

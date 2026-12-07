@@ -10,7 +10,7 @@ test('the site root is the registration bot', () => {
   const html = read('index.html');
   for (const id of [
     'chat-messages', 'chat-form', 'chat-input', 'college-select',
-    'quick-replies', 'bot-status', 'reset-chat', 'theme-toggle',
+    'quick-replies', 'theme-toggle',
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `the root page is missing #${id}`);
   }
@@ -18,7 +18,7 @@ test('the site root is the registration bot', () => {
     assert.match(html, new RegExp(`src="\\./${script.replace(/\./g, '\\.')}"`), `the root page does not load ${script}`);
   }
   assert.match(html, /aria-label="Technoholic registration chat"/);
-  assert.doesNotMatch(html, /Registration assistant|How would you like to attend TECHNOHOLIC|Choose Visitor or Competition Participant below/);
+  assert.doesNotMatch(html, /Registration assistant|How would you like to attend TECHNOHOLIC|Choose Visitor or Competition Participant below|class="bot-title"|id="bot-status"|id="reset-chat"|class="chat-top"/);
 });
 
 test('the chatbot keeps every dependency it loads', () => {

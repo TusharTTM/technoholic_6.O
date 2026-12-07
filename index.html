@@ -101,7 +101,7 @@
       transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease);
     }
     .send-button:hover{ background: var(--accent-strong); }
-    .theme-button, .icon-button {
+    .theme-button {
       display: grid;
       place-items: center;
       width: 36px;
@@ -120,7 +120,7 @@
     .theme-moon { display: none; }
     html[data-theme="light"] .theme-sun { display: none; }
     html[data-theme="light"] .theme-moon { display: block; }
-    .theme-button:hover, .icon-button:hover { border-color: var(--accent); color: var(--text); }
+    .theme-button:hover { border-color: var(--accent); color: var(--text); }
     main { padding: 32px 0 48px; }
     .workspace {
       display: grid;
@@ -140,32 +140,6 @@
     h2, h3, p { margin-top: 0; }
     h2 { margin-bottom: 8px; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: 0; }
     .chat-card { background: var(--surface); }
-    .chat-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      min-height: 68px;
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--line);
-      background: var(--surface-raised);
-    }
-    .bot-identity { display: flex; align-items: center; min-width: 0; gap: 12px; }
-    .bot-avatar {
-      display: grid;
-      place-items: center;
-      width: 40px;
-      height: 40px;
-      flex: 0 0 40px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--accent-soft);
-      color: var(--accent-strong);
-      font-size: 17px;
-      font-weight: 600;
-    }
-    .bot-title { overflow: hidden; margin: 0; color: var(--text); font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-    .bot-status { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
     .chat-body {
       height: 440px;
       overflow-y: auto;
@@ -253,9 +227,6 @@
       .brand-name { font-size: 14px; }
       .brand-subtitle { font-size: 11px; }
       h1, h2 { font-size: 21px; }
-      .chat-top { min-height: 60px; padding: 8px 12px; }
-      .bot-avatar { width: 36px; height: 36px; flex-basis: 36px; border-radius: 10px; }
-      .bot-title { font-size: 13px; }
       .chat-body { height: 360px; padding: 16px 12px; }
       .bubble { max-width: 92%; padding: 10px 12px 8px; }
     }
@@ -270,7 +241,7 @@
 <body>
   <header class="topbar"><div class="topbar-inner"><div class="brand"><div class="brand-mark">T</div><div><div class="brand-name">Technoholic <span>6.O</span></div><div class="brand-subtitle">Tech fest · registration desk</div></div></div><button class="theme-button" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg><svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/></svg></button></div></header>
   <main><div class="workspace"><section class="panel" id="bot" aria-label="Technoholic registration chat">
-    <div class="chat-card"><div class="chat-top"><div class="bot-identity"><div class="bot-avatar">T</div><div><p class="bot-title">Technoholic registration</p><p class="bot-status" id="bot-status" aria-live="polite">Checking connection…</p></div></div><button class="icon-button" id="reset-chat" type="button" aria-label="Start over">↻</button></div>
+    <div class="chat-card">
     <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div><div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div><div class="quick-replies secondary-replies" id="secondary-replies" aria-label="Registration tools"></div>
     <form class="chat-compose" id="chat-form"><input id="chat-input" type="text" autocomplete="off" maxlength="1000" placeholder="Type a message" aria-label="Chat message" required><select id="college-select" aria-label="Select your college" hidden disabled></select><button class="send-button" type="submit" aria-label="Send message">➜</button></form></div>
   </section></div></main><script src="./registration-chat.js"></script></body></html>
