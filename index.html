@@ -1,18 +1,259 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b3d10" />
-    <meta name="description" content="Technoholic 6.0 — Where Knowledge Meets Innovation. Karmaveer Bhaurao Patil College, Thane." />
-    <title>Technoholic 6.0</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script src="./google-sheets-config.js"></script>
-    <!-- Official rulebooks: shared by the Rulebooks dialog, the chat and the tests. -->
-    <script src="./event-rules.js"></script>
-    <script src="./colleges.js"></script>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
-</html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#123b17" />
+  <title>Technoholic 6.O | Registration Bot & Student Database</title>
+  <script src="/google-sheets-config.js"></script>
+  <script src="/event-rules.js"></script>
+  <script src="/colleges.js"></script>
+  <!-- Visual direction adapted from unslop by Damir Sokolovsky, CC BY 4.0: https://github.com/heydamir/unslop -->
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #000000;
+      --surface: #123b17;
+      --surface-raised: #17451c;
+      --surface-soft: #0d220f;
+      --line: rgba(255, 255, 255, .16);
+      --text: #f2f5f0;
+      --secondary: #d7e3d3;
+      --muted: #c2d1bf;
+      --accent: #2f7a25;
+      --accent-strong: #b5df83;
+      --accent-soft: rgba(181, 223, 131, .15);
+      --incoming: #17451c;
+      --outgoing: #2f7a25;
+      --radius-panel: 16px;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --page: #e9f4e4;
+      --surface: #ffffff;
+      --surface-raised: #f4f9f1;
+      --surface-soft: #e3f0dc;
+      --line: rgba(23, 35, 22, .14);
+      --text: #172316;
+      --secondary: #3b4c39;
+      --muted: #596d55;
+      --accent: #2f7a25;
+      --accent-strong: #24621e;
+      --accent-soft: rgba(47, 122, 37, .12);
+      --incoming: #ffffff;
+      --outgoing: #e4f3dd;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      min-width: 320px;
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font: 14px/1.5 "IBM Plex Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      transition: background-color .16s var(--ease), color .16s var(--ease);
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent-strong);
+      outline-offset: 2px;
+    }
+    .topbar {
+      min-height: 64px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .topbar-inner, main {
+      width: min(1480px, calc(100% - 48px));
+      margin: 0 auto;
+    }
+    .topbar-inner {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    html[data-theme="light"] .brand-mark, html[data-theme="light"] .send-button{ color: #fff; }
+    .brand-name { font-size: 16px; font-weight: 600; line-height: 20px; }
+    .brand-name span { color: var(--accent-strong); }
+    .brand-subtitle { color: var(--muted); font-size: 12px; line-height: 16px; }
+    .theme-button{
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease);
+    }
+    .send-button:hover{ background: var(--accent-strong); }
+    .theme-button, .icon-button {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-raised);
+      color: var(--secondary);
+      cursor: pointer;
+      transition: color .14s var(--ease), background-color .14s var(--ease), border-color .14s var(--ease);
+    }
+    .theme-button:hover, .icon-button:hover { border-color: var(--accent); color: var(--text); }
+    main { padding: 32px 0 48px; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 1000px;
+      margin: 0 auto;
+      gap: 24px;
+      align-items: start;
+    }
+    .panel {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-panel);
+      background: var(--surface);
+    }
+    .panel-heading { padding: 24px; border-bottom: 1px solid var(--line); }
+    .eyebrow { margin: 0 0 8px; color: var(--secondary); font-size: 12px; font-weight: 500; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2 { margin-bottom: 8px; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: 0; }
+    .panel-intro { max-width: 44rem; margin: 0; color: var(--secondary); font-size: 14px; }
+    .chat-card { background: var(--surface); }
+    .chat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-raised);
+    }
+    .bot-identity { display: flex; align-items: center; min-width: 0; gap: 12px; }
+    .bot-avatar {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .bot-title { overflow: hidden; margin: 0; color: var(--text); font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .bot-status { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .chat-body {
+      height: 440px;
+      overflow-y: auto;
+      padding: 24px;
+      background: var(--surface-soft);
+      scrollbar-color: var(--surface-soft) transparent;
+    }
+    .message-row { display: flex; margin: 0 0 12px; animation: appear .18s var(--ease); }
+    .message-row.user { justify-content: flex-end; }
+    .bubble {
+      max-width: min(88%, 620px);
+      white-space: pre-line;
+      padding: 12px 16px 8px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--incoming);
+      color: var(--text);
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    .message-row.bot .bubble { border-top-left-radius: 6px; }
+    .message-row.user .bubble { border-color: transparent; border-top-right-radius: 6px; background: var(--outgoing); }
+    .review-bubble { width: min(100%, 620px); padding: 18px; }
+    .review-title { display: block; margin: 0 0 14px; color: var(--text); font-size: 16px; line-height: 1.4; }
+    .review-list { margin: 0; display: grid; gap: 0; }
+    .review-item { display: grid; grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.2fr); gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .review-item dt { color: var(--muted); font-size: 12px; font-weight: 500; }
+    .review-item dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+    .review-hint { margin: 14px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.5; }
+    @media (max-width: 480px) { .review-item { grid-template-columns: 1fr; gap: 2px; } }
+    .quick-replies { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); scrollbar-width: thin; }
+    .quick-replies:empty { display: none; }
+    .quick-reply { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--secondary); cursor: pointer; font-size: 13px; transition: border-color .14s var(--ease), color .14s var(--ease), background-color .14s var(--ease); }
+    .quick-reply:hover { border-color: var(--accent); color: var(--text); }
+    .chat-compose { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); }
+    .chat-compose input, .chat-compose select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised); color: var(--text); font-size: 14px; }
+    .chat-compose input::placeholder{ color: var(--muted); opacity: 1; }
+    .chat-compose input:focus, .chat-compose select:focus { border-color: var(--accent); outline: none; }
+    .chat-compose[hidden]{ display: none; }
+    .chat-compose input[aria-invalid="true"]{ border-color: #ee7777; box-shadow: 0 0 0 2px rgba(238, 119, 119, .18); }
+    .send-button {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      transition: background-color .14s var(--ease), transform .14s var(--ease);
+    }
+    .send-button:active { transform: scale(.98); }
+    @keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 720px) {
+      .topbar-inner, main { width: min(100% - 32px, 1480px); }
+      main { padding: 24px 0 32px; }
+      .workspace { gap: 16px; }
+      .panel-heading { padding: 20px; }
+      .chat-body { height: 380px; padding: 16px; }
+    }
+    @media (max-width: 520px) {
+      .topbar-inner { gap: 8px; }
+      .brand { gap: 8px; }
+      .brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
+      .brand-name { font-size: 14px; }
+      .brand-subtitle { font-size: 11px; }
+      .theme-button { width: 34px; height: 34px; flex-basis: 34px; }
+      h1, h2 { font-size: 21px; }
+      .panel-heading { padding: 16px; }
+      .chat-top { min-height: 60px; padding: 8px 12px; }
+      .bot-avatar { width: 36px; height: 36px; flex-basis: 36px; border-radius: 10px; }
+      .bot-title { font-size: 13px; }
+      .chat-body { height: 360px; padding: 16px 12px; }
+      .bubble { max-width: 92%; padding: 10px 12px 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+    html.embedded .topbar { display: none; }
+    html.embedded main { width: calc(100% - 32px); padding: 16px 0 24px; }
+    html.embedded .workspace { max-width: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner"><div class="brand"><div class="brand-mark">T</div><div><div class="brand-name">Technoholic <span>6.O</span></div><div class="brand-subtitle">Tech fest · registration desk</div></div></div><button class="theme-button" id="theme-toggle" type="button">Switch theme</button></div></header>
+  <main><div class="workspace"><section class="panel" id="bot" aria-labelledby="bot-heading">
+    <div class="panel-heading"><p class="eyebrow">Registration assistant</p><h1 id="bot-heading">Student registration</h1><p class="panel-intro">Register for the fest, read the official event rules, or check and manage your entry in chat.</p></div>
+    <div class="chat-card"><div class="chat-top"><div class="bot-identity"><div class="bot-avatar">T</div><div><p class="bot-title">Technoholic registration</p><p class="bot-status" id="bot-status" aria-live="polite">Checking connection…</p></div></div><button class="icon-button" id="reset-chat" type="button" aria-label="Start over">↻</button></div>
+    <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div><div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div>
+    <form class="chat-compose" id="chat-form"><input id="chat-input" type="text" autocomplete="off" maxlength="1000" placeholder="Type a message" aria-label="Chat message" required><select id="college-select" aria-label="Select your college" hidden disabled></select><button class="send-button" type="submit" aria-label="Send message">➜</button></form></div>
+  </section></div></main><script src="/registration-chat.js"></script></body></html>

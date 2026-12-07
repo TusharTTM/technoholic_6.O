@@ -1,4 +1,4 @@
-# Builds the Vite app on every push to main and publishes dist/ to GitHub Pages.
+# Builds the static site on every push to main and publishes dist/ to GitHub Pages.
 name: Deploy to GitHub Pages
 
 on:
