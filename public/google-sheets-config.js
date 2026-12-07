@@ -15,18 +15,17 @@
 // ---------------------------------------------------------------------------
 // The registration database.
 //
-//   "Technoholic 6.0 — Registrations"
-//   1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI
-//   owner: mandharetushar338@gmail.com
+// The database lives in the organisers' own Google account. Its spreadsheet ID
+// and owner address are deliberately NOT written here: this file is served to
+// every visitor's browser, and the spreadsheet holds the students' private
+// access codes. Both are in GOOGLE_SHEETS_SETUP.md for the organisers, and the
+// API resolves the sheet from SPREADSHEET_ID in google-apps-script/Code.gs,
+// which is never shipped to the browser.
 //
-// The database stays in the organisers' account: six tabs, the exact headers
-// the API verifies, the four Events rows, and every registration with its event
-// IDs and private access codes. The columns that hold the private access codes
-// are protected ranges that only the owner account can edit.
-//
-// The API opens that sheet by ID (see SPREADSHEET_ID in google-apps-script/
-// Code.gs), so the deployment writes to it whether the script was opened from
-// the sheet or is a standalone project.
+// The database has six tabs, the exact headers the API verifies, the four
+// Events rows, and every registration with its event IDs and private access
+// codes. The columns that hold the private access codes are protected ranges
+// that only the owner account can edit.
 //
 // WEB_APP_URL below points at the deployment in that account. Updating the API
 // does not change this URL: redeploy with "Manage deployments -> edit ->

@@ -109,24 +109,34 @@ var _book = null;
 /**
  * The spreadsheet the API writes to.
  *
- * The configured sheet is used whenever this account can open it. If it cannot
- * - an older deployment whose account has no access to the new sheet - the
- * spreadsheet the script is bound to is used instead, so an older deployment
- * keeps working rather than failing.
+ * There is exactly one registration database and it is opened by its ID. The
+ * script never falls back to "the sheet this script is bound to": the
+ * organisers' account holds several spreadsheets (the live database, an old
+ * duplicate, an old-schema copy and a scratch file), and a bound script can
+ * silently write registrations into the wrong one. Failing loudly is the only
+ * safe answer, so this refuses instead of guessing.
+ *
+ * The reason is kept for the organiser-only "status" action rather than being
+ * lost. A bare Google scope error ("no permission to call
+ * SpreadsheetApp.openById") tells an organiser nothing about what to change,
+ * so the message names the sheet, the account and the fix.
  */
 function book() {
   if (_book) return _book;
-  if (SPREADSHEET_ID) {
-    try {
-      var byId = SpreadsheetApp.openById(SPREADSHEET_ID);
-      if (byId) { _book = byId; return _book; }
-    } catch (err) {
-      // This account cannot open the configured sheet; fall back below.
-    }
+  var reason = '';
+  try {
+    var byId = SpreadsheetApp.openById(SPREADSHEET_ID);
+    if (byId) { _book = byId; return _book; }
+    reason = 'the spreadsheet could not be opened';
+  } catch (err) {
+    reason = err && err.message ? err.message : 'the spreadsheet could not be opened';
   }
-  var active = SpreadsheetApp.getActiveSpreadsheet();
-  if (active) { _book = active; return _book; }
-  throw Error('Database is not configured: the registration spreadsheet is not reachable from this account. Please contact the organisers.');
+  var error = Error('Database is not configured: the registration spreadsheet is not reachable from this account. Please contact the organisers.');
+  error.detail = 'The registration spreadsheet ' + SPREADSHEET_ID + ' could not be opened by the account running this deployment ('
+    + (accountEmail() || 'unknown account') + '): ' + reason
+    + '. Open the registration spreadsheet in mandharetushar338@gmail.com, choose Extensions -> Apps Script, and deploy that copy with "Execute as: Me" and access "Anyone". '
+    + 'A deployment set to "Execute as: User accessing the web app" runs as an anonymous visitor with no spreadsheet access, which is the usual cause.';
+  throw error;
 }
 
 function sheet(name) {
@@ -568,20 +578,38 @@ function accountEmail() {
  * account runs it, so a cutover to another account can be verified with a
  * single request instead of a guess. It returns no student data and no access
  * codes - only the database, the account and the event counts.
+ *
+ * When the database cannot be reached it says so and explains why, rather
+ * than failing with a bare Google permission error. "reachable" is false in
+ * that case, so a verifier can never mistake a broken deployment for a
+ * working one.
  */
 function status() {
-  var b = book();
+  var base = {
+    spreadsheetId: '',
+    spreadsheetTitle: '',
+    configuredSpreadsheetId: SPREADSHEET_ID,
+    account: accountEmail(),
+    registrations: 0,
+    counts: {},
+    reachable: false,
+    problem: ''
+  };
+  var b;
+  try {
+    b = book();
+  } catch (err) {
+    base.problem = err && err.detail ? err.detail : (err && err.message ? err.message : 'the registration spreadsheet could not be reached');
+    return base;
+  }
+  base.spreadsheetId = text(b.getId());
+  base.spreadsheetTitle = text(b.getName());
+  base.reachable = true;
   var registrations = rows(sheet(REGISTRATION), HEADERS[REGISTRATION].length);
   var expo = rows(sheet(EXPO), HEADERS[EXPO].length);
-  var counts = {};
-  EVENT_SHEETS.forEach(function (name) { counts[name] = activeCount(name, registrations, expo); });
-  return {
-    spreadsheetId: text(b.getId()),
-    spreadsheetTitle: text(b.getName()),
-    account: accountEmail(),
-    registrations: registrations.filter(function (r) { return text(r[13]).toLowerCase() === 'confirmed'; }).length,
-    counts: counts
-  };
+  EVENT_SHEETS.forEach(function (name) { base.counts[name] = activeCount(name, registrations, expo); });
+  base.registrations = registrations.filter(function (r) { return text(r[13]).toLowerCase() === 'confirmed'; }).length;
+  return base;
 }
 
 function publicEvents() {

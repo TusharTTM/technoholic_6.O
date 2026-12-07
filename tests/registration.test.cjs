@@ -32,9 +32,13 @@ function setup(options = {}) {
     ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: str => ({ setMimeType() { return JSON.parse(str); } }) },
     Utilities: { getUuid: crypto.randomUUID },
     SpreadsheetApp: {
-      // A script opened from a spreadsheet is bound to it; a standalone
-      // project has no active spreadsheet and falls back to the configured ID.
-      getActiveSpreadsheet: () => (options.bound === false ? null : { getId: () => 'bound-sheet-id', getName: () => 'Bound sheet', getSheetByName: n => sheets[n] }),
+      // The API opens the live sheet by ID. It must never ask for "the active
+      // spreadsheet": the organisers' account holds several sheets, so a bound
+      // script could write into the wrong database. Calling it is a bug, and
+      // these tests fail if the API ever tries.
+      getActiveSpreadsheet: () => {
+        throw Error('getActiveSpreadsheet must not be called: it can return the wrong spreadsheet');
+      },
       openById: () => {
         if (options.canOpen === false) throw Error('no access');
         return {
@@ -301,29 +305,55 @@ test('the API writes to the configured spreadsheet', () => {
 test('a standalone project reaches the database through the configured spreadsheet ID', () => {
   // File -> New -> Project has no bound spreadsheet, so the API opens the
   // configured sheet by ID. This is what lets the API run from another account.
-  const { ctx, post } = setup({ bound: false });
+  const { ctx, post } = setup();
   assert.ok(ctx.SPREADSHEET_ID);
   const result = post('register', { data: person({ events: ['EcoHype'] }) });
   assert.equal(result.ok, true);
   assert.equal(result.result.events[0].id, 'E1');
 });
 
-test('an older deployment falls back to the sheet it is bound to', () => {
-  // A deployment whose account cannot open the new sheet keeps working
-  // against the sheet it is bound to, rather than failing.
+test('the API never falls back to a bound spreadsheet', () => {
+  // The organisers' account holds several spreadsheets: the live database, an
+  // old duplicate, an old-schema copy and a scratch file. A deployment that
+  // cannot open the live sheet by ID must fail rather than write into
+  // whichever sheet it happens to be bound to. The harness throws if
+  // getActiveSpreadsheet is ever called, so this assertion also proves the
+  // fallback is gone.
   const { post } = setup({ canOpen: false });
-  const response = post('register', { data: person({ events: ['Devibes AI'] }) });
-  assert.equal(response.ok, true);
-  assert.equal(response.result.events[0].id, 'D1');
-});
-
-test('an unreachable spreadsheet fails closed instead of writing anywhere', () => {
-  // No bound sheet and no access to the configured one: the API must refuse
-  // rather than silently save to the wrong database.
-  const { post } = setup({ bound: false, canOpen: false });
   const response = post('register', { data: person({ events: ['Devibes AI'] }) });
   assert.equal(response.ok, false);
   assert.match(response.error, /not reachable/i);
+});
+
+test('an unreachable spreadsheet fails closed instead of writing anywhere', () => {
+  // No access to the configured sheet: the API must refuse rather than
+  // silently save to the wrong database.
+  const { post } = setup({ canOpen: false });
+  const response = post('register', { data: person({ events: ['Devibes AI'] }) });
+  assert.equal(response.ok, false);
+  assert.match(response.error, /not reachable/i);
+});
+
+test('the status action explains an unreachable database instead of failing obscurely', () => {
+  // A deployment that cannot open the sheet must say which sheet it wanted,
+  // which account it runs as, and that the sheet was not reachable. A raw
+  // Google scope error tells the organiser nothing about what to change.
+  const { ctx, post } = setup({ canOpen: false });
+  const result = post('status').result;
+  assert.equal(result.reachable, false);
+  assert.equal(result.configuredSpreadsheetId, ctx.SPREADSHEET_ID);
+  assert.equal(result.spreadsheetId, '');
+  assert.equal(result.account, 'mandharetushar338@gmail.com');
+  assert.match(result.problem, /could not be opened by the account running this deployment/);
+  assert.match(result.problem, /Extensions -> Apps Script/);
+  assert.ok(!/Required permissions/.test(result.problem), 'no raw Google scope error is shown');
+});
+
+test('the status action reports a reachable database', () => {
+  const { post } = setup();
+  const result = post('status').result;
+  assert.equal(result.reachable, true);
+  assert.equal(result.problem, '');
 });
 
 test('the database is the spreadsheet owned by the organisers account', () => {
@@ -357,4 +387,21 @@ test('the status action never leaks an access code or student details', () => {
   assert.ok(!text.includes('alice@example.com'), 'no student email is sent');
   assert.equal(result.registrations, 1);
   assert.equal(result.counts['Devibes AI'], 1);
+});
+
+test('the script manifest asks for the spreadsheet scope it needs', () => {
+  // A deployment whose manifest omits the spreadsheet scope fails with a bare
+  // Google permission error, which reads like a broken sheet rather than a
+  // missing permission. The manifest is checked in so the scope is declared
+  // rather than inferred.
+  const manifest = JSON.parse(fs.readFileSync('google-apps-script/appsscript.json', 'utf8'));
+  assert.ok(
+    manifest.oauthScopes.includes('https://www.googleapis.com/auth/spreadsheets'),
+    'the spreadsheet scope is declared explicitly'
+  );
+  assert.equal(manifest.timeZone, 'Asia/Calcutta', 'the sheet timezone is kept');
+  assert.ok(
+    manifest.oauthScopes.includes('https://www.googleapis.com/auth/userinfo.email'),
+    'the email scope is declared so status can report the running account'
+  );
 });

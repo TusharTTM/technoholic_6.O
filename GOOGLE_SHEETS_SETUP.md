@@ -95,16 +95,44 @@ The API resolves its target sheet by **ID** (`SPREADSHEET_ID` in
 opened from that sheet or is a standalone project. Only the account running the
 deployment has to be allowed to edit the sheet.
 
+The API never falls back to "the sheet this script is bound to". This account
+holds several spreadsheets - the live database, an old duplicate, an old-schema
+copy and a scratch file - so a bound fallback could quietly write registrations
+into the wrong one, where students would never find them. It fails loudly
+instead.
+
 1. In **mandharetushar338@gmail.com**, open the **live** spreadsheet and choose
    **Extensions → Apps Script**. (A standalone **File → New → Project** works too.)
 2. Delete any existing code, paste `google-apps-script/Code.gs`, and save.
-3. **Deploy → Manage deployments → edit the deployment → Version: New version**,
+3. In **Project Settings**, turn on **Show "appsscript.json" manifest file in
+   editor**, open the `appsscript.json` tab that appears, and paste
+   `google-apps-script/appsscript.json` over it, then save. The manifest declares
+   the `spreadsheets` scope explicitly and pins the timezone to `Asia/Calcutta`.
+   Left to inference, a deployment can end up with no spreadsheet scope and fail
+   with a bare Google permission error.
+4. **Deploy → Manage deployments → edit the deployment → Version: New version**,
    execute as **Me**, access **Anyone**. The same `/exec` URL keeps working, so
    `public/google-sheets-config.js` needs no change.
-4. Check the deployment before trusting it:
+
+   **Execute as** must be **Me**. Under "User accessing the web app" the script
+   runs as an anonymous visitor, who holds no spreadsheet scope, so every request
+   fails with `You do not have permission to call SpreadsheetApp.openById` even
+   though the deployment appears to be live.
+
+   The script may be opened from the sheet itself (**Extensions → Apps Script**)
+   or as a standalone project (**File → New → Project**); either works, because
+   the sheet is resolved by ID. What matters is that the account running the
+   deployment can edit it.
+5. Check the deployment before trusting it:
    `npm run check:deployment -- '<exec-url>'`. It only passes when the deployment
    writes to `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` **and** runs as
    `mandharetushar338@gmail.com`.
+
+   It also catches a deployment that answers but cannot reach the spreadsheet at
+   all. That reads `spreadsheet (none reachable)` and explains which
+   spreadsheet it wanted and which account it runs as — every registration
+   against such a deployment would fail, so it must not be put in
+   `WEB_APP_URL`.
 5. Run the smoke test in
    [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md) against that sheet.
 
