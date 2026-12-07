@@ -74,9 +74,12 @@ by hand in Google Drive.
 ### Access to the spreadsheet
 
 There are no private access codes, so there are no protected code ranges to
-maintain. The spreadsheet should still never be shared as "anyone with the link":
-it holds the students' names, email addresses and colleges. Share it with named
-people as Viewers instead.
+maintain. If the spreadsheet was migrated from an earlier version it may still
+carry a protected range called "Private access codes (organisers only)": open
+**Data → Protect sheets and ranges**, select it and delete it. The spreadsheet
+should still never be shared as "anyone with the link": it holds the students'
+names, email addresses and colleges. Share it with named people as Viewers
+instead.
 
 Check, edit and cancel are organiser actions. A student quotes their
 `Registration_ID` (or their email address) to the organising team and an organiser
