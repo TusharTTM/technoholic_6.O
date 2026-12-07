@@ -41,9 +41,16 @@
 // reached. A registration the API refuses (a full event, a duplicate email) is
 // never retried on the fallback, because that could write the same entry to two
 // databases. Leave FALLBACK_WEB_APP_URL blank to use the primary URL alone.
+//
+// SHEET_URL is deliberately empty. This file is shipped to every visitor's
+// browser, and the spreadsheet holds the students' private access codes, so the
+// database's address does not belong here - it is in GOOGLE_SHEETS_SETUP.md for
+// the organisers. The sheet must also never be shared as "anyone with the
+// link": the access codes are bearer credentials, and anyone holding one can
+// look up, edit or cancel that registration.
 // ---------------------------------------------------------------------------
 window.TECHNOHOLIC_SHEETS_CONFIG = {
   WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec',
   FALLBACK_WEB_APP_URL: '',
-  SHEET_URL: 'https://docs.google.com/spreadsheets/d/1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8/edit'
+  SHEET_URL: ''
 };
