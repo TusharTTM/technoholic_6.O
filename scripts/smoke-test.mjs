@@ -13,7 +13,12 @@
  * Cancelled, so the count of attempts is visible rather than hidden.
  *
  *   node scripts/smoke-test.mjs <exec-url>
+ *   node scripts/smoke-test.mjs <exec-url> '<access code>'
  *   node scripts/smoke-test.mjs            # uses WEB_APP_URL from the site config
+ *
+ * The test runs in two steps, because the access code is in the spreadsheet
+ * and not in the script. The first run creates the row; the second run, with
+ * the access code, only reads it back and cancels it.
  *
  * The access code is read from the spreadsheet, never printed: the script only
  * reports whether the lookup worked.
@@ -71,13 +76,24 @@ function fail(message) {
 
 console.log(`deployment  ${url}\n`);
 
+// The access code identifies the row an earlier run created. With it, this run
+// only has to read the entry back and cancel it; without it, this run creates
+// the row and proves that the write works.
+const accessCode = process.argv[3];
+
 // 1. It must at least answer. The status action only exists in the current
 //    code, so a deployment that is still on the older one is not a failure:
 //    the write, the read back and the cancel are still checked below.
 const status = await call('status');
 const hasStatus = status.ok === true && status.result;
 if (!hasStatus && !/unknown request/i.test(status.error || '')) {
-  fail(`the status action did not answer: ${status.error}`);
+  // Finishing an earlier run matters more than this check, so it is only
+  // fatal when there is no row to clean up.
+  if (accessCode) {
+    console.log(`warning     the status action did not answer: ${status.error}\n`);
+  } else {
+    fail(`the status action did not answer: ${status.error}`);
+  }
 }
 
 // 2. It must be talking to the live database.
@@ -97,38 +113,35 @@ if (hasStatus) {
 
 // 3. It must be able to write.
 const before = hasStatus ? status.result.registrations : null;
-const created = await call('register', {
-  data: {
-    name: TEST_NAME,
-    email: TEST_EMAIL,
-    collegeType: 'Degree College',
-    college: 'Smoke Test College',
-    year: 'First year',
-    stream: 'Computer Science',
-    events: [TEST_EVENT],
-  },
-});
-if (!created.ok) fail(`the registration was refused: ${created.error}`);
 
-const eventId = created.result.events?.[0]?.id;
-if (!eventId) fail('the registration returned no event ID');
-console.log(`registered  ${TEST_EMAIL} -> ${TEST_EVENT} ${eventId}`);
-
-// 4. The row must actually be in the sheet, and the count must have moved.
-if (hasStatus) {
-  const after = await call('status');
-  if (!after.ok) fail(`the status action failed after the registration: ${after.error}`);
-  if (after.result.registrations !== before + 1) {
-    fail(`the registration count went from ${before} to ${after.result.registrations}, not ${before + 1}`);
-  }
-  console.log(`verified    the sheet now holds ${after.result.registrations} confirmed registrations`);
-}
-
-// 5. The access code must work for a lookup. It is read from the sheet by the
-//    organiser, so the organiser runs this step; without it the test stops
-//    here, having already proved the write works.
-const accessCode = process.argv[3];
 if (!accessCode) {
+  const created = await call('register', {
+    data: {
+      name: TEST_NAME,
+      email: TEST_EMAIL,
+      collegeType: 'Degree College',
+      college: 'Smoke Test College',
+      year: 'First year',
+      stream: 'Computer Science',
+      events: [TEST_EVENT],
+    },
+  });
+  if (!created.ok) fail(`the registration was refused: ${created.error}`);
+
+  const eventId = created.result.events?.[0]?.id;
+  if (!eventId) fail('the registration returned no event ID');
+  console.log(`registered  ${TEST_EMAIL} -> ${TEST_EVENT} ${eventId}`);
+
+  // The row must actually be in the sheet, and the count must have moved.
+  if (hasStatus) {
+    const after = await call('status');
+    if (!after.ok) fail(`the status action failed after the registration: ${after.error}`);
+    if (after.result.registrations !== before + 1) {
+      fail(`the registration count went from ${before} to ${after.result.registrations}, not ${before + 1}`);
+    }
+    console.log(`verified    the sheet now holds ${after.result.registrations} confirmed registrations`);
+  }
+
   console.log('\nThe write worked and the sheet counted it.');
   console.log('To finish, re-run with the access code of the test row as the third argument:');
   console.log(`  node scripts/smoke-test.mjs '${url}' '<access code>'`);
@@ -137,7 +150,9 @@ if (!accessCode) {
   process.exit(0);
 }
 
-// 6. The access code must read the entry back.
+console.log('using the access code of the row an earlier run created\n');
+
+// The access code must read the entry back.
 const found = await call('lookup', { id: accessCode });
 if (!found.ok) fail(`the access code did not read the entry back: ${found.error}`);
 if (found.result.email?.toLowerCase() !== TEST_EMAIL) {
@@ -145,7 +160,7 @@ if (found.result.email?.toLowerCase() !== TEST_EMAIL) {
 }
 console.log('looked up   the access code read the entry back');
 
-// 7. And it must be able to cancel it, which is the other write students rely on.
+// And it must be able to cancel it, which is the other write students rely on.
 const cancelled = await call('cancel', { id: accessCode });
 if (!cancelled.ok) fail(`the cancellation was refused: ${cancelled.error}`);
 const gone = await call('lookup', { id: accessCode });
