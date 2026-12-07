@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+/**
+ * Check which registration database an Apps Script deployment actually uses.
+ *
+ * The cutover to another Google account is verified with the API's own
+ * read-only "status" action, which reports the spreadsheet it writes to and
+ * the Google account that runs the deployment. Nothing is written and no
+ * student data is read.
+ *
+ *   node scripts/check-deployment.mjs <exec-url>
+ *   node scripts/check-deployment.mjs            # uses WEB_APP_URL from the site config
+ *
+ * Exit code 0 means the deployment talks to the organisers' database in the
+ * right account; 1 means it does not, and the site must not be pointed at it.
+ */
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** The one live registration database and the account that owns it. */
+const EXPECTED_SPREADSHEET_ID = '1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8';
+const EXPECTED_ACCOUNT = 'kbp.technoholic@gmail.com';
+
+async function configuredUrl() {
+  const source = await readFile(join(ROOT, 'public', 'google-sheets-config.js'), 'utf8');
+  const match = source.match(/WEB_APP_URL:\s*'([^']+)'/);
+  return match ? match[1] : '';
+}
+
+const url = process.argv[2] || (await configuredUrl());
+if (!url) {
+  console.error('No deployment URL given, and WEB_APP_URL in public/google-sheets-config.js is blank.');
+  console.error('Usage: node scripts/check-deployment.mjs <exec-url>');
+  process.exit(1);
+}
+
+if (!/\/exec(\?|$)/.test(url)) {
+  console.error(`That does not look like a web app deployment URL (it must end in /exec): ${url}`);
+  process.exit(1);
+}
+
+let payload;
+try {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'status' }),
+  });
+  payload = await response.json();
+} catch (err) {
+  console.error(`Could not reach the deployment: ${err.message}`);
+  console.error(`  ${url}`);
+  process.exit(1);
+}
+
+if (!payload || payload.ok !== true || !payload.result) {
+  console.error('The deployment did not answer the status check:');
+  console.error(JSON.stringify(payload, null, 2));
+  process.exit(1);
+}
+
+const { spreadsheetId, spreadsheetTitle, account, registrations, counts } = payload.result;
+console.log(`deployment  ${url}`);
+console.log(`spreadsheet ${spreadsheetId}`);
+console.log(`title       ${spreadsheetTitle}`);
+console.log(`account     ${account || '(not reported)'}`);
+console.log(`confirmed   ${registrations}`);
+for (const [event, count] of Object.entries(counts || {})) console.log(`  ${event.padEnd(14)} ${count}`);
+
+const problems = [];
+if (spreadsheetId !== EXPECTED_SPREADSHEET_ID) {
+  problems.push(`it writes to spreadsheet ${spreadsheetId}, expected ${EXPECTED_SPREADSHEET_ID}`);
+}
+if (account !== EXPECTED_ACCOUNT) {
+  problems.push(`it runs as ${account || '(unknown account)'}, expected ${EXPECTED_ACCOUNT}`);
+}
+
+if (problems.length) {
+  console.error('\nThis deployment is not the live registration database:');
+  for (const problem of problems) console.error(`  - ${problem}`);
+  console.error('Do not point the site at it. See DEPLOY_REGISTRATION_API.md.');
+  process.exit(1);
+}
+
+console.log('\nOK: this deployment writes to the registration database owned by kbp.technoholic@gmail.com.');

@@ -34,12 +34,22 @@ function setup(options = {}) {
     SpreadsheetApp: {
       // A script opened from a spreadsheet is bound to it; a standalone
       // project has no active spreadsheet and falls back to the configured ID.
-      getActiveSpreadsheet: () => (options.bound === false ? null : { getSheetByName: n => sheets[n] }),
+      getActiveSpreadsheet: () => (options.bound === false ? null : { getId: () => 'bound-sheet-id', getName: () => 'Bound sheet', getSheetByName: n => sheets[n] }),
       openById: () => {
         if (options.canOpen === false) throw Error('no access');
-        return { getSheetByName: n => sheets[n] };
+        return {
+          getId: () => ctx.SPREADSHEET_ID,
+          getName: () => 'Technoholic 6.0 — Registrations',
+          getSheetByName: n => sheets[n],
+        };
       },
       flush() {},
+    },
+    Session: {
+      // The account the deployment runs as, and the caller (empty for a
+      // student hitting the public web app).
+      getEffectiveUser: () => ({ getEmail: () => options.account || 'kbp.technoholic@gmail.com' }),
+      getActiveUser: () => ({ getEmail: () => options.activeUser || '' }),
     },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock() { return true }, releaseLock() {} }) },
     console,
@@ -314,4 +324,37 @@ test('an unreachable spreadsheet fails closed instead of writing anywhere', () =
   const response = post('register', { data: person({ events: ['Devibes AI'] }) });
   assert.equal(response.ok, false);
   assert.match(response.error, /not reachable/i);
+});
+
+test('the database is the spreadsheet owned by the organisers account', () => {
+  // The registration database lives in kbp.technoholic@gmail.com. The ID is
+  // checked here so a cutover to another sheet cannot pass unnoticed.
+  const { ctx } = setup();
+  assert.equal(ctx.SPREADSHEET_ID, '1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8');
+});
+
+test('the status action reports the database and the account running it', () => {
+  // How a cutover is verified: one request names the sheet the deployment
+  // writes to and the Google account that runs it.
+  const { ctx, post } = setup();
+  const result = post('status').result;
+  assert.equal(result.spreadsheetId, ctx.SPREADSHEET_ID);
+  assert.equal(result.spreadsheetTitle, 'Technoholic 6.0 — Registrations');
+  assert.equal(result.account, 'kbp.technoholic@gmail.com');
+  assert.equal(result.registrations, 0);
+  assert.deepEqual(Object.keys(result.counts), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']);
+  assert.deepEqual(Object.values(result.counts), [0, 0, 0, 0]);
+});
+
+test('the status action never leaks an access code or student details', () => {
+  const { sheets, post } = setup();
+  post('register', { data: person({ events: ['Devibes AI'] }) });
+  const accessCode = sheets.Registration.rows[1][0];
+  const result = post('status').result;
+  const text = JSON.stringify(result);
+  assert.ok(!text.includes(accessCode), 'the private access code is never sent to a browser');
+  assert.ok(!text.includes('Alice Smith'), 'no student name is sent');
+  assert.ok(!text.includes('alice@example.com'), 'no student email is sent');
+  assert.equal(result.registrations, 1);
+  assert.equal(result.counts['Devibes AI'], 1);
 });

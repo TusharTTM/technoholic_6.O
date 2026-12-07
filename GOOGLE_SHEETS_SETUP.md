@@ -33,16 +33,15 @@ the edit directly.
 
 ## Current status of the live spreadsheet
 
-There are now **two** copies of the database, both titled
-`Technoholic 6.0 — Registrations`. The API reads whichever one its Apps Script
-deployment is bound to.
+The registration database is owned by the organisers' Google account
+**kbp.technoholic@gmail.com**:
 
 | Spreadsheet | ID | State |
 | --- | --- | --- |
-| Current live database | `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` | **live** — the running Apps Script deployment is bound to this sheet, and the site's `WEB_APP_URL` points at it. Registrations still land here. |
-| New account copy | `13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I` | **prepared, not yet live** — created in the newly connected Google account with the same tabs, headers and Events rows, and every existing registration copied over with its event IDs and private access codes intact. It becomes live only when an Apps Script deployment is bound to it (see below). |
+| The live database | `1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8` | **owned by kbp.technoholic@gmail.com** — confirmed from the file's Drive owner metadata, not assumed. Same tabs, headers and `Events` rows as before, and every existing registration copied over with its event IDs and private access codes intact. The API is already pointed at it by ID. It receives the registrations once a web app deployment runs in that account. |
+| The previous copy | `1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` | **still serving** — the running Apps Script deployment is bound to this sheet in the previous account, and the site's `WEB_APP_URL` points at it, so registrations still land here until the cutover below is done. It is not visible from `kbp.technoholic@gmail.com`. |
 
-https://docs.google.com/spreadsheets/d/13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I/edit
+https://docs.google.com/spreadsheets/d/1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8/edit
 
 Both spreadsheets have the same six tabs and the same contents:
 
@@ -58,27 +57,46 @@ Both spreadsheets have the same six tabs and the same contents:
 The `Legacy - *` backup tabs that used to be in the old spreadsheet are gone from it
 as well; nothing reads them.
 
+### Protection of the private access codes
+
+The columns that hold the private access codes — column A of `Registration` and
+column B of each of the four event tabs — are **protected ranges** that only
+`kbp.technoholic@gmail.com` may edit. Everyone else, including any other Google
+account that is given access to the spreadsheet, can read the sheet but cannot
+change an access code. The owner of the spreadsheet can always edit them, so the
+backend is unaffected.
+
+`Registration` also carries one small owner-only range on the unused column Z, left
+over from the ownership check. Nothing is ever written there.
+
 ### Switching the site over to the new account
 
-The new sheet is already built and populated, so the switch is one manual step plus
-a rebuild. It cannot be done from outside Google: an Apps Script deployment must be
-created from inside the account that owns the spreadsheet.
+The new sheet is already built, populated and owned by the right account, so the
+switch is one manual step plus a rebuild. It cannot be done from outside Google: an
+Apps Script deployment must be created from inside the account that owns the
+spreadsheet.
 
 The API resolves its target sheet by **ID** (`SPREADSHEET_ID` in
 `google-apps-script/Code.gs`), so the script writes to the new sheet whether it was
 opened from that sheet or is a standalone project. Only the account running the
 deployment has to be allowed to edit the sheet.
 
-1. In the **new** account, open the **new** spreadsheet and choose **Extensions →
-   Apps Script**. (A standalone **File → New → Project** works too.)
+1. In **kbp.technoholic@gmail.com**, open the **new** spreadsheet and choose
+   **Extensions → Apps Script**. (A standalone **File → New → Project** works too.)
 2. Delete any existing code, paste `google-apps-script/Code.gs`, and save.
 3. **Deploy → New deployment → Web app**, execute as **Me**, access **Anyone**.
    Copy the resulting `/exec` URL.
-4. Put that URL in `WEB_APP_URL` and the old deployment's URL in
+4. Check the deployment before trusting it:
+   `npm run check:deployment -- '<exec-url>'`. It only passes when the deployment
+   writes to `1hGz-eTqhUq9bJc7CpWsrSzfwGgGU8wHdCkA5ParK9W8` **and** runs as
+   `kbp.technoholic@gmail.com`.
+5. Put that URL in `WEB_APP_URL` and the old deployment's URL in
    `FALLBACK_WEB_APP_URL` in `public/google-sheets-config.js`. The site tries the
    primary first and only falls back when the primary cannot be reached, so the
-   cutover never leaves the site unable to save.
-5. `npm run build` and deploy the site. Run the smoke test in
+   cutover never leaves the site unable to save. A registration the API *refuses* is
+   never retried on the fallback, because that could write the same entry into two
+   databases.
+6. `npm run build` and deploy the site. Run the smoke test in
    [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md), then blank
    `FALLBACK_WEB_APP_URL` and rebuild.
 
@@ -176,13 +194,24 @@ in both spreadsheets.
 
 ## Operations and security
 
+The database is owned by **kbp.technoholic@gmail.com**. The API resolves it by ID,
+so the deployment can live in that account and still write to it; access follows the
+account that runs the deployment, not the identifier.
+
 The chat never shows the private access code; it stays in column A of the `Registration`
-tab for organisers. If a student needs to change or cancel an entry and does not have
+tab for organisers, and that column (with column B of the event tabs) is a protected
+range only the owner account can edit. If a student needs to change or cancel an entry and does not have
 the code, either give it to them after verifying their identity or make the change for
 them. There is no email
 verification, rate limiting, account login or recovery flow: organisers must verify
 identity independently before helping a student who lost their code. Never publish the
 spreadsheet or the access codes in it.
+
+To see which spreadsheet a deployment is really using, and which account runs it,
+call the API's read-only `status` action (`npm run check:deployment -- '<exec-url>'`
+does this and checks the answer). It returns the spreadsheet ID and title, the account
+the deployment runs as, and the event counts — never a name, an email address or an
+access code.
 
 The Apps Script serialises its own writes with a script lock, recalculates organiser
 counts after every write and verifies each row it wrote. If any write or verification

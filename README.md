@@ -69,22 +69,37 @@ The IDs are issued by the Apps Script backend, never by the chat, and a student 
 enter several events in one registration and get one ID per event.
 
 **Registration is live.** The chat saves to the organisers' spreadsheet
-`Technoholic 6.0 — Registrations`
-(`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI`), which has the five released tabs with
-the exact headers the backend verifies and the earlier entries migrated. `WEB_APP_URL` in
-`public/google-sheets-config.js` points at the deployed Apps Script web app.
+`Technoholic 6.0 — Registrations`, which has the five released tabs with the exact
+headers the backend verifies, the optional `Events` tab, and the earlier entries
+migrated. `WEB_APP_URL` in `public/google-sheets-config.js` points at the deployed
+Apps Script web app.
 
-A **second copy of the same database** now exists in the newly connected Google
-account (`13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I`): same six tabs, same headers,
-same Events rows, and all eight registrations copied over with their event IDs and
-private access codes intact. The API opens that sheet **by ID**
-(`SPREADSHEET_ID` in `google-apps-script/Code.gs`), so the same script serves it
-from whichever account owns it. It becomes the live database once an Apps Script
-deployment is made in that account and its `/exec` URL is pasted into
-`WEB_APP_URL` — see [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md).
-Until then the site keeps writing to the current spreadsheet, which is what the
-running deployment is bound to. During the cutover the site tries the new
-deployment first and falls back to the old one, so it never stops saving.
+**The database now lives in the organisers' Google account.**
+`kbp.technoholic@gmail.com` owns
+
+```
+Technoholic 6.0 — Registrations
+1hGz-eTqhUq9bJc7CpWsrSzfwGU8wHdCkA5ParK9W8
+```
+
+That ownership was confirmed through the file's Drive owner metadata, not assumed.
+The sheet holds the same six tabs and headers, the same four `Events` rows, and all
+eight registrations with their event IDs and private access codes unchanged. The
+access-code columns are protected ranges that only that account can edit. The API
+opens the sheet **by ID** (`SPREADSHEET_ID` in `google-apps-script/Code.gs`), so the
+same script serves it from whichever account owns it.
+
+**One manual step is left:** an Apps Script web app has to be deployed *in*
+`kbp.technoholic@gmail.com`, because a deployment can only be created from inside
+the account that owns the spreadsheet. Until then the site keeps writing to the
+previous account's deployment, which is what is running today — see
+[DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md). When the new deployment
+exists, `npm run check:deployment -- <exec-url>` proves with one request that it
+really writes to this database in this account, before its URL goes into
+`WEB_APP_URL`. During the cutover the site tries the new deployment first and falls
+back to the old one only when the new one cannot be reached, so it never stops
+saving. A registration the API *refuses* is never retried elsewhere, because that
+could write the same entry into two databases.
 
 Redeploying or updating that backend is documented in
 [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md); the database contract, its
