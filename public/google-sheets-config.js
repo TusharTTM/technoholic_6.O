@@ -2,7 +2,8 @@
 //
 // Points at the deployment of google-apps-script/Code.gs bound to the live
 // "Technoholic 6.0 — Registrations" spreadsheet: five tabs, per-event IDs
-// (D/P/E), multi-event registration, private access codes for check/edit/cancel.
+// (D/P/E), multi-event registration, private access codes for check/edit/cancel that
+// stay in the spreadsheet and are never sent to a browser.
 //
 // This URL is public by design (it is shipped to the browser), so it carries no
 // secret. All access control lives in the spreadsheet. Never put credentials,
