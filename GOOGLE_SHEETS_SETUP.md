@@ -20,9 +20,9 @@ private access code that lets a student check, edit or cancel their own entry.
 ## Current status of the live spreadsheet
 
 The organisers' spreadsheet — `Technoholic 6.0 — Registrations`, ID
-`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` — has already been restructured to the
-five tabs below, with the released headers and the existing entries carried over. The
-only step left is deploying the Apps Script web app (steps 3–5).
+`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI` — is **live**: it has the five tabs below
+with the released headers, the earlier entries migrated, and the Apps Script API deployed
+as a web app. Its `/exec` URL is `WEB_APP_URL` in `public/google-sheets-config.js`.
 
 Tabs now in the spreadsheet:
 
@@ -74,10 +74,11 @@ Tabs now in the spreadsheet:
 3. In the spreadsheet choose **Extensions → Apps Script**, replace the script with
    `google-apps-script/Code.gs`, save, and deploy as a **Web app** executing as the
    owner and accessible to anyone. The deployment must be bound to this spreadsheet.
+   (Done: see [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md) to repeat it.)
 
 4. Paste the deployment's `/exec` URL into `WEB_APP_URL` in
-   `public/google-sheets-config.js`, then build and deploy the website. Until then the
-   chat fails closed and never pretends an entry was saved.
+   `public/google-sheets-config.js`, then build and deploy the website. (Done.) If the
+   URL is ever empty the chat fails closed and never pretends an entry was saved.
 
 5. Test with an organiser-controlled registration: multiple events at once, "No Event",
    a Project Expo team, a correction through the private access code, then cancel it.

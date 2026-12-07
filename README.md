@@ -28,15 +28,19 @@ The chat accepts the event name, the plain-language name in either column or the
 
 When a rulebook is revised, edit only `public/event-rules.js` — the dialog and the chat update together. Keep the wording faithful to the issued document; the search tool (`window.TECHNOHOLIC_RULES_SEARCH`) only quotes existing rule lines and never invents a rule. `npm test` checks that every rulebook is present and that common questions resolve to the right line.
 
-**The spreadsheet is ready; the API deployment is the last step.** The live sheet
+**Registration is live.** The chat saves to the organisers' spreadsheet
 `Technoholic 6.0 — Registrations`
-(`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI`) now has the five released tabs with the
-exact headers the backend expects, existing entries migrated, and the superseded layout
-kept as `Legacy - *` backups. `WEB_APP_URL` in `public/google-sheets-config.js` is still
-empty because the Apps Script web app has to be deployed from the spreadsheet's own
-Google account, so until then the chat refuses to save and never issues an ID. Follow
-[DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md) (about two minutes), then send
-back the `/exec` URL. See also [GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md).
+(`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI`), which has the five released tabs with
+the exact headers the backend verifies, the earlier entries migrated, and the superseded
+layout kept as `Legacy - *` backups. `WEB_APP_URL` in `public/google-sheets-config.js`
+points at the deployed Apps Script web app; event IDs (`D…`, `P…`, `E…`) and private
+access codes are issued there, never by the browser.
+
+Redeploying or updating that backend is documented in
+[DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md); the database contract, its
+failure behaviour and the security limits are in
+[GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md). If `WEB_APP_URL` is ever blanked, the
+chat fails closed: it collects the details, refuses to save, and never invents an ID.
 
 The chat follows the organisers' *Registration Chatbot — System Instructions*: it asks
 one question at a time, never asks Student/Teacher, collects Degree/Junior college type

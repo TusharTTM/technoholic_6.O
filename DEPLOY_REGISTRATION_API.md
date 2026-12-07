@@ -1,11 +1,20 @@
-# Deploy the registration API (one-time, ~2 minutes)
+# Deploy (or redeploy) the registration API
 
-The spreadsheet is already in the right shape. This is the only step that cannot be
-automated from outside Google: an Apps Script web app must be created and deployed from
-inside the account that owns the spreadsheet (no Apps Script connector / `clasp`
-credential exists in this environment).
+**Status: deployed and live.** The web app is running and
+`public/google-sheets-config.js` points at its `/exec` URL, so the site saves real
+registrations. Keep this file for the two cases where you need it again: the API code
+changes, or the deployment has to be recreated.
+
+Deploying cannot be automated from outside Google — an Apps Script web app must be
+created from inside the account that owns the spreadsheet (no Apps Script connector or
+`clasp` credential exists in this environment).
 
 Everything you paste is already in this repository — nothing to edit by hand.
+
+If you redeploy, use **Deploy → Manage deployments → edit the existing deployment →
+Version: New version**, rather than creating a second deployment. Creating a new one
+changes the `/exec` URL, which must then be updated in `public/google-sheets-config.js`
+and the site rebuilt. Editing the existing deployment keeps the same URL.
 
 ## 1. Open the bound script
 
@@ -40,12 +49,13 @@ which it already is by default.
 7. Copy the **Web app URL**. It ends in `/exec`, e.g.
    `https://script.google.com/macros/s/AKfy…/exec`.
 
-## 4. Send the URL back
+## 4. Put the URL in the site config
 
-Paste that `/exec` URL into the chat. It is then written into
-`public/google-sheets-config.js` as `WEB_APP_URL`, which switches the chat from
-"registration is not connected" to real saving, real event IDs and working
-check / edit / cancel.
+The `/exec` URL belongs in `WEB_APP_URL` in `public/google-sheets-config.js`; that is what
+switches the chat from failing closed to real saving, real event IDs and working
+check / edit / cancel. The URL is shipped to the browser, so it is public by design and
+holds no secret — all access control lives in the spreadsheet. Rebuild the site after
+changing it.
 
 Never publish the URL with secrets, and never put credentials into that file — the URL
 itself is public by design, the data behind it is not.
