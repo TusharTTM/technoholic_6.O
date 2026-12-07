@@ -1,0 +1,16 @@
+===== OLD =====
+--- GET ---
+
+[http 302]
+--- POST status ---
+
+[http 302]
+
+===== NEW =====
+--- GET ---
+
+[http 302]
+--- POST status ---
+
+[http 302]
+
