@@ -14,7 +14,7 @@ test('every published rulebook is transcribed with its details', () => {
   const window = loadRules();
   const rules = window.TECHNOHOLIC_EVENT_RULES;
   assert.equal(rules.theme.name, 'SANKALP');
-  assert.deepEqual(Array.from(rules.events, event => event.name), ['Devibes AI', 'Prompt4Planet', 'EcoHype']);
+  assert.deepEqual(Array.from(rules.events, event => event.name), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']);
 
   const devibes = rules.find('Devibes AI');
   assert.equal(devibes.rulesTitle, 'Vibe Coding Competition');
@@ -32,6 +32,20 @@ test('every published rulebook is transcribed with its details', () => {
   assert.match(rules.allRuleLines(reel).join(' '), /30–50 seconds/);
   assert.match(rules.allRuleLines(reel).join(' '), /RegistrationNo_CollegeName/);
   assert.ok(reel.sections.some(section => section.id === 'evaluation'));
+
+  // The Project Expo rulebook, from the organisers' own PDF.
+  const expo = rules.find('Project Expo');
+  assert.equal(expo.rulesTitle, 'Project Expo — 3 Minute Presentation');
+  assert.equal(expo.meta.find(item => item.label === 'Date').value, '19 December 2026');
+  assert.equal(expo.meta.find(item => item.label === 'Venue').value, 'KBP College, Thane');
+  assert.equal(expo.meta.find(item => item.label === 'Team size').value, '1 to 4 members, including the Team Head');
+  assert.equal(expo.meta.find(item => item.label === 'Presentation time').value, '3 minutes per team');
+  assert.match(expo.meta.find(item => item.label === 'Submission').value, /PPT presentation mandatory/);
+  const expoLines = rules.allRuleLines(expo).join(' ');
+  assert.match(expoLines, /only 3 minutes to present the project/);
+  assert.match(expoLines, /A PowerPoint presentation \(PPT\) is mandatory/);
+  assert.match(expoLines, /Each team may consist of 1 to 4 members/);
+  assert.match(expoLines, /must align with the SANKALP theme/);
 });
 
 test('the bot maps each registration event to its rulebook', () => {
@@ -43,6 +57,7 @@ test('the bot maps each registration event to its rulebook', () => {
       ['Devibes AI', 'devibes-ai', 'Vibe Coding Competition'],
       ['Prompt4Planet', 'prompt4planet', 'AI Image Generation Competition'],
       ['EcoHype', 'ecohype', 'Reel Making Competition'],
+      ['Project Expo', 'project-expo', 'Project Expo — 3 Minute Presentation'],
     ],
   );
 
@@ -56,7 +71,8 @@ test('the bot maps each registration event to its rulebook', () => {
   for (const said of ['EcoHype', 'reel', 'reel event', 'EcoHype · Reel']) {
     assert.equal(rules.find(said).id, 'ecohype', said);
   }
-  assert.equal(rules.find('Project Expo'), null);
+  assert.equal(rules.find('Project Expo').id, 'project-expo');
+  assert.equal(rules.find('expo').id, 'project-expo');
 });
 
 test('rule questions return the matching rulebook line', () => {

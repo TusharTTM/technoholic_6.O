@@ -53,6 +53,15 @@
       file: 'Rule book for reel event.pdf',
       asks: ['reel', 'reel event', 'reel making', 'reel making competition', 'ecohype', 'eco hype'],
     },
+    {
+      event: 'Project Expo',
+      ruleId: 'project-expo',
+      shortName: 'Project Expo',
+      buttonLabel: 'Project Expo',
+      rulebook: 'Project Expo — 3 Minute Presentation',
+      file: 'Project_Expo_Rules_and_Regulations_3_Minute_Presentation-1.pdf',
+      asks: ['project expo', 'expo', 'project', 'project presentation', '3 minute presentation', 'three minute presentation'],
+    },
   ];
 
   var EVENTS = [
@@ -401,6 +410,149 @@
         },
       ],
       notes: ['Make every frame count. Inspire sustainable change.'],
+    },
+    {
+      id: 'project-expo',
+      name: 'Project Expo',
+      shortName: 'Project Expo',
+      buttonLabel: 'Project Expo',
+      aliases: ['project expo', 'expo', 'project', 'project presentation', '3 minute presentation', 'three minute presentation'],
+      rulesTitle: 'Project Expo — 3 Minute Presentation',
+      summary:
+        'Showcase an innovative project inspired by SANKALP — "Recode the future, Rebuild the planet." Teams of 1 to 4 members present a working model, prototype, application or practical concept in 3 minutes.',
+      meta: [
+        { label: 'Date', value: '19 December 2026' },
+        { label: 'Venue', value: 'KBP College, Thane' },
+        { label: 'Team size', value: '1 to 4 members, including the Team Head' },
+        { label: 'Presentation time', value: '3 minutes per team' },
+        { label: 'Submission', value: 'PPT presentation mandatory · demo video optional' },
+        { label: 'Theme', value: 'SANKALP — "Recode the future, Rebuild the planet."' },
+      ],
+      sections: [
+        {
+          id: 'participation',
+          title: 'Team participation',
+          lines: [
+            'Each team may consist of 1 to 4 members.',
+            'All team members must be registered for the event and should contribute to the project.',
+            'Only registered team members may present or answer questions about the project.',
+            'Participants must follow the instructions of the event coordinators and remain at their assigned stall or display area during the event, except when permitted.',
+          ],
+        },
+        {
+          id: 'theme',
+          title: 'Project theme and eligibility',
+          lines: [
+            'Projects must align with the SANKALP theme and address an environmental or sustainability-related problem, such as pollution, climate action, waste management, biodiversity, conservation, clean energy, water management, or sustainable living.',
+            'Projects may be working models, prototypes, software applications, AI-based solutions, automation systems, or well-developed technical concepts.',
+            'Projects should address a clear problem, need, or practical use case.',
+            'The project title, objective, and core functionality must be clearly explained.',
+            'Projects combining multiple domains are welcome, provided the contribution of each technology is explained.',
+          ],
+        },
+        {
+          id: 'requirements',
+          title: 'Project requirements',
+          lines: [
+            'A working demonstration or functional prototype is strongly preferred and may strengthen evaluation.',
+            'Participants must ensure that the main features demonstrated are functional and that there are no broken links or non-functional placeholders presented as completed features.',
+            'The user interface, model design, or physical setup should be suitable for the project’s purpose and easy to understand.',
+            'Participants must explain the basic working principle, technologies used, and the role of GenAI, IoT, or automation in the project.',
+            'Any AI-generated content, data, or assistance used in the project must be represented honestly. Participants must not make false claims about capabilities, accuracy, or results.',
+            'Projects must be original. Reusing open-source components or references is allowed where appropriate, but their use must be acknowledged and the team’s own contribution must be clear.',
+          ],
+        },
+        {
+          id: 'presentation',
+          title: 'Presentation and demonstration',
+          lines: [
+            'Each team will receive only 3 minutes to present the project.',
+            'The presentation must be concise and cover the problem statement, objective, proposed solution, technologies or components used, working demonstration, and environmental relevance.',
+            'The presentation should cover the problem statement, objective, proposed solution, technology or components used, working demonstration, and practical application.',
+            'All team members should be prepared to explain their contribution and answer questions from the judges.',
+            'Participants must keep the demonstration ready and avoid unnecessary setup delays.',
+            'Judges may ask questions about the design, code, data, hardware, limitations, and future improvements.',
+          ],
+        },
+        {
+          id: 'submission',
+          title: 'Submission components',
+          lines: [
+            'A PowerPoint presentation (PPT) is mandatory for every team.',
+            'Source code or relevant project files must be provided where applicable and as instructed by the organisers.',
+            'Dataset, API, library, or external resource references must be included where applicable.',
+            'A demo video is optional but recommended, especially for projects that require internet access, remote services, or a setup that may be difficult to reproduce at the venue.',
+            'A project poster should be prepared and displayed if required by the organisers.',
+            'Teams must submit all required materials before the announced deadline and in the format specified by the organisers.',
+          ],
+        },
+        {
+          id: 'judging',
+          title: 'Judging criteria',
+          lines: [
+            'Innovation and originality of the idea.',
+            'Effective and meaningful use of GenAI, IoT, or Automation.',
+            'Practical applicability and relevance to a real-world problem.',
+            'Functionality and quality of the working demonstration.',
+            'Technical understanding and implementation.',
+            'Clarity of explanation and presentation.',
+            'Creativity, design, and user-friendliness.',
+            'Quality of the prototype, model, or application and its potential impact.',
+          ],
+        },
+        {
+          id: 'disqualification',
+          title: 'Disqualification criteria',
+          lines: [
+            'Plagiarism, copying another team’s project, or presenting another person’s work as the team’s own.',
+            'Use or presentation of harmful, unsafe, biased, unethical, or inappropriate content or functionality.',
+            'Misrepresentation of the project’s working status, results, data, AI capabilities, or team contribution.',
+            'Violation of event instructions, unauthorised assistance, or deliberate disruption of other participants.',
+            'Failure to comply with safety requirements or repeated refusal to follow the instructions of the organisers.',
+          ],
+        },
+        {
+          id: 'technical',
+          title: 'Technical setup and requirements',
+          lines: [
+            'Teams should bring their own laptop or required computing device, charger, and any necessary accessories.',
+            'Teams using hardware or IoT models should bring all required sensors, controllers, cables, power supplies, and backup components.',
+            'Bring an extension board or power strip if required; use it safely and only with organiser approval.',
+            'Ensure all devices are fully charged or can be connected to power.',
+            'Ensure required software, drivers, browsers, datasets, and project files are installed or available before the event.',
+            'If the project requires internet access, ensure that it can operate with the available connection and prepare an offline or recorded backup where possible.',
+            'Participants are responsible for the safe handling of their equipment and for keeping their setup organised.',
+          ],
+        },
+        {
+          id: 'safety',
+          title: 'Safety and responsible technology',
+          lines: [
+            'All hardware must be safe to operate and must not expose participants or visitors to electrical, mechanical, chemical, heat, laser, UV, or other hazards.',
+            'High-voltage equipment, open flames, hazardous chemicals, sharp components, or potentially dangerous demonstrations are not permitted without prior written approval and appropriate safety measures.',
+            'Do not collect personal information from visitors or use cameras, microphones, or sensors to record people without appropriate permission.',
+            'Projects must respect privacy, security, accessibility, and responsible use of technology.',
+            'The organisers may stop or restrict any demonstration considered unsafe or unsuitable.',
+          ],
+        },
+        {
+          id: 'conduct',
+          title: 'General rules and conduct',
+          lines: [
+            'Maintain discipline and professional conduct throughout the event.',
+            'Respect judges, coordinators, volunteers, other teams, and their projects.',
+            'Do not interfere with another team’s equipment, display, or presentation.',
+            'Keep the assigned area clean and return borrowed equipment as instructed.',
+            'Follow all announcements and instructions issued by the organisers.',
+            'The organisers’ decision regarding judging, rules, and event-related disputes will be final and binding.',
+          ],
+        },
+      ],
+      notes: [
+        'Before the event: test the complete project and presentation in advance, and keep a backup of the PPT, source code, dataset, and project files on a USB drive or cloud storage.',
+        'Export and finalise the files at least 30 minutes before the submission deadline, where possible, and use the exact file-naming format announced by the organisers.',
+        'Check that demo videos play correctly and that shared links are accessible.',
+      ],
     },
   ];
 

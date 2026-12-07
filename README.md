@@ -2,7 +2,7 @@
 
 The site is the student registration bot and nothing else: one screen at the root
 (`index.html`), the bot's code in `public/registration-chat.js` and the official
-event rulebooks it quotes.
+event details it shows.
 
 ```bash
 npm ci
@@ -16,9 +16,9 @@ npm test
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole published site: the registration bot screen. |
-| `public/registration-chat.js` | The bot: registration flow, check / edit / cancel, college handling, rulebook answers. |
+| `public/registration-chat.js` | The bot: registration flow, check / edit / cancel, college handling, event information. |
 | `public/colleges.js` | The official college list, with locations and the type derived from it. |
-| `public/event-rules.js` | The organisers' rulebooks, quoted by the bot. |
+| `public/event-rules.js` | The organisers' rulebooks, which back the official event details. |
 | `public/google-sheets-config.js` | The deployed Apps Script endpoint the bot saves to. |
 | `public/registration-bot.html` | A redirect to the root, so the old chatbot address still works. |
 | `google-apps-script/Code.gs` | The registration backend. |
@@ -27,31 +27,53 @@ The landing page that used to live here (Home, Events, About, Sponsors, the
 navigation and the separate Rulebooks dialog) has been removed. The bot is the
 only surface, so `src/` and React are gone and the build is a plain static site.
 
-## Event rulebooks
+## What the chat does
 
-The organisers' signed rulebooks are transcribed into `public/event-rules.js`: Devibes AI (Vibe Coding Competition), Prompt4Planet (AI Image Generation Competition) and EcoHype (Reel Making Competition). That one file is the single source of truth, and it is shared by:
+Three things, and nothing else:
 
-- the registration chat (`index.html` → `Rules help`), which quotes the same rules and links them from `Event information`.
+- **Register for the Fest** — one question at a time, then a summary that is saved
+  only after the student confirms.
+- **Event Information** — the official details of each event: the live status and
+  deadline from the backend, plus the published details from the rulebook.
+- **Check my registration** — look up an entry with the private access code, then
+  edit or cancel it.
 
-The bot's event ⇄ rulebook config sits at the top of that file (`TECHNOHOLIC_EVENT_RULES.config`), one row per competition:
+There is no FAQ and no rulebook browsing in the chat: the rule questions go to the
+organising team.
 
-| Registration event | Rulebook | Chat label |
-| --- | --- | --- |
-| `Devibes AI` | Vibe Coding Competition | `Devibes AI · Vibe coding` |
-| `Prompt4Planet` | AI Image Generation Competition (poster) | `Prompt4Planet · Poster` |
-| `EcoHype` | Reel Making Competition | `EcoHype · Reel` |
+The college list is one dropdown of the 50 official colleges, with the location next
+to each name. The college type is **derived from the list**, never asked for. A
+student whose college is not on the list types the name, which is recorded exactly as
+entered and counted as `Other College`.
 
-The chat accepts the event name, the plain-language name in either column or the chat label, so "vibe coding", "poster" and "reel" all resolve to the right rulebook. Add a row here (and the matching rulebook in `EVENTS`) when another event gets published rules.
+A student picks their events by tapping the chips — **several events in one
+registration** — and finishes with `Done`. "No Event — Attending the fest only" is
+the alternative. For Project Expo the chat asks for the **name of the Team Head**
+(their own name or another member's), the project name, the team size and the rest of
+the team.
 
-When a rulebook is revised, edit only `public/event-rules.js` — the chat updates with it. Keep the wording faithful to the issued document; the search tool (`window.TECHNOHOLIC_RULES_SEARCH`) only quotes existing rule lines and never invents a rule. `npm test` checks that every rulebook is present and that common questions resolve to the right line.
+## Registration IDs
+
+Every event has its own letter, and a student who is only attending the fest gets a
+`T` ID of their own, so there are five IDs in all:
+
+| ID | Who it belongs to |
+| --- | --- |
+| `D1`, `D2`… | Devibes AI |
+| `P1`, `P2`… | Prompt4Planet |
+| `E1`, `E2`… | EcoHype |
+| `H1`, `H2`… | Project Expo |
+| `T1`, `T2`… | Attending the fest only, no event |
+
+The IDs are issued by the Apps Script backend, never by the chat, and a student can
+enter several events in one registration and get one ID per event.
 
 **Registration is live.** The chat saves to the organisers' spreadsheet
 `Technoholic 6.0 — Registrations`
 (`1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI`), which has the five released tabs with
 the exact headers the backend verifies, the earlier entries migrated, and the superseded
 layout kept as `Legacy - *` backups. `WEB_APP_URL` in `public/google-sheets-config.js`
-points at the deployed Apps Script web app; event IDs (`D…`, `P…`, `E…`) are issued there,
-never by the browser.
+points at the deployed Apps Script web app.
 
 Redeploying or updating that backend is documented in
 [DEPLOY_REGISTRATION_API.md](DEPLOY_REGISTRATION_API.md); the database contract, its
@@ -59,21 +81,17 @@ failure behaviour and the security limits are in
 [GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md). If `WEB_APP_URL` is ever blanked, the
 chat fails closed: it collects the details, refuses to save, and never invents an ID.
 
-The chat follows the organisers' *Registration Chatbot — System Instructions*: it asks
-one question at a time, never asks Student/Teacher, shows the official college list as a
-single dropdown (with the location next to each college) instead of asking Degree or
-Junior, lets students pick several events or "No Event",
-collects Project Expo teams from the Team Head only, and shows a summary that is saved
-only after explicit confirmation. Event IDs (`D1`, `P1`, `E1`…) are generated by the
-Apps Script backend, never by the chat, and are stored across the five required tabs
-(`Registration`, `Devibes AI`, `Prompt4Planet`, `EcoHype`, `Project Expo`). See
-[GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md).
+## Event rulebooks
 
-The official college list lives in `public/colleges.js`: the 34-college Degree College
-List (with the location the organisers gave for each) plus the junior schools and the
-few degree colleges that list does not repeat, all in one dropdown of 50. The college
-type is **derived from the list**, never asked for. Students whose college is not listed
-choose **Other College** and type the name, which is recorded exactly as entered and
-counted as `Other College`.
+The organisers' signed rulebooks are transcribed into `public/event-rules.js`: Devibes AI (Vibe Coding Competition), Prompt4Planet (AI Image Generation Competition), EcoHype (Reel Making Competition) and Project Expo (3 Minute Presentation). That one file is the single source of truth: the chat shows each event's published details from it, and the tests check that every rulebook is there.
 
-**The private access code is never shown to students.** Each registration row is keyed by a 64-character code that lives only in the spreadsheet; the backend does not return it and the chat never displays it. Students are told their event IDs and to contact the organising team for changes, and organisers hand the code over (or make the edit) on request. The setup guide describes the bearer-credential, privacy, concurrency and deployment limitations. Do not open registration publicly without evaluating them.
+| Registration event | Rulebook |
+| --- | --- |
+| `Devibes AI` | Vibe Coding Competition |
+| `Prompt4Planet` | AI Image Generation Competition (poster) |
+| `EcoHype` | Reel Making Competition |
+| `Project Expo` | Project Expo — 3 Minute Presentation |
+
+When a rulebook is revised, edit only `public/event-rules.js` — the chat updates with it. Keep the wording faithful to the issued document.
+
+**The private access code is never shown to students.** Each registration row is keyed by a 64-character code that lives only in the spreadsheet; the backend does not return it and the chat never displays it. Students are told their IDs and to contact the organising team for changes, and organisers hand the code over (or make the edit) on request. The setup guide describes the bearer-credential, privacy, concurrency and deployment limitations. Do not open registration publicly without evaluating them.

@@ -9,13 +9,16 @@ document asks for **exactly five tabs** in the registration spreadsheet:
 | `Devibes AI` | Devibes AI entry | `D1`, `D2`, `D3`… |
 | `Prompt4Planet` | Prompt4Planet entry | `P1`, `P2`, `P3`… |
 | `EcoHype` | EcoHype entry | `E1`, `E2`, `E3`… |
-| `Project Expo` | Project Expo team | `E1`, `E2`, `E3`… |
+| `Project Expo` | Project Expo team | `H1`, `H2`, `H3`… |
 
-EcoHype and Project Expo both use the `E` prefix but are generated separately from
-their own tab, and the chat always shows the event name next to the ID.
+Every event has its own letter, counted from its own tab, and the chat always shows
+the event name next to the ID. A student who is only attending the fest — no event —
+is given a `T` ID of their own (`T1`, `T2`, `T3`…) in the `Attending_Only_ID` column
+of the `Registration` tab, so there are five IDs in all: `D`, `P`, `E`, `H` and `T`.
 There is **no general registration ID**: the `Registration` tab holds one column per
-event (`Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`) plus a
-private access code that keys the row for check, edit and cancel.
+event (`Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`), the
+`Attending_Only_ID` column, plus a private access code that keys the row for check,
+edit and cancel.
 
 `College_Type` is filled in automatically. The chat does **not** ask the student whether
 they are at a degree or a junior college: it derives the type from the college they pick
@@ -56,7 +59,7 @@ Tabs now in the spreadsheet:
    `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`, `College_Name`,
    `Class_Year`, `Department_Stream`, `Devibes_AI_ID`, `Prompt4Planet_ID`,
    `EcoHype_ID`, `Project_Expo_ID`, `Attending_Only`, `Registration_Date`,
-   `Registration_Status`, `Last_Updated`
+   `Registration_Status`, `Last_Updated`, `Attending_Only_ID`
 
    `Devibes AI`, `Prompt4Planet`, `EcoHype` (identical headers)
    `Event_ID`, `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`,
@@ -95,8 +98,9 @@ Tabs now in the spreadsheet:
 5. Test with an organiser-controlled registration: multiple events at once, "No Event",
    a Project Expo team, a correction through a code you read from the spreadsheet, then
    cancel it.
-   Confirm the event IDs are `D…`/`P…`/`E…`, that they never change on edits, and that
-   the `Registration` tab stays consistent with each event tab.
+   Confirm the event IDs are `D…`/`P…`/`E…`/`H…` (and `T…` for a student who is only
+   attending the fest), that they never change on edits, and that the `Registration` tab
+   stays consistent with each event tab.
 
 ## The old database
 
@@ -109,11 +113,13 @@ migrated into the new tabs, keeping its existing keys:
 
 | Migrated entry | `Registration` row | Event tab row |
 | --- | --- | --- |
-| Tushar, `tusharttm@gmail.com`, Devibes AI team | access code `2aa9958e…cff81f`, `D1` | `Devibes AI` row `D1`, `Project Expo` row `E1` |
-| Tushar, `ttm@gmail.com`, Prompt4Planet | access code `180eb694…2c2a8`, `P6001` | `Prompt4Planet` row `P6001`, `Project Expo` row `E2` |
+| Tushar, `tusharttm@gmail.com`, Devibes AI team | access code `2aa9958e…cff81f`, `D1` | `Devibes AI` row `D1`, `Project Expo` row `H1` |
+| Tushar, `ttm@gmail.com`, Prompt4Planet | access code `180eb694…2c2a8`, `P6001` | `Prompt4Planet` row `P6001`, `Project Expo` row `H2` |
 
 Those two entries therefore keep the event IDs the students may already have been
-given, and their private access codes still work. The `Legacy - *` tabs are ignored by
+given, and their private access codes still work. Their Project Expo rows were renamed
+from the old `E1`/`E2` to `H1`/`H2` when Project Expo got its own letter, so the
+Project Expo column holds no IDs that look like EcoHype ones. The `Legacy - *` tabs are ignored by
 the chat: nothing in them is counted, checked for duplicates or shown to students.
 Reconcile them by hand and delete them once you are satisfied.
 
