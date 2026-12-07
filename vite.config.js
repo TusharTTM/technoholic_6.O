@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
 
+/*
+ * The site is the registration bot alone: a static page in `index.html` plus
+ * the plain scripts in `public/`. No framework plugin is needed, and `base`
+ * is relative so the same build works from a domain root and from a project
+ * sub-path such as GitHub Pages.
+ */
 export default defineConfig({
-  plugins: [react()],
   base: './',
   server: {
     host: '0.0.0.0',

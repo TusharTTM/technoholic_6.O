@@ -1,6 +1,8 @@
 # Technoholic 6.0
 
-React/Vite festival site with a student registration chat at `public/registration-bot.html` and the official event rulebooks built in.
+The site is the student registration bot and nothing else: one screen at the root
+(`index.html`), the bot's code in `public/registration-chat.js` and the official
+event rulebooks it quotes.
 
 ```bash
 npm ci
@@ -9,12 +11,27 @@ npm run build
 npm test
 ```
 
+## The site
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | The whole published site: the registration bot screen. |
+| `public/registration-chat.js` | The bot: registration flow, check / edit / cancel, college handling, rulebook answers. |
+| `public/colleges.js` | The official college list, with locations and the type derived from it. |
+| `public/event-rules.js` | The organisers' rulebooks, quoted by the bot. |
+| `public/google-sheets-config.js` | The deployed Apps Script endpoint the bot saves to. |
+| `public/registration-bot.html` | A redirect to the root, so the old chatbot address still works. |
+| `google-apps-script/Code.gs` | The registration backend. |
+
+The landing page that used to live here (Home, Events, About, Sponsors, the
+navigation and the separate Rulebooks dialog) has been removed. The bot is the
+only surface, so `src/` and React are gone and the build is a plain static site.
+
 ## Event rulebooks
 
 The organisers' signed rulebooks are transcribed into `public/event-rules.js`: Devibes AI (Vibe Coding Competition), Prompt4Planet (AI Image Generation Competition) and EcoHype (Reel Making Competition). That one file is the single source of truth, and it is shared by:
 
-- the site's **Rulebooks** dialog (`src/components/Rulebook.jsx`, opened from the nav, from each event card and from About), which shows the full rulebook for each event and answers plain-language questions such as "how long should the reel be?";
-- the registration chat (`public/registration-bot.html` → `Rules help`), which quotes the same rules and links them from `Event information`.
+- the registration chat (`index.html` → `Rules help`), which quotes the same rules and links them from `Event information`.
 
 The bot's event ⇄ rulebook config sits at the top of that file (`TECHNOHOLIC_EVENT_RULES.config`), one row per competition:
 
@@ -26,7 +43,7 @@ The bot's event ⇄ rulebook config sits at the top of that file (`TECHNOHOLIC_E
 
 The chat accepts the event name, the plain-language name in either column or the chat label, so "vibe coding", "poster" and "reel" all resolve to the right rulebook. Add a row here (and the matching rulebook in `EVENTS`) when another event gets published rules.
 
-When a rulebook is revised, edit only `public/event-rules.js` — the dialog and the chat update together. Keep the wording faithful to the issued document; the search tool (`window.TECHNOHOLIC_RULES_SEARCH`) only quotes existing rule lines and never invents a rule. `npm test` checks that every rulebook is present and that common questions resolve to the right line.
+When a rulebook is revised, edit only `public/event-rules.js` — the chat updates with it. Keep the wording faithful to the issued document; the search tool (`window.TECHNOHOLIC_RULES_SEARCH`) only quotes existing rule lines and never invents a rule. `npm test` checks that every rulebook is present and that common questions resolve to the right line.
 
 **Registration is live.** The chat saves to the organisers' spreadsheet
 `Technoholic 6.0 — Registrations`
