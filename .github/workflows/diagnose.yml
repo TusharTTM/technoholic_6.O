@@ -1,0 +1,30 @@
+name: Diagnose registration deployments
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check both deployments
+        env:
+          NEW_URL: ${{ vars.NEW_URL }}
+        run: |
+          set -u
+          OLD='https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec'
+          NEW='https://script.google.com/macros/s/AKfycbwQderbimMOEMdGaIiRdIIH4pIrPTFSbD2T7UEE_UteLFhlsfy55efz6fKSIMRGF_lU/exec'
+          for label in OLD NEW; do
+            if [ "$label" = OLD ]; then url="$OLD"; else url="$NEW"; fi
+            echo "===== $label ====="
+            echo "--- GET ---"
+            curl -sS -m 30 -w '\n[http %{http_code}]\n' "$url" || echo "[GET transport failed]"
+            echo "--- POST status ---"
+            curl -sS -m 30 -w '\n[http %{http_code}]\n' \
+              -X POST -H 'Content-Type: application/json' \
+              --data '{"action":"status"}' "$url" || echo "[POST transport failed]"
+            echo
+          done
