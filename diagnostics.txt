@@ -1,0 +1,7 @@
+===== LEGACY deployment (the one the site uses) =====
+--- GET /events ---
+{"ok":true,"events":[{"name":"Devibes AI","description":"","date":"","time":"","venue":"","eligibility":"","status":"Open","deadline":"2026-12-19T23:59:59+05:30"},{"name":"Prompt4Planet","description":"","date":"","time":"","venue":"","eligibility":"","status":"Open","deadline":"2026-12-19T23:59:59+05:30"},{"name":"EcoHype","description":"","date":"","time":"","venue":"","eligibility":"","status":"Open","deadline":"2026-12-19T23:59:59+05:30"},{"name":"Project Expo","description":"","date":"","time":"","venue":"","eligibility":"Individual projects permitted","status":"Open","deadline":"2026-12-19T23:59:59+05:30"}]}
+--- POST status ---
+{"ok":false,"error":"Unknown request."}
+--- POST lookup with a bogus code (proves the sheet is readable) ---
+{"ok":false,"error":"Registration not found. Please check your access code."}
