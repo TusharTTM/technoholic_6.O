@@ -66,6 +66,33 @@ function say(message, outgoing = false) {
   messages.appendChild(row);
   messages.scrollTop = messages.scrollHeight;
 }
+/* A "working on it" bubble. It stays on screen while a slow request runs and
+ * is replaced by the real answer, so a student never has to wonder whether the
+ * tap registered. */
+function pending(message) {
+  const row = document.createElement('div');
+  row.className = 'message-row bot is-pending';
+  row.setAttribute('role', 'status');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble pending-bubble';
+  bubble.textContent = message;
+  row.appendChild(bubble);
+  messages.appendChild(row);
+  messages.scrollTop = messages.scrollHeight;
+  return {
+    replace(text) {
+      row.classList.remove('is-pending');
+      row.removeAttribute('role');
+      bubble.classList.remove('pending-bubble');
+      const body = document.createElement('div');
+      body.className = 'bubble';
+      body.textContent = text;
+      row.replaceChildren(body);
+      messages.scrollTop = messages.scrollHeight;
+    },
+    remove() { row.remove(); },
+  };
+}
 /* The composer textbox exists only when a typed answer is expected. When the
  * next answer is a button, a radio choice or the college list, typing is not a
  * valid way in, so the textbox and its send button are taken away. */
@@ -762,9 +789,20 @@ async function handle(raw) {
           return;
         }
         busy = true;
-        const result = await request({ action: 'register', data: submitPayload() });
+        // The registration is written to the spreadsheet row by row, so it can
+        // take a few seconds. Say so, and take the buttons away so the tap
+        // cannot be repeated while it runs.
+        const waiting = pending('Your registration is being processed — please wait a moment. Do not close this page.');
+        buttons([]);
+        let result;
+        try {
+          result = await request({ action: 'register', data: submitPayload() });
+        } catch (error) {
+          waiting.remove();
+          throw error;
+        }
         busy = false;
-        say(confirmation(result));
+        waiting.replace(confirmation(result));
         backToMenu();
         return;
       }
