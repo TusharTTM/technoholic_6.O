@@ -20,7 +20,7 @@ function setup(backend = {}, options = {}) {
     };
   }
   const elements = Object.fromEntries(
-    ['#chat-messages', '#chat-form', '#chat-input', '#quick-replies', '#secondary-replies', '#bot-status', '#college-select', '#reset-chat', '#theme-toggle']
+    ['#chat-messages', '#chat-form', '#chat-input', '#quick-replies', '#secondary-replies', '#college-select', '#theme-toggle']
       .map(key => [key, element()]),
   );
   const document = {
