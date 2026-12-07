@@ -149,18 +149,14 @@ test('Project Expo stores the team in its own tab with an H id', () => {
   assert.equal(row[9], 'Bob Jones');
 });
 
-test('the Team Head may be another member of the team', () => {
+test('a non-head cannot register a Project Expo team', () => {
   const { post, sheets } = setup();
   const response = post('register', {
     data: person({ events: ['Project Expo'], expo: { head: 'Bob Jones', project: 'Solar tracker', members: ['Bob Jones', 'Cara Lee'] } }),
   });
-  assert.equal(response.ok, true);
-  const row = sheets['Project Expo'].rows[1];
-  assert.equal(row[2], 'Bob Jones', 'the Team Head is recorded by name');
-  assert.equal(row[8], 'Bob Jones');
-  assert.equal(row[9], 'Cara Lee');
-  // The student who registered is still the registrant on the master row.
-  assert.equal(sheets.Registration.rows[1][1], 'Alice Smith');
+  assert.equal(response.ok, false);
+  assert.match(response.error, /Only the Team Head can register/);
+  assert.equal(sheets['Project Expo'].rows.length, 1, 'no Expo row is written');
 });
 
 test('college type, events and team size are validated', () => {
