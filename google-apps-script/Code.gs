@@ -25,7 +25,7 @@ var HEADERS = {};
 HEADERS[REGISTRATION] = [
   'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream',
   'Devibes_AI_ID', 'Prompt4Planet_ID', 'EcoHype_ID', 'Project_Expo_ID',
-  'Attending_Only', 'Registration_Date', 'Registration_Status', 'Last_Updated'
+  'Attending_Only', 'Registration_Date', 'Registration_Status', 'Last_Updated', 'Attending_Only_ID'
 ];
 HEADERS[DEVIBES] = [
   'Event_ID', 'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream',
@@ -43,11 +43,18 @@ HEADERS[EXPO] = [
 var EVENTS = 'Events';
 HEADERS[EVENTS] = ['Event_ID', 'Event_Name', 'Event_Description', 'Event_Date', 'Event_Time', 'Venue', 'Eligibility', 'Registration_Status', 'Maximum_Participants', 'Current_Registrations', 'Available_Seats', 'Registration_Deadline'];
 
+// Registration IDs. Every event has its own letter, and a student who is
+// only attending the fest gets a T ID: D1 (Devibes AI), P1 (Prompt4Planet),
+// E1 (EcoHype), H1 (Project Expo) and T1 (attending the fest only).
 var ID_PREFIX = {};
 ID_PREFIX[DEVIBES] = 'D';
 ID_PREFIX[PROMPT] = 'P';
 ID_PREFIX[ECOHYPE] = 'E';
-ID_PREFIX[EXPO] = 'E';
+ID_PREFIX[EXPO] = 'H';
+var ATTENDING_PREFIX = 'T';
+// The column that holds the T ID. It is the last column, so an older
+// deployment that knows only the first fifteen columns keeps working.
+var ATTENDING_ID_COLUMN = HEADERS[REGISTRATION].length - 1;
 var ID_COLUMN = {};
 ID_COLUMN[DEVIBES] = 'H';
 ID_COLUMN[PROMPT] = 'I';
@@ -132,7 +139,7 @@ function cleanEvents(v) {
   return out;
 }
 
-function cleanExpo(raw, personName) {
+function cleanExpo(raw) {
   if (!raw) throw Error('Please provide your Project Expo team details.');
   if (raw.head === false) throw Error('Only the Team Head should register a Project Expo team.');
   var project = need(raw.project, 'project name');
@@ -140,11 +147,14 @@ function cleanExpo(raw, personName) {
   if (!Array.isArray(members) || !members.length) throw Error('Please provide the names of all team members, including the Team Head.');
   if (members.length > 4) throw Error('A Project Expo team can have a maximum of 4 members, including the Team Head. Please provide a valid team size.');
   members = members.map(function (name, i) { return need(name, i === 0 ? 'Team Head name' : 'team member name'); });
-  if (members[0].toLowerCase() !== personName.toLowerCase()) throw Error('Member 1 must be the Team Head.');
+  // The chat asks for the name of the Team Head, which may be the student
+  // registering or another member of the team.
+  var head = raw.head === true ? members[0] : need(raw.head, 'Team Head name');
+  if (members[0].toLowerCase() !== head.toLowerCase()) throw Error('Member 1 must be the Team Head.');
   var lower = members.map(function (n) { return n.toLowerCase(); });
   if (new Set(lower).size !== lower.length) throw Error('Please provide each team member only once.');
   if (Number(raw.size) && Number(raw.size) !== members.length) throw Error('The number of members must match the names you provided.');
-  return { project: project, members: members };
+  return { project: project, head: head, members: members };
 }
 
 function cleanRegistration(data) {
@@ -159,8 +169,8 @@ function cleanRegistration(data) {
   };
   var events = cleanEvents(data.events);
   var expo = data.expo || null;
-  if (events.indexOf(EXPO) !== -1) expo = cleanExpo(expo, person.name);
-  else if (expo && expo.members) expo = cleanExpo(expo, person.name);
+  if (events.indexOf(EXPO) !== -1) expo = cleanExpo(expo);
+  else if (expo && expo.members) expo = cleanExpo(expo);
   return { person: person, events: events, expo: expo };
 }
 
@@ -234,6 +244,16 @@ function nextEventId(name, eventRowsForTab) {
   return prefix + (max + 1);
 }
 
+/** Next ID for a student who is only attending the fest, from the master tab. */
+function nextAttendingId(registrationRows) {
+  var max = 0;
+  registrationRows.forEach(function (r) {
+    var match = text(r[ATTENDING_ID_COLUMN]).toUpperCase().match(/^([A-Z])(\d+)$/);
+    if (match && match[1] === ATTENDING_PREFIX) max = Math.max(max, Number(match[2]));
+  });
+  return ATTENDING_PREFIX + (max + 1);
+}
+
 /** The Registration master row for a private access code (organiser-issued). */
 function findRegistration(code) {
   code = text(code);
@@ -290,18 +310,20 @@ function register(data) {
   var now = new Date().toISOString();
   var ids = {};
   events.forEach(function (name) { ids[name] = nextEventId(name, eventRowsFor(name)); });
+  // A student who is only attending the fest gets a T ID of their own.
+  var attendingId = events.length ? '' : nextAttendingId(all);
 
   var registrationRow = [
     accessCode, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream),
     ids[DEVIBES] || '', ids[PROMPT] || '', ids[ECOHYPE] || '', ids[EXPO] || '',
-    events.length ? 'No' : 'Yes', now, 'Confirmed', now
+    events.length ? 'No' : 'Yes', now, 'Confirmed', now, attendingId
   ];
   var eventRowsToWrite = events.filter(function (name) { return name !== EXPO; }).map(function (name) {
     return [ids[name], accessCode, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(person.year), safe(person.stream), now, 'Confirmed', now];
   });
   var members = clean.expo ? clean.expo.members : [];
   var expoRow = ids[EXPO] ? [
-    ids[EXPO], accessCode, safe(person.name), safe(person.email), person.collegeType, safe(person.college), safe(clean.expo.project),
+    ids[EXPO], accessCode, safe(clean.expo.head), safe(person.email), person.collegeType, safe(person.college), safe(clean.expo.project),
     members.length, safe(members[0]), safe(members[1]), safe(members[2]), safe(members[3]), now, 'Confirmed', now
   ] : null;
 
@@ -359,6 +381,7 @@ function register(data) {
   return {
     status: 'Confirmed',
     attendingOnly: events.length === 0,
+    attendingId: attendingId,
     events: events.map(function (name) { return { event: name, id: ids[name] }; })
   };
 }
@@ -375,10 +398,12 @@ function lookup(code) {
     year: text(row[5]),
     stream: text(row[6]),
     attendingOnly: text(row[11]) === 'Yes',
+    attendingId: text(row[ATTENDING_ID_COLUMN]),
     status: text(row[13]),
     events: personEvents(row),
     expo: expo ? {
       project: text(expo.row[6]),
+      head: text(expo.row[2]),
       members: expo.row.slice(8, 8 + Number(expo.row[7])).map(text).filter(Boolean)
     } : null
   };
@@ -417,7 +442,7 @@ function update(code, data) {
     year: current.year, stream: current.stream
   }, data || {});
   merged.events = data && data.events ? data.events : current.events.map(function (e) { return e.event; });
-  merged.expo = data && data.expo ? data.expo : (current.expo ? { project: current.expo.project, members: current.expo.members } : null);
+  merged.expo = data && data.expo ? data.expo : (current.expo ? { project: current.expo.project, head: current.expo.head, members: current.expo.members } : null);
   var clean = cleanRegistration(merged);
   var person = clean.person;
   var existingEvents = current.events.map(function (e) { return e.event; });
@@ -452,7 +477,7 @@ function update(code, data) {
     if (!expo) throw Error('Your Project Expo team record is missing. Please contact the organisers.');
     var values = expo.row.slice();
     var members = clean.expo.members;
-    values[2] = safe(person.name); values[3] = safe(person.email); values[4] = person.collegeType; values[5] = safe(person.college);
+    values[2] = safe(clean.expo.head); values[3] = safe(person.email); values[4] = person.collegeType; values[5] = safe(person.college);
     values[6] = safe(clean.expo.project); values[7] = members.length;
     for (var i = 0; i < 4; i += 1) values[8 + i] = safe(members[i]);
     values[14] = now;

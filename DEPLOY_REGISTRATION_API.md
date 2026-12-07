@@ -81,7 +81,8 @@ student (use `+test` in the email so it is obvious):
 
 1. Choose two events plus a Project Expo team → confirm.
 2. Check that the `Registration` tab got one row, each chosen event tab got one row with
-   a `D…`/`P…`/`E…` ID, and `Project Expo` got the team row.
+   a `D…`/`P…`/`E…`/`H…` ID, and `Project Expo` got the team row. A registration with
+   no event gets a `T…` ID in `Attending_Only_ID` instead.
 3. Check the `Events` tab counts went up.
 4. Read the private access code from column A of the new `Registration` row and use it to
    check, edit and then cancel the entry. Students never see this code; the chat only

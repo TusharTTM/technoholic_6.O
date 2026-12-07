@@ -27,9 +27,12 @@ test('the chatbot keeps every dependency it loads', () => {
     assert.ok(fs.existsSync(file), `${file} is missing`);
   }
   const chat = read('public/registration-chat.js');
-  for (const global of ['TECHNOHOLIC_SHEETS_CONFIG', 'TECHNOHOLIC_EVENT_RULES', 'TECHNOHOLIC_RULES_SEARCH', 'TECHNOHOLIC_COLLEGES']) {
+  for (const global of ['TECHNOHOLIC_SHEETS_CONFIG', 'TECHNOHOLIC_EVENT_RULES', 'TECHNOHOLIC_COLLEGES']) {
     assert.match(chat, new RegExp(global), `the chat no longer reads ${global}`);
   }
+  // The rules are out of the chat: it shows the official event details, but it
+  // does not search or quote the rulebooks.
+  assert.doesNotMatch(chat, /TECHNOHOLIC_RULES_SEARCH/, 'the chat must not answer rule questions');
 });
 
 test('the old chatbot address still lands on the bot', () => {

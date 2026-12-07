@@ -78,7 +78,8 @@ test('one registration writes the master row and one row per selected event', ()
   assert.equal(sheets['Devibes AI'].rows[1][1], accessCode);
   assert.equal(sheets.EcoHype.rows[1][0], 'E1');
   assert.equal(sheets.Prompt4Planet.rows.length, 1, 'an unselected event gets no row');
-  assert.equal(master.length, 15);
+  assert.equal(master.length, 16);
+  assert.equal(master[15], '', 'a student with an event gets no attending-only ID');
 });
 
 test('each event keeps its own independent counter', () => {
@@ -90,28 +91,48 @@ test('each event keeps its own independent counter', () => {
   assert.deepEqual(ids(b), { 'Devibes AI': 'D2', EcoHype: 'E2' });
 });
 
-test('attending only gets no event ID and no event row', () => {
+test('attending only gets a T ID of its own and no event row', () => {
   const { post, sheets } = setup();
   const result = post('register', { data: person({ events: [] }) }).result;
   assert.deepEqual(Array.from(result.events), []);
   assert.equal(result.attendingOnly, true);
+  assert.equal(result.attendingId, 'T1');
   assert.equal(sheets.Registration.rows[1][11], 'Yes');
+  assert.equal(sheets.Registration.rows[1][15], 'T1');
   for (const name of ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']) assert.equal(sheets[name].rows.length, 1);
+
+  // The T ID counts up like the event IDs.
+  const second = post('register', { data: person({ email: 'bob@example.com', events: [] }) }).result;
+  assert.equal(second.attendingId, 'T2');
 });
 
-test('Project Expo stores the team in its own tab with an E id', () => {
+test('Project Expo stores the team in its own tab with an H id', () => {
   const { post, sheets } = setup();
   const result = post('register', {
-    data: person({ events: ['Project Expo'], expo: { head: true, project: 'Solar tracker', members: ['Alice Smith', 'Bob Jones'] } }),
+    data: person({ events: ['Project Expo'], expo: { head: 'Alice Smith', project: 'Solar tracker', members: ['Alice Smith', 'Bob Jones'] } }),
   }).result;
-  assert.deepEqual(Array.from(result.events), [{ event: 'Project Expo', id: 'E1' }]);
+  assert.deepEqual(Array.from(result.events), [{ event: 'Project Expo', id: 'H1' }]);
   const row = sheets['Project Expo'].rows[1];
-  assert.equal(row[0], 'E1');
+  assert.equal(row[0], 'H1');
   assert.equal(row[2], 'Alice Smith');
   assert.equal(row[6], 'Solar tracker');
   assert.equal(row[7], 2);
   assert.equal(row[8], 'Alice Smith');
   assert.equal(row[9], 'Bob Jones');
+});
+
+test('the Team Head may be another member of the team', () => {
+  const { post, sheets } = setup();
+  const response = post('register', {
+    data: person({ events: ['Project Expo'], expo: { head: 'Bob Jones', project: 'Solar tracker', members: ['Bob Jones', 'Cara Lee'] } }),
+  });
+  assert.equal(response.ok, true);
+  const row = sheets['Project Expo'].rows[1];
+  assert.equal(row[2], 'Bob Jones', 'the Team Head is recorded by name');
+  assert.equal(row[8], 'Bob Jones');
+  assert.equal(row[9], 'Cara Lee');
+  // The student who registered is still the registrant on the master row.
+  assert.equal(sheets.Registration.rows[1][1], 'Alice Smith');
 });
 
 test('college type, events and team size are validated', () => {
@@ -121,7 +142,7 @@ test('college type, events and team size are validated', () => {
   assert.match(post('register', { data: person({ events: ['Rocketry'] }) }).error, /listed event/);
   assert.match(post('register', { data: person({ events: [] , email: 'bad' }) }).error, /valid email/);
   const tooBig = post('register', {
-    data: person({ events: ['Project Expo'], expo: { head: true, project: 'X', members: ['Alice Smith', 'B', 'C', 'D', 'E'] } }),
+    data: person({ events: ['Project Expo'], expo: { head: 'Alice Smith', project: 'X', members: ['Alice Smith', 'B', 'C', 'D', 'E'] } }),
   });
   assert.match(tooBig.error, /maximum of 4 members/);
   const notHead = post('register', {
@@ -147,7 +168,7 @@ test('duplicate email plus event is rejected, and events stay independent', () =
 
 test('lookup, update and cancel use the private access code across all tabs', async () => {
   const { post, sheets } = setup();
-  post('register', { data: person({ events: ['Devibes AI', 'Project Expo'], expo: { head: true, project: 'Old name', members: ['Alice Smith'] } }) });
+  post('register', { data: person({ events: ['Devibes AI', 'Project Expo'], expo: { head: 'Alice Smith', project: 'Old name', members: ['Alice Smith'] } }) });
   const accessCode = sheets.Registration.rows[1][0];
 
   const found = post('lookup', { id: accessCode }).result;
@@ -156,7 +177,7 @@ test('lookup, update and cancel use the private access code across all tabs', as
   assert.deepEqual(Array.from(found.events, e => e.event), ['Devibes AI', 'Project Expo']);
   assert.equal(found.expo.project, 'Old name');
 
-  const updated = post('update', { id: accessCode, data: { stream: 'Information Technology', expo: { head: true, project: 'New name', members: ['Alice Smith', 'Bob'] } } }).result;
+  const updated = post('update', { id: accessCode, data: { stream: 'Information Technology', expo: { head: 'Alice Smith', project: 'New name', members: ['Alice Smith', 'Bob'] } } }).result;
   assert.equal(updated.stream, 'Information Technology');
   assert.equal(sheets['Devibes AI'].rows[1][7], 'Information Technology');
   assert.equal(sheets['Project Expo'].rows[1][6], 'New name');
@@ -224,5 +245,26 @@ test('the API needs exactly the five Registration tabs plus optional organisers 
   assert.equal(ctx.HEADERS.Registration[7], 'Devibes_AI_ID');
   assert.equal(ctx.HEADERS.Registration[10], 'Project_Expo_ID');
   assert.equal(ctx.HEADERS.Registration.indexOf('Registration_ID'), 0);
+  assert.equal(ctx.HEADERS.Registration[15], 'Attending_Only_ID', 'a student who only attends the fest gets a T ID');
   assert.ok(!ctx.HEADERS.Registration.some(header => /general/i.test(header)), 'no general registration ID column');
+});
+
+test('every event has its own letter for its ID', () => {
+  const { ctx, post } = setup();
+  assert.equal(ctx.ID_PREFIX['Devibes AI'], 'D');
+  assert.equal(ctx.ID_PREFIX.Prompt4Planet, 'P');
+  assert.equal(ctx.ID_PREFIX.EcoHype, 'E');
+  assert.equal(ctx.ID_PREFIX['Project Expo'], 'H');
+  assert.equal(ctx.ATTENDING_PREFIX, 'T');
+
+  const result = post('register', {
+    data: person({
+      events: ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo'],
+      expo: { head: 'Alice Smith', project: 'Solar tracker', members: ['Alice Smith'] },
+    }),
+  }).result;
+  assert.deepEqual(
+    Array.from(result.events, e => [e.event, e.id]),
+    [['Devibes AI', 'D1'], ['Prompt4Planet', 'P1'], ['EcoHype', 'E1'], ['Project Expo', 'H1']],
+  );
 });

@@ -9,26 +9,29 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
  *  - never asks Student/Teacher;
  *  - shows the official college list as one dropdown, with no degree/junior
  *    question: the college type is recorded from the list automatically;
- *  - allows several events at once, or "No Event" for attendees;
- *  - collects Project Expo team details only from the Team Head;
+ *  - lets a student pick several events at once, or "No Event" to attend the
+ *    fest only;
+ *  - collects the Project Expo team details, including the name of the Team Head;
  *  - shows a full summary and saves only after explicit confirmation;
- *  - displays only event IDs returned by the backend (D1, P1, E1...);
+ *  - shows only the IDs the backend issues: D1 (Devibes AI), P1
+ *    (Prompt4Planet), E1 (EcoHype), H1 (Project Expo) and T1 for a student
+ *    who is only attending the fest;
  *  - never claims success when the backend fails.
  *
- * Rule questions are answered only from the uploaded rulebooks in
- * public/event-rules.js; nothing about events is invented.
+ * The chat covers three things: registering, the official details of an event
+ * and a student's own registration IDs. It does not answer questions about
+ * the rulebooks — the organising team handles those.
  */
 
 const url = window.TECHNOHOLIC_SHEETS_CONFIG.WEB_APP_URL;
 const rulebook = window.TECHNOHOLIC_EVENT_RULES;
-const ruleSearch = window.TECHNOHOLIC_RULES_SEARCH;
 const collegeData = window.TECHNOHOLIC_COLLEGES;
 const collegeList = (collegeData && collegeData.list) || [];
-const OTHER_COLLEGE = (collegeData && collegeData.otherLabel) || 'Other College — Please enter your college name';
 const OTHER_COLLEGE_TYPE = (collegeData && collegeData.otherType) || 'Other College';
 const EVENT_LIST = ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo'];
 const ATTEND_ONLY = 'No Event — Attending the fest only';
-const MAIN_MENU = ['Register for the Fest', 'Event Information', 'FAQ / Help'];
+const MAIN_MENU = ['Register for the Fest', 'Event Information', 'Check my registration'];
+const UNKNOWN = "I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.";
 const WELCOME = [
   'Welcome to TECHNOHOLIC 6.O! 🎉',
   'Sankalp: Recode the Future, Rebuild the Planet 🌍',
@@ -38,11 +41,7 @@ const WELCOME = [
 
 const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), status = document.querySelector('#bot-status');
 const collegeSelect = document.querySelector('#college-select');
-const ruleConfig = (rulebook && rulebook.config) || [];
-const ruleLabels = ruleConfig.map(row => row.buttonLabel);
-const RULE_NAMES = ruleLabels.length ? ruleLabels : EVENT_LIST;
-const ruleSummary = ruleConfig.map(row => row.shortName + ' — ' + row.event + ' (' + row.rulebook + ')').join('; ');
-let state, data, mode, code, events = [], busy = false, skipCollegeSelect = false;
+let state, data, mode, code, events = [], busy = false, current = null;
 
 const labels = { name: 'full name', email: 'email address', college: 'college name', year: 'class / year', stream: 'department / stream' };
 
@@ -58,14 +57,17 @@ function say(message, outgoing = false) {
   messages.appendChild(row);
   messages.scrollTop = messages.scrollHeight;
 }
-function buttons(values) {
+/* A button is either a plain label or an object: {text, selected, onClick}. */
+function buttons(items) {
   quick.replaceChildren();
-  values.forEach(value => {
+  items.forEach(item => {
+    const spec = typeof item === 'string' ? { text: item, value: item } : item;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'quick-reply';
-    button.textContent = value;
-    button.onclick = () => handle(value);
+    button.className = spec.className || (spec.selected ? 'quick-reply is-selected' : 'quick-reply');
+    button.textContent = spec.text;
+    if (spec.selected) button.setAttribute('aria-pressed', 'true');
+    button.onclick = () => (spec.onClick ? spec.onClick() : handle(spec.value));
     quick.appendChild(button);
   });
 }
@@ -87,7 +89,7 @@ function showReview() {
     collegeType: data.collegeType && data.collegeType !== OTHER_COLLEGE_TYPE ? data.collegeType : null,
     year: data.year, stream: data.stream,
     events: data.events.length ? data.events.join(', ') : 'No Event — Attending the fest only',
-    expo: data.expo ? data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
+    expo: data.expo ? data.expo.head + ' (Team Head) · ' + data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
   };
   Object.keys(values).forEach(key => {
     if (values[key] === null || values[key] === undefined) return;
@@ -114,11 +116,10 @@ function showReview() {
 /* -------------------------------------------------------------- college UI */
 
 function showCollegePicker(options) {
-  skipCollegeSelect = false;
   collegeSelect.replaceChildren();
   const placeholder = document.createElement('option');
   placeholder.value = '';
-  placeholder.textContent = options.length ? 'Select your college' : 'No more colleges in this list';
+  placeholder.textContent = 'Select your college';
   collegeSelect.appendChild(placeholder);
   options.forEach(name => {
     const option = document.createElement('option');
@@ -127,27 +128,20 @@ function showCollegePicker(options) {
     option.textContent = college && collegeData && collegeData.label ? collegeData.label(college) : name;
     collegeSelect.appendChild(option);
   });
-  input.hidden = true;
-  input.disabled = true;
-  input.required = false;
-  collegeSelect.hidden = false;
-  collegeSelect.disabled = false;
-  collegeSelect.required = true;
-  collegeSelect.value = '';
-}
-function showCollegeTyping() {
-  skipCollegeSelect = true;
-  collegeSelect.hidden = true;
-  collegeSelect.disabled = true;
-  collegeSelect.required = false;
   input.hidden = false;
   input.disabled = false;
-  input.required = true;
-  input.focus();
-  input.placeholder = 'Type your college name';
+  input.required = false;
+  input.placeholder = 'Or type your college name';
+  collegeSelect.hidden = false;
+  collegeSelect.disabled = false;
+  // Not "required" in the browser: the student may type a college that is not
+  // on the list, and native validation would block that.
+  collegeSelect.required = false;
+  collegeSelect.setAttribute('aria-required', 'true');
+  collegeSelect.value = '';
+  form.className = 'chat-compose has-picker';
 }
 function hideCollegePicker() {
-  skipCollegeSelect = false;
   collegeSelect.hidden = true;
   collegeSelect.disabled = true;
   collegeSelect.required = false;
@@ -155,6 +149,7 @@ function hideCollegePicker() {
   input.disabled = false;
   input.required = true;
   input.placeholder = 'Type a message';
+  form.className = 'chat-compose';
 }
 
 /* ------------------------------------------------------------------- menus */
@@ -165,6 +160,7 @@ function reset() {
   state = 'menu';
   mode = '';
   code = '';
+  current = null;
   data = {};
   messages.replaceChildren();
   say(WELCOME);
@@ -173,52 +169,37 @@ function reset() {
 function fail(message) { say(message); }
 function backToMenu() {
   state = 'menu';
+  current = null;
   say('Is there anything else I can help you with?');
   buttons(menuItems());
 }
 
-/* -------------------------------------------------------------- regulation */
+/* ---------------------------------------------------------- event information */
 
-function ruleEventNames() { return RULE_NAMES.slice(); }
 function ruleEvent(name) { return rulebook ? rulebook.find(String(name)) : null; }
-function ruleLine(event) { return event.name + (event.shortName ? ' · ' + event.shortName : '') + ' — ' + event.rulesTitle; }
-function ruleDetails(event) {
-  return [ruleLine(event), '', event.summary, '', ...event.meta.map(meta => meta.label + ': ' + meta.value)].join('\n');
-}
-function ruleDocument(event) {
-  const lines = [ruleLine(event), '', event.summary, ''];
-  event.sections.forEach((section, index) => {
-    lines.push(index + 1 + '. ' + section.title);
-    section.lines.forEach(line => lines.push('   • ' + line));
-    lines.push('');
-  });
-  if (event.notes && event.notes.length) lines.push(...event.notes, '');
-  lines.push("The organisers' decision is final.");
-  return lines.join('\n').replace(/\n+$/, '');
-}
-function ruleAnswer(query) {
-  const results = typeof ruleSearch === 'function' ? ruleSearch(query, 4) : [];
-  if (!results.length) {
-    say("I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.");
-    state = 'rulesView';
-    buttons([...ruleEventNames(), 'Main menu']);
-    return false;
+function eventDetails(name) {
+  const ruled = ruleEvent(name);
+  const official = events.find(entry => entry.name === name);
+  const lines = [ruled ? name + ' — ' + ruled.rulesTitle : name];
+  if (official) {
+    lines.push('Status: ' + (official.status || 'not provided'));
+    lines.push('Registration deadline: ' + (official.deadline || 'not provided'));
+    if (official.description) lines.push('About: ' + official.description);
+    if (official.date) lines.push('Date: ' + official.date);
+    if (official.time) lines.push('Time: ' + official.time);
+    if (official.venue) lines.push('Venue: ' + official.venue);
+    if (official.eligibility) lines.push('Eligibility: ' + official.eligibility);
   }
-  const lines = ['Here is what the official rulebook says:'];
-  results.forEach((result, index) => {
-    const owner = ruleEvent(result.eventName);
-    lines.push('', index + 1 + '. ' + (owner ? owner.shortName + ' — ' : '') + result.eventName + ' · ' + result.sectionTitle, '   ' + result.line);
-  });
-  lines.push('', "This is a direct quotation from the uploaded rulebook. The organisers' decision is final.");
-  say(lines.join('\n'));
-  state = 'rulesView';
-  buttons(['Ask another question', 'Main menu']);
-  return true;
+  if (ruled) {
+    lines.push('', ruled.summary);
+    ruled.meta.forEach(meta => lines.push(meta.label + ': ' + meta.value));
+  }
+  return lines.join('\n');
 }
-function rulePrompt() {
-  state = 'rulesView';
-  say("These events each have an official rulebook: " + (ruleSummary || 'Devibes AI, Prompt4Planet and EcoHype') + '. Which one would you like? You can also type a question, such as "how long should the reel be?"');
-  buttons([...ruleEventNames(), 'Main menu']);
+function askEvent() {
+  state = 'info';
+  say('Which event would you like to know about?');
+  buttons(EVENT_LIST);
 }
 
 /* ---------------------------------------------------------- registration flow */
@@ -247,28 +228,68 @@ function askNext() {
     stream: 'What is your department or stream?',
   };
   if (missing === 'college') {
-    say('Please select your college from the list below, or choose “' + OTHER_COLLEGE + '”.');
-    showCollegePicker(collegeList.map(college => college.name).concat([OTHER_COLLEGE]));
+    say('Please select your college from the list below. If your college is not in the list, type its name in the message box.');
+    showCollegePicker(collegeList.map(college => college.name));
     buttons([]);
     return;
   }
   say(questions[missing]);
   buttons([]);
 }
+
+/* ---------------------------------------------------------------- the events */
+
 function askEvents() {
   state = 'events';
-  say('Which events would you like to participate in? You can select more than one event.');
-  buttons(EVENT_LIST.concat([ATTEND_ONLY]));
+  if (!Array.isArray(data.events)) data.events = [];
+  say('Which events would you like to participate in? Tap each event you want — you can choose more than one — and then choose Done.');
+  renderEventChoices();
 }
+function renderEventChoices() {
+  const picked = data.events || [];
+  const items = EVENT_LIST.map(name => ({
+    text: (picked.indexOf(name) !== -1 ? '✓ ' : '') + name,
+    selected: picked.indexOf(name) !== -1,
+    onClick: () => toggleEvent(name),
+  }));
+  items.push({
+    text: (data.attendOnly ? '✓ ' : '') + ATTEND_ONLY,
+    selected: !!data.attendOnly,
+    onClick: () => chooseAttendOnly(),
+  });
+  items.push({ text: 'Done', className: 'quick-reply is-action', onClick: () => doneChoosingEvents() });
+  buttons(items);
+}
+function toggleEvent(name) {
+  const picked = data.events;
+  const index = picked.indexOf(name);
+  if (index === -1) picked.push(name); else picked.splice(index, 1);
+  data.attendOnly = false;
+  if (picked.indexOf('Project Expo') === -1) data.expo = null;
+  renderEventChoices();
+}
+function chooseAttendOnly() {
+  data.events = [];
+  data.attendOnly = true;
+  data.expo = null;
+  renderEventChoices();
+}
+function doneChoosingEvents() {
+  if (!data.events.length && !data.attendOnly) {
+    say('Please choose at least one event, or choose “' + ATTEND_ONLY + '” if you are only attending the fest.');
+    renderEventChoices();
+    return;
+  }
+  if (data.events.indexOf('Project Expo') !== -1 && !data.expo) return askExpo();
+  return showSummary();
+}
+
+/* -------------------------------------------------------------- project expo */
+
 function askExpo() {
   state = 'expoHead';
-  say('For Project Expo, only the Team Head should register the team. Are you the Team Head?');
-  buttons(['Yes, I am the Team Head', 'No']);
-}
-function startExpoTeam() {
-  data.expo = { project: '', size: null, members: [] };
-  state = 'expoProject';
-  say('What is your project name?');
+  data.expo = { head: '', project: '', size: null, members: [] };
+  say('For Project Expo, who is the Team Head? Please enter the name of the Team Head — it can be your own name or another member of the team.');
   buttons([]);
 }
 function askExpoSize() {
@@ -278,14 +299,10 @@ function askExpoSize() {
 }
 function askExpoMembers(count) {
   data.expo.members = data.expo.members.slice(0, count);
-  const index = data.expo.members.length;
-  if (index >= count) return showSummary();
-  if (index === 0) {
-    data.expo.members[0] = data.name;
-    return askExpoMembers(count);
-  }
+  if (!data.expo.members.length) data.expo.members.push(data.expo.head);
+  if (data.expo.members.length >= count) return showSummary();
   state = 'expoMember';
-  say('Please enter the name of team member ' + (index + 1) + '.');
+  say('Please enter the name of team member ' + (data.expo.members.length + 1) + '.');
   buttons([]);
 }
 function showSummary() {
@@ -308,7 +325,7 @@ function validate(key, raw) {
 
 function parseEvents(raw) {
   const value = clean(raw).toLowerCase();
-  if (!value || /^no event|attend|none|only attend/.test(value)) return [];
+  if (!value) return [];
   const parts = value.split(/,|\+|\band\b|;|\//).map(part => clean(part)).filter(Boolean);
   const picked = [];
   parts.forEach(part => {
@@ -319,6 +336,12 @@ function parseEvents(raw) {
     if (picked.indexOf(match) === -1) picked.push(match);
   });
   return picked;
+}
+function isAttendOnly(value) {
+  const text = clean(value).toLowerCase();
+  if (!text) return false;
+  if (text.indexOf('no event') === 0) return true;
+  return /^(attend|attending|only attend|only attending|none)\b/.test(text);
 }
 
 /* -------------------------------------------------------------- corrections */
@@ -347,8 +370,10 @@ function applyPairs(message) {
   try {
     parsed.forEach(([key, value]) => {
       if (key === 'events') {
-        data.events = parseEvents(value);
-        if (data.events.indexOf('Project Expo') === -1) data.expo = null;
+        const picked = parseEvents(value);
+        data.events = picked;
+        data.attendOnly = !picked.length;
+        if (picked.indexOf('Project Expo') === -1) data.expo = null;
       } else if (key === 'project') {
         if (!data.expo) throw Error('Add Project Expo to your events first.');
         data.expo.project = validate('name', value);
@@ -383,6 +408,11 @@ async function request(payload) {
       // The college is not on the official list, so there is no type to derive.
       throw Error('Nothing was saved: your college is not on the official list, so the registration system could not record it. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register you.');
     }
+    // The running deployment still insists that the student registering the
+    // team is the Team Head, so it refuses a team with another head.
+    if (/member 1 must be the team head/i.test(error)) {
+      throw Error('Nothing was saved: the registration system could not accept the name of the Team Head. Please contact the TECHNOHOLIC 6.O organizing team with your email address and they will register your team.');
+    }
     throw Error(error || 'Request failed.');
   }
   return result.result;
@@ -404,31 +434,73 @@ function submitPayload() {
     name: data.name, email: data.email, collegeType: data.collegeType, college: data.college,
     year: data.year, stream: data.stream, events: data.events,
   };
-  if (data.events.indexOf('Project Expo') !== -1 && data.expo) payload.expo = { head: true, project: data.expo.project, size: data.expo.members.length, members: data.expo.members };
+  if (data.events.indexOf('Project Expo') !== -1 && data.expo) {
+    payload.expo = { head: data.expo.head, project: data.expo.project, size: data.expo.members.length, members: data.expo.members };
+  }
   return payload;
+}
+function idLines(result) {
+  const lines = [];
+  if (result.attendingId) lines.push('Your registration ID: ' + result.attendingId);
+  if (result.events && result.events.length) {
+    lines.push('Your Event IDs:');
+    result.events.forEach(entry => lines.push('• ' + entry.event + ': ' + entry.id));
+  } else if (!result.attendingId) {
+    lines.push('You are registered as attending the fest only, so no event ID was issued.');
+  } else {
+    lines.push('You are registered as attending the fest only, so no event ID was issued.');
+  }
+  return lines;
 }
 function confirmation(result) {
   const lines = ['Your registration for TECHNOHOLIC 6.O is confirmed! 🎉', ''];
-  if (!result.events || !result.events.length) {
-    lines.push('You are registered as attending the fest only, so no event ID was issued.');
-  } else {
-    lines.push('Your Event IDs:');
-    result.events.forEach(entry => lines.push('• ' + entry.event + ': ' + entry.id));
-  }
+  lines.push(...idLines(result));
   // The private access code is deliberately NOT shown: it identifies the entry,
   // so it lives in the organisers' sheet and is only handed over on request.
   lines.push('', 'Your details are saved under your email address.');
-  lines.push('Keep your event IDs safe — you will need them on the day. To change or cancel your entry, contact the TECHNOHOLIC 6.O organizing team and quote your email address.');
+  lines.push('Keep your IDs safe — you will need them on the day. To change or cancel your entry, contact the TECHNOHOLIC 6.O organizing team and quote your email address.');
   lines.push('', 'We look forward to seeing you at TECHNOHOLIC 6.O! 🌍');
   return lines.join('\n');
 }
 function describeRegistration(result) {
   const type = result.collegeType && result.collegeType !== OTHER_COLLEGE_TYPE ? ' (' + result.collegeType + ')' : '';
   const lines = ['Here is your registration:', 'Name: ' + result.name, 'Email: ' + result.email, 'College: ' + result.college + type, 'Class / year: ' + result.year, 'Department: ' + result.stream, 'Status: ' + result.status];
+  if (result.attendingId) lines.push('Registration ID: ' + result.attendingId);
   if (!result.events.length) lines.push('Events: no event — attending the fest only');
   else lines.push('Events & IDs: ' + result.events.map(entry => entry.event + ' ' + entry.id).join(', '));
-  if (result.expo) lines.push('Project Expo team: ' + result.expo.project + ' (' + result.expo.members.join(', ') + ')');
+  if (result.expo) lines.push('Project Expo team: ' + (result.expo.head || result.expo.members[0]) + ' (Team Head) · ' + result.expo.project + ' (' + result.expo.members.join(', ') + ')');
   return lines.join('\n');
+}
+
+/* ------------------------------------------------------------- registration */
+
+function startRegistration() {
+  mode = 'register';
+  data = { events: null, attendOnly: false, expo: null };
+  hideCollegePicker();
+  if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
+  say("Let's collect your details. You can also send several at once, like name: ...; email: ...");
+  askNext();
+}
+function startLookup(kind) {
+  mode = kind;
+  state = 'id';
+  say('Please enter the private access code you received from the TECHNOHOLIC 6.O organizing team. If you were not given one, contact them with your email address and they will help.');
+}
+function startUpdate(result) {
+  if (result.status !== 'Confirmed') throw Error('This registration is not active.');
+  data = {
+    // Keep the type already on record; it is re-derived only if the
+    // student changes their college.
+    name: result.name, email: result.email, collegeType: result.collegeType || collegeTypeOf(result.college), college: result.college,
+    year: result.year, stream: result.stream,
+    events: result.events.map(entry => entry.event),
+    attendOnly: !!result.attendingOnly,
+    expo: result.expo ? { head: result.expo.head || result.expo.members[0] || result.name, project: result.expo.project, size: null, members: result.expo.members.slice() } : null,
+  };
+  mode = 'update';
+  say('You can correct any detail before confirming. Type a correction such as "stream: Computer Science", or choose Edit details.');
+  showSummary();
 }
 
 /* ------------------------------------------------------------------ handler */
@@ -445,78 +517,39 @@ async function handle(raw) {
 
     if (state === 'menu') {
       const lower = value.toLowerCase();
+      const lookup = {
+        'check my registration': 'check', 'check registration': 'check', 'my registration': 'check',
+        'edit registration': 'update', 'edit my registration': 'update',
+        'cancel registration': 'cancel', 'cancel my registration': 'cancel',
+      };
+      const phrase = lookup[lower] || (/^(check|edit|cancel)\b/.test(lower) ? lower.split(' ')[0] : '');
       if (lower === 'register' || lower === 'register for the fest' || lower === '1') {
-        mode = 'register';
-        data = { events: null, expo: null };
-        hideCollegePicker();
-        if (!url) say('Registration is not connected yet, so I can show you the steps but I cannot save anything. The organizing team will announce when registration opens.');
-        say("Let's collect your details. You can also send several at once, like name: ...; email: ...");
-        askNext();
+        startRegistration();
       } else if (lower === 'event information' || lower === '2') {
-        state = 'info';
-        say('Which event would you like to know about?');
-        buttons(EVENT_LIST);
-      } else if (lower === 'faq' || lower === 'faq / help' || lower === 'help' || lower === '3') {
-        say('I can help with registration, college selection, event IDs and the official event rules. For anything else: "I\'m sorry, I don\'t have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team."');
-        rulePrompt();
-      } else if (lower === 'check registration' || lower === 'edit registration' || lower === 'cancel registration' || lower === 'update registration') {
-        mode = lower.split(' ')[0];
-        state = 'id';
-        say('Please enter the private access code you received from the TECHNOHOLIC 6.O organizing team. If you were not given one, contact them with your email address and they will help.');
-      } else if (value.length > 3 && typeof ruleSearch === 'function' && ruleSearch(value, 1).length) {
-        ruleAnswer(value);
+        askEvent();
+      } else if (phrase) {
+        startLookup(phrase === 'cancel' ? 'cancel' : phrase === 'edit' ? 'update' : phrase);
       } else {
-        say('Please choose an option.');
+        say(UNKNOWN + ' You can register for the fest, look up an event’s details, or check your registration.');
         buttons(menuItems());
       }
       return;
     }
 
     if (state === 'info') {
-      const name = EVENT_LIST.find(item => item.toLowerCase() === value.toLowerCase());
-      if (!name) {
-        const ruled = ruleEvent(value);
-        if (!ruled) { say('Please choose a listed event.'); buttons(EVENT_LIST); return; }
-      }
-      const chosen = name || (ruleEvent(value) || {}).name;
-      const official = events.find(entry => entry.name === chosen);
-      const ruled = ruleEvent(chosen);
-      infoEventName = chosen;
-      if (!url) say('The live event status is not connected yet, so I can only show the official rulebook details below.');
-      if (official && (official.description || official.date || official.venue)) {
-        say([chosen, ...['description', 'date', 'time', 'venue', 'eligibility', 'status', 'deadline'].map(key => key + ': ' + (official[key] || 'not provided'))].join('\n'));
-      }
-      if (ruled) {
-        say(ruleDetails(ruled));
-        state = 'infoRules';
-        buttons(['Read full rules', 'Register for the Fest', 'Main menu']);
-      } else {
-        say("I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.");
-        state = 'menu';
-        buttons(menuItems());
-      }
-      return;
-    }
-
-    if (state === 'infoRules') {
       const lower = value.toLowerCase();
-      if (lower === 'main menu') { state = 'menu'; say('How can I help you today?'); buttons(menuItems()); return; }
-      if (lower === 'register for the fest') { state = 'menu'; mode = 'register'; data = { events: null, expo: null }; askNext(); return; }
-      if (lower === 'read full rules') {
-        const ruled = infoEventName ? ruleEvent(infoEventName) : null;
-        if (ruled) { say(ruleDocument(ruled)); state = 'rulesView'; buttons(['Ask another question', 'Main menu']); return; }
+      if (lower === 'main menu') { backToMenu(); return; }
+      if (lower === 'register for the fest') { startRegistration(); return; }
+      const name = EVENT_LIST.find(item => item.toLowerCase() === lower);
+      const ruled = name ? ruleEvent(name) : ruleEvent(value);
+      if (!ruled) {
+        say(UNKNOWN);
+        buttons(EVENT_LIST.concat(['Main menu']));
+        return;
       }
-      ruleAnswer(value);
-      return;
-    }
-
-    if (state === 'rulesMenu' || state === 'rulesView') {
-      const lower = value.toLowerCase();
-      if (lower === 'main menu') { state = 'menu'; say('How can I help you today?'); buttons(menuItems()); return; }
-      const chosen = ruleEvent(value);
-      if (chosen) { say(ruleDocument(chosen)); state = 'rulesView'; buttons(['Ask another question', 'Main menu']); return; }
-      if (lower === 'ask another question') { rulePrompt(); return; }
-      ruleAnswer(value);
+      if (!url) say('The live event status is not connected yet, so I can only show the official details below.');
+      say(eventDetails(ruled.name));
+      buttons(['Register for the Fest', 'Main menu']);
       return;
     }
 
@@ -526,27 +559,33 @@ async function handle(raw) {
       code = value;
       const result = await request({ action: 'lookup', id: code });
       busy = false;
-      if (mode === 'check') {
-        say(describeRegistration(result));
-        backToMenu();
-      } else if (mode === 'cancel') {
+      current = result;
+      if (mode === 'cancel') {
         state = 'cancelConfirm';
         say('Cancel your TECHNOHOLIC 6.O registration' + (result.events.length ? ' for ' + result.events.map(entry => entry.event).join(', ') : '') + '?');
         buttons(['Confirm cancellation', 'Main menu']);
+      } else if (mode === 'check') {
+        say(describeRegistration(result));
+        state = 'found';
+        buttons(['Edit registration', 'Cancel registration', 'Main menu']);
       } else {
-        if (result.status !== 'Confirmed') throw Error('This registration is not active.');
-        data = {
-          // Keep the type already on record; it is re-derived only if the
-          // student changes their college.
-          name: result.name, email: result.email, collegeType: result.collegeType || collegeTypeOf(result.college), college: result.college,
-          year: result.year, stream: result.stream,
-          events: result.events.map(entry => entry.event),
-          expo: result.expo ? { project: result.expo.project, members: result.expo.members.slice() } : null,
-        };
-        mode = 'update';
-        say('You can correct any detail before confirming. Type a correction such as "stream: Computer Science", or choose Edit details.');
-        showSummary();
+        startUpdate(result);
       }
+      return;
+    }
+
+    if (state === 'found') {
+      const lower = value.toLowerCase();
+      if (lower === 'main menu') { backToMenu(); return; }
+      if (lower === 'edit registration') { startUpdate(current); return; }
+      if (lower === 'cancel registration') {
+        state = 'cancelConfirm';
+        say('Cancel your TECHNOHOLIC 6.O registration' + (current.events.length ? ' for ' + current.events.map(entry => entry.event).join(', ') : '') + '?');
+        buttons(['Confirm cancellation', 'Main menu']);
+        return;
+      }
+      say('Please choose Edit registration, Cancel registration, or Main menu.');
+      buttons(['Edit registration', 'Cancel registration', 'Main menu']);
       return;
     }
 
@@ -559,28 +598,32 @@ async function handle(raw) {
       busy = true;
       await request({ action: 'cancel', id: code });
       busy = false;
-      say('Your registration has been cancelled. No event IDs are active for this entry.');
+      say('Your registration has been cancelled. No IDs are active for this entry.');
       backToMenu();
       return;
     }
 
     if (state === 'events') {
+      if (/^done$/i.test(value)) { return doneChoosingEvents(); }
+      if (isAttendOnly(value)) {
+        chooseAttendOnly();
+        say('Selected: attending the fest only. Choose Done when you are ready.');
+        renderEventChoices();
+        return;
+      }
       const picked = parseEvents(value);
-      data.events = picked;
-      if (picked.indexOf('Project Expo') === -1) data.expo = null;
-      if (picked.indexOf('Project Expo') !== -1 && !data.expo) return askExpo();
-      return showSummary();
+      picked.forEach(name => { if (data.events.indexOf(name) === -1) data.events.push(name); });
+      data.attendOnly = false;
+      say('Selected: ' + data.events.join(', ') + '. Choose Done when you are ready, or tap another event.');
+      renderEventChoices();
+      return;
     }
 
     if (state === 'expoHead') {
-      if (/^yes/i.test(value)) { startExpoTeam(); return; }
-      if (/^no/i.test(value)) {
-        data.events = data.events.filter(name => name !== 'Project Expo');
-        say('Only the Team Head can register a Project Expo team, so Project Expo was removed from your selection.');
-        return showSummary();
-      }
-      say('Please answer Yes or No.');
-      buttons(['Yes, I am the Team Head', 'No']);
+      data.expo.head = validate('name', value);
+      state = 'expoProject';
+      say('What is your project name?');
+      buttons([]);
       return;
     }
 
@@ -608,14 +651,14 @@ async function handle(raw) {
     if (state === 'confirm') {
       const lower = value.toLowerCase();
       if (lower === 'edit details') {
-        say('Which detail would you like to change? Type it as "field: value", for example "year: Second year" or "years: Second year". You can also type "events: EcoHype" to change your events.');
+        say('Which detail would you like to change? Type it as "field: value", for example "year: Second year" or "year: Second year". You can also type "events: EcoHype" to change your events.');
         buttons(['Name', 'Email', 'College', 'Class / year', 'Department / stream', 'Events', 'Project Expo', 'Back to summary']);
         state = 'editPick';
         return;
       }
       if (lower === 'confirm registration' || lower === 'confirm') {
         if (!url) {
-          say('I can\'t save your registration yet because the registration system is not connected. Nothing has been saved and no event ID has been issued. Please contact the TECHNOHOLIC 6.O organizing team, or come back once registration opens.');
+          say('I can\'t save your registration yet because the registration system is not connected. Nothing has been saved and no ID has been issued. Please contact the TECHNOHOLIC 6.O organizing team, or come back once registration opens.');
           buttons(['Main menu']);
           state = 'menu';
           return;
@@ -624,7 +667,7 @@ async function handle(raw) {
         const result = await request({ action: mode === 'update' ? 'update' : 'register', id: code, data: submitPayload() });
         busy = false;
         if (mode === 'update') {
-          say('Your registration has been updated. Your event IDs are unchanged:' + (result.events.length ? '\n' + result.events.map(entry => '• ' + entry.event + ': ' + entry.id).join('\n') : ' attending the fest only.'));
+          say('Your registration has been updated. Your IDs are unchanged:' + (idLines(result).length ? '\n' + idLines(result).join('\n') : ' none.'));
         } else {
           say(confirmation(result));
         }
@@ -649,7 +692,6 @@ async function handle(raw) {
       if (!key) { say('Please choose one of the listed details, or type a correction like "year: Second year".'); return; }
       if (key === 'expo') {
         if (data.events.indexOf('Project Expo') === -1) { say('Project Expo is not in your selected events. Choose Events to change your selection.'); buttons(['Back to summary']); return; }
-        data.expo = null;
         return askExpo();
       }
       if (key === 'events') return askEvents();
@@ -657,7 +699,7 @@ async function handle(raw) {
       return askNext();
     }
 
-    if (state === 'college' || state === 'collegeTyping') {
+    if (state === 'college') {
       return saveCollege(value);
     }
 
@@ -676,8 +718,6 @@ async function handle(raw) {
   }
 }
 
-let infoEventName = '';
-
 /** The college type that goes with a college name: from the list, or Other. */
 function collegeTypeOf(name) {
   const matched = collegeData ? collegeData.match(name) : null;
@@ -686,17 +726,11 @@ function collegeTypeOf(name) {
 
 function saveCollege(value) {
   let college = value;
-  if (college === OTHER_COLLEGE) {
-    state = 'collegeTyping';
-    showCollegeTyping();
-    say('Please type your college name.');
-    buttons([]);
-    return;
-  }
   const matched = collegeData ? collegeData.match(college) : null;
   if (matched) college = matched.name;
-  else if (!skipCollegeSelect && state !== 'collegeTyping') {
-    // A typed name that is not listed is still allowed, but say so once.
+  else {
+    // A college that is not on the official list is still recorded, but the
+    // student is told that it is not one of the listed colleges.
     say('This college is not in the official list. I will record it exactly as you typed it: ' + college);
   }
   data.college = validate('college', college);
@@ -708,14 +742,13 @@ function saveCollege(value) {
 function restoreButtons() {
   if (state === 'confirm') buttons(['Confirm registration', 'Edit details', 'Start over']);
   else if (state === 'menu') buttons(menuItems());
-  else if (state === 'events') buttons(EVENT_LIST.concat([ATTEND_ONLY]));
-  else if (state === 'expoHead') buttons(['Yes, I am the Team Head', 'No']);
+  else if (state === 'events') renderEventChoices();
   else if (state === 'expoSize') buttons(['1', '2', '3', '4']);
   else if (state === 'editPick') buttons(['Back to summary']);
-  else if (state === 'rulesView' || state === 'rulesMenu') buttons(['Ask another question', 'Main menu']);
-  else if (state === 'infoRules') buttons(['Read full rules', 'Register for the Fest', 'Main menu']);
+  else if (state === 'found') buttons(['Edit registration', 'Cancel registration', 'Main menu']);
   else if (state === 'cancelConfirm') buttons(['Confirm cancellation', 'Main menu']);
   else if (state === 'id') buttons(['Main menu']);
+  else if (state === 'info') buttons(['Register for the Fest', 'Main menu']);
   else buttons([]);
 }
 
@@ -723,9 +756,11 @@ function restoreButtons() {
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  if (state === 'college' && !skipCollegeSelect) {
+  if (state === 'college') {
+    const typed = input.value.trim();
+    if (typed) { handle(typed); return; }
     const picked = collegeSelect.value;
-    if (!picked) { say('Please select your college from the list.'); buttons(['Start over']); return; }
+    if (!picked) { say('Please select your college from the list, or type its name in the message box.'); return; }
     handle(picked);
     return;
   }
