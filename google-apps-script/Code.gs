@@ -228,13 +228,13 @@ function nextEventId(name, eventRowsForTab) {
   return prefix + (max + 1);
 }
 
-/** The Registration master row for a private access code. */
+/** The Registration master row for a private access code (organiser-issued). */
 function findRegistration(code) {
   code = text(code);
-  if (!/^[a-f0-9]{64}$/i.test(code)) throw Error('Registration not found. Please check your access code.');
+  if (!/^[a-f0-9]{64}$/i.test(code)) throw Error('Registration not found. Please check the access code the organisers gave you.');
   var s = sheet(REGISTRATION);
   var index = rowIndexFor(s, 1, code);
-  if (index < 0) throw Error('Registration not found. Please check your access code.');
+  if (index < 0) throw Error('Registration not found. Please check the access code the organisers gave you.');
   var row = s.getRange(index, 1, 1, HEADERS[REGISTRATION].length).getValues()[0];
   return { sheet: s, index: index, row: row };
 }
@@ -276,7 +276,7 @@ function register(data) {
     return text(r[2]).toLowerCase() === person.email && text(r[13]).toLowerCase() === 'confirmed' &&
       events.some(function (name) { return text(r[7 + EVENT_SHEETS.indexOf(name)]) !== ''; });
   });
-  if (already) throw Error('An active registration already exists for this email address and event. To change it, use your private access code or contact the organisers.');
+  if (already) throw Error('An active registration already exists for this email address and event. To change it, contact the organisers and quote your email address.');
 
   events.forEach(function (name) { availability(name, all, expoRows); });
 
@@ -348,8 +348,9 @@ function register(data) {
     throw Error('Registration could not be completed. No confirmation was saved for you — please contact the organisers before trying again.');
   }
 
+  // The access code stays in the spreadsheet and is deliberately NOT returned:
+  // it is the key to this entry, so organisers hand it over on request instead.
   return {
-    accessCode: accessCode,
     status: 'Confirmed',
     attendingOnly: events.length === 0,
     events: events.map(function (name) { return { event: name, id: ids[name] }; })

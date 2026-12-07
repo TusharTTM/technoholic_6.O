@@ -58,12 +58,14 @@ test('one registration writes the master row and one row per selected event', ()
   const { post, sheets } = setup();
   const response = post('register', { data: person({ events: ['Devibes AI', 'EcoHype'] }) });
   assert.equal(response.ok, true);
-  const { accessCode, events } = response.result;
-  assert.equal(accessCode.length, 64);
+  const { events } = response.result;
+  assert.equal('accessCode' in response.result, false, 'the access code is never returned to the browser');
   assert.deepEqual(Array.from(events, e => [e.event, e.id]), [['Devibes AI', 'D1'], ['EcoHype', 'E1']]);
 
+  // The code exists only in the spreadsheet, for the organisers to hand over.
   const master = sheets.Registration.rows[1];
-  assert.equal(master[0], accessCode);
+  const accessCode = master[0];
+  assert.match(String(accessCode), /^[a-f0-9]{64}$/);
   assert.equal(master[2], 'alice@example.com');
   assert.equal(master[3], 'Degree College');
   assert.equal(master[7], 'D1');
@@ -143,7 +145,8 @@ test('duplicate email plus event is rejected, and events stay independent', () =
 
 test('lookup, update and cancel use the private access code across all tabs', async () => {
   const { post, sheets } = setup();
-  const { accessCode } = post('register', { data: person({ events: ['Devibes AI', 'Project Expo'], expo: { head: true, project: 'Old name', members: ['Alice Smith'] } }) }).result;
+  post('register', { data: person({ events: ['Devibes AI', 'Project Expo'], expo: { head: true, project: 'Old name', members: ['Alice Smith'] } }) });
+  const accessCode = sheets.Registration.rows[1][0];
 
   const found = post('lookup', { id: accessCode }).result;
   assert.equal(found.name, 'Alice Smith');

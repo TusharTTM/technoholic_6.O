@@ -15,7 +15,13 @@ EcoHype and Project Expo both use the `E` prefix but are generated separately fr
 their own tab, and the chat always shows the event name next to the ID.
 There is **no general registration ID**: the `Registration` tab holds one column per
 event (`Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`) plus a
-private access code that lets a student check, edit or cancel their own entry.
+private access code that keys the row for check, edit and cancel.
+
+That access code is **not shown to students**. It is written into the spreadsheet only;
+the API does not return it and the chat never displays it. Students are told their event
+IDs and told to contact the organising team for changes. An organiser can hand over the
+code (from column A of the `Registration` tab) when a student needs self-service, or make
+the edit directly.
 
 ## Current status of the live spreadsheet
 
@@ -59,7 +65,8 @@ Tabs now in the spreadsheet:
    `Registration_Status`, `Last_Updated`
 
    `Registration_ID` in the master tab is the **private access code** (64 hex
-   characters). It is a bearer credential — anyone holding it can manage that entry.
+   characters). It is a bearer credential — anyone holding it can manage that entry —
+   so it stays inside the spreadsheet and is never sent to a browser.
 
 2. **Optional** `Events` tab. Leave it out and every event is open, because the only
    published schedule is the uploaded rulebooks (Devibes AI is on 19 December 2026 at
@@ -81,7 +88,8 @@ Tabs now in the spreadsheet:
    URL is ever empty the chat fails closed and never pretends an entry was saved.
 
 5. Test with an organiser-controlled registration: multiple events at once, "No Event",
-   a Project Expo team, a correction through the private access code, then cancel it.
+   a Project Expo team, a correction through a code you read from the spreadsheet, then
+   cancel it.
    Confirm the event IDs are `D…`/`P…`/`E…`, that they never change on edits, and that
    the `Registration` tab stays consistent with each event tab.
 
@@ -106,10 +114,13 @@ Reconcile them by hand and delete them once you are satisfied.
 
 ## Operations and security
 
-The chat shows a private access code after a confirmed save. There is no email
+The chat never shows the private access code; it stays in column A of the `Registration`
+tab for organisers. If a student needs to change or cancel an entry and does not have
+the code, either give it to them after verifying their identity or make the change for
+them. There is no email
 verification, rate limiting, account login or recovery flow: organisers must verify
 identity independently before helping a student who lost their code. Never publish the
-spreadsheet or any access code.
+spreadsheet or the access codes in it.
 
 The Apps Script serialises its own writes with a script lock, recalculates organiser
 counts after every write and verifies each row it wrote. If any write or verification
