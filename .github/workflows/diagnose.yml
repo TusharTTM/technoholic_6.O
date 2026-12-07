@@ -17,7 +17,7 @@ jobs:
         with:
           ref: arena/1938de50-technoholic-6-o
           persist-credentials: true
-      - name: Check both deployments
+      - name: Probe both deployments
         run: |
           set -u
           OLD='https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec'
@@ -26,12 +26,14 @@ jobs:
           for label in OLD NEW; do
             if [ "$label" = OLD ]; then url="$OLD"; else url="$NEW"; fi
             echo "===== $label ====="
-            echo "--- GET ---"
-            curl -sSL -m 40 -w '\n[http %{http_code}]\n' "$url" || echo "[GET failed]"
-            echo "--- POST status (302 followed as GET, like a browser) ---"
-            curl -sSL -m 40 -w '\n[http %{http_code}]\n' \
-              -H 'Content-Type: application/json' \
-              --data '{"action":"status"}' "$url" || echo "[POST failed]"
+            echo "--- check:deployment script ---"
+            node scripts/check-deployment.mjs "$url" 2>&1 | head -20
+            echo "[exit ${PIPESTATUS[0]}]"
+            echo "--- POST lookup with a bogus code (proves the sheet is readable) ---"
+            curl -sSL -m 40 -H 'Content-Type: application/json' \
+              --data '{"action":"lookup","id":"0000000000000000000000000000000000000000000000000000000000000000"}' \
+              "$url"
+            echo
             echo
           done
           } > diagnostics.txt 2>&1 || true
