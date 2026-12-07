@@ -15,6 +15,7 @@ function setup(options = {}) {
     constructor(rows) { this.rows = rows; }
     getLastRow() { return this.rows.length; }
     getLastColumn() { return Math.max(...this.rows.map(r => r.length)); }
+    deleteColumns(start, count) { this.rows.forEach(row => row.splice(start - 1, count)); }
     getRange(row, col, height = 1, width = 1) {
       const self = this;
       return {
@@ -79,7 +80,7 @@ function setup(options = {}) {
 
 const person = (extra = {}) => ({
   name: 'Alice Smith', email: 'alice@example.com', collegeType: 'Degree College',
-  college: 'Royal College of Science & Commerce', year: 'Second year', stream: 'Computer Science', ...extra,
+  college: 'Royal College of Science & Commerce', ...extra,
 });
 
 test('one registration writes the master row and one row per selected event', () => {
@@ -96,17 +97,17 @@ test('one registration writes the master row and one row per selected event', ()
   assert.equal(master[0], 'T1');
   assert.equal(master[2], 'alice@example.com');
   assert.equal(master[3], 'Degree College');
-  assert.equal(master[7], 'D1');
-  assert.equal(master[8], '');
-  assert.equal(master[9], 'E1');
-  assert.equal(master[11], 'No');
-  assert.equal(master[13], 'Confirmed');
+  assert.equal(master[5], 'D1');
+  assert.equal(master[6], '');
+  assert.equal(master[7], 'E1');
+  assert.equal(master[9], 'No');
+  assert.equal(master[11], 'Confirmed');
 
   assert.equal(sheets['Devibes AI'].rows.length, 2);
   assert.equal(sheets['Devibes AI'].rows[1][1], 'T1', 'the event tab keys its row by Registration_ID');
   assert.equal(sheets.EcoHype.rows[1][0], 'E1');
   assert.equal(sheets.Prompt4Planet.rows.length, 1, 'an unselected event gets no row');
-  assert.equal(master.length, 15, 'no access-code column: the row is the fifteen published columns');
+  assert.equal(master.length, 13, 'the sheet no longer stores class or department fields');
   assert.equal(master[0], 'T1', 'a competition participant gets a T ID');
 });
 
@@ -126,7 +127,7 @@ test('a visitor gets a V ID from V1 and no event row', () => {
   assert.equal(result.attendingOnly, true);
   assert.equal(result.registrationId, 'V1', 'a visitor is the first V ID');
   assert.equal(sheets.Registration.rows[1][0], 'V1');
-  assert.equal(sheets.Registration.rows[1][11], 'Yes');
+  assert.equal(sheets.Registration.rows[1][9], 'Yes');
   for (const name of ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']) assert.equal(sheets[name].rows.length, 1);
 
   // The V series counts up on its own.
@@ -221,19 +222,19 @@ test('lookup, update and cancel by Registration_ID work across all tabs', async 
   assert.deepEqual(Array.from(found.events, e => e.event), ['Devibes AI', 'Project Expo']);
   assert.equal(found.expo.project, 'Old name');
 
-  const updated = post('update', { id: registrationId, data: { stream: 'Information Technology', expo: { head: 'Alice Smith', project: 'New name', members: ['Alice Smith', 'Bob'] } } }).result;
-  assert.equal(updated.stream, 'Information Technology');
-  assert.equal(sheets['Devibes AI'].rows[1][7], 'Information Technology');
+  const updated = post('update', { id: registrationId, data: { college: 'Updated College', expo: { head: 'Alice Smith', project: 'New name', members: ['Alice Smith', 'Bob'] } } }).result;
+  assert.equal(updated.college, 'Updated College');
+  assert.equal(sheets['Devibes AI'].rows[1][5], 'Updated College');
   assert.equal(sheets['Project Expo'].rows[1][6], 'New name');
   assert.equal(sheets['Project Expo'].rows[1][7], 2);
 
   // Event IDs must never change on update.
-  assert.equal(sheets.Registration.rows[1][7], 'D1');
+  assert.equal(sheets.Registration.rows[1][5], 'D1');
   assert.equal(sheets.Registration.rows[1][0], 'T1', 'the Registration_ID never changes on update');
 
   assert.equal(post('cancel', { id: registrationId }).ok, true);
   assert.equal(post('lookup', { id: registrationId }).result.status, 'Cancelled');
-  assert.equal(sheets['Devibes AI'].rows[1][9], 'Cancelled');
+  assert.equal(sheets['Devibes AI'].rows[1][7], 'Cancelled');
   assert.equal(sheets['Project Expo'].rows[1][13], 'Cancelled');
   assert.equal(post('lookup', { id: 'nope' }).ok, false);
 });
@@ -259,9 +260,23 @@ test('a failed event write never reports success and is marked Incomplete', () =
   const response = post('register', { data: person({ events: ['EcoHype'] }) });
   assert.equal(response.ok, false);
   assert.match(response.error, /could not be completed/i);
-  assert.equal(sheets.Registration.rows[1][13], 'Incomplete', 'the master row must not be reported as Confirmed');
+  assert.equal(sheets.Registration.rows[1][11], 'Incomplete', 'the master row must not be reported as Confirmed');
   const check = ctx.doPost({ postData: { contents: JSON.stringify({ action: 'lookup', id: sheets.Registration.rows[1][0] }) } });
   assert.equal(check.result.status, 'Incomplete', 'the lookup must show an incomplete entry, never a confirmed one');
+});
+
+test('email lookup returns only active registration and per-event IDs, or an empty list', () => {
+  const { post } = setup();
+  const created = post('register', { data: person({ events: ['Devibes AI', 'Project Expo'], expo: { head: 'Alice Smith', project: 'Solar tracker', members: ['Alice Smith'] } }) });
+  assert.equal(created.ok, true);
+  const lookup = post('lookupEmail', { email: ' ALICE@example.com ' });
+  assert.equal(lookup.ok, true);
+  assert.deepEqual(Array.from(lookup.result.registrations, record => record.registrationId), ['T1']);
+  assert.deepEqual(Array.from(lookup.result.registrations[0].events, entry => [entry.event, entry.id]), [['Devibes AI', 'D1'], ['Project Expo', 'H1']]);
+  assert.deepEqual(Array.from(post('lookupEmail', { email: 'missing@example.com' }).result.registrations), []);
+  assert.equal(post('lookupEmail', { email: 'bad' }).ok, false);
+  post('cancel', { id: 'T1' });
+  assert.deepEqual(Array.from(post('lookupEmail', { email: 'alice@example.com' }).result.registrations), [], 'cancelled registrations are not returned');
 });
 
 test('closed, full and expired organiser status blocks registration', () => {
@@ -287,10 +302,16 @@ test('without an Events tab every listed event stays open', () => {
 test('the API needs exactly the five Registration tabs plus optional organisers tabs', () => {
   const { ctx } = setup();
   assert.deepEqual(Array.from(ctx.EVENT_SHEETS), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']);
-  assert.equal(ctx.HEADERS.Registration[7], 'Devibes_AI_ID');
-  assert.equal(ctx.HEADERS.Registration[10], 'Project_Expo_ID');
+  assert.equal(ctx.HEADERS.Registration[5], 'Devibes_AI_ID');
+  assert.equal(ctx.HEADERS.Registration[8], 'Project_Expo_ID');
   assert.equal(ctx.HEADERS.Registration.indexOf('Registration_ID'), 0);
-  assert.equal(ctx.HEADERS.Registration.length, 15);
+  assert.equal(ctx.HEADERS.Registration.length, 13);
+  assert.ok(!ctx.HEADERS.Registration.includes('Class_Year'));
+  assert.ok(!ctx.HEADERS.Registration.includes('Department_Stream'));
+  for (const name of ['Devibes AI', 'Prompt4Planet', 'EcoHype']) {
+    assert.ok(!ctx.HEADERS[name].includes('Class_Year'));
+    assert.ok(!ctx.HEADERS[name].includes('Department_Stream'));
+  }
   for (const headers of Object.values(ctx.HEADERS)) {
     assert.ok(!headers.includes('Access_Code'), 'there is no private access code any more');
   }
@@ -307,8 +328,31 @@ test('the API needs exactly the five Registration tabs plus optional organisers 
     assert.match(header, /^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$/, `${header} has a stray space or double underscore`);
     assert.doesNotMatch(header, /^[a-z]/, `${header} does not start at a capital letter`);
   }
-  assert.equal(new Set(ctx.HEADERS.Registration).size, 15, 'no duplicate Registration headers');
+  assert.equal(new Set(ctx.HEADERS.Registration).size, 13, 'no duplicate Registration headers');
   assert.ok(!ctx.HEADERS.Registration.some(header => /general/i.test(header)), 'no general registration ID column');
+});
+
+test('one-time sheet migration removes legacy class/department columns without disturbing IDs', () => {
+  const { ctx, sheets } = setup();
+  const legacyHeaders = {
+    Registration: ['Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream', 'Devibes_AI_ID', 'Prompt4Planet_ID', 'EcoHype_ID', 'Project_Expo_ID', 'Attending_Only', 'Registration_Date', 'Registration_Status', 'Last_Updated'],
+    'Devibes AI': ['Event_ID', 'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream', 'Registration_Date', 'Registration_Status', 'Last_Updated'],
+    Prompt4Planet: ['Event_ID', 'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream', 'Registration_Date', 'Registration_Status', 'Last_Updated'],
+    EcoHype: ['Event_ID', 'Registration_ID', 'Full_Name', 'Email_Address', 'College_Type', 'College_Name', 'Class_Year', 'Department_Stream', 'Registration_Date', 'Registration_Status', 'Last_Updated'],
+  };
+  for (const [name, headers] of Object.entries(legacyHeaders)) {
+    sheets[name].rows[0] = headers.slice();
+    sheets[name].rows.push(name === 'Registration'
+      ? ['T1', 'Alice', 'alice@example.com', 'Degree College', 'Royal College', 'Second year', 'CS', 'D1', '', '', '', 'No', 'today', 'Confirmed', 'today']
+      : ['D1', 'T1', 'Alice', 'alice@example.com', 'Degree College', 'Royal College', 'Second year', 'CS', 'today', 'Confirmed', 'today']);
+  }
+  const migrated = Array.from(ctx.migrateLegacyStudentColumns());
+  assert.deepEqual(migrated, ['Registration', 'Devibes AI', 'Prompt4Planet', 'EcoHype']);
+  assert.deepEqual(Array.from(sheets.Registration.rows[0]), Array.from(ctx.HEADERS.Registration));
+  assert.deepEqual(Array.from(sheets.Registration.rows[1].slice(5, 9)), ['D1', '', '', '']);
+  assert.equal(sheets['Devibes AI'].rows[1][6], 'today');
+  assert.equal(sheets['Devibes AI'].rows[1][7], 'Confirmed');
+  assert.deepEqual(Array.from(sheets['Project Expo'].rows[0]), Array.from(ctx.HEADERS['Project Expo']), 'Expo schema is unchanged');
 });
 
 test('every event has its own letter for its ID', () => {

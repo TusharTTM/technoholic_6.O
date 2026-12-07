@@ -1,10 +1,10 @@
 # Deploy (or redeploy) the registration API
 
-**Status: deployed and live.** The web app is running and
-`public/google-sheets-config.js` points at its `/exec` URL, so the site saves real
-registrations. Keep this file for the three cases where you need it again: the API code
-changes, the deployment has to be recreated, or the database is moved to another
-Google account (the last one is at the bottom of this file).
+**This update requires a redeploy and one-time sheet migration.** The repository now
+removes class/year and department/stream from the registration schema and adds email-
+based ID lookup. The existing `/exec` deployment must be updated before those changes
+are live. See the migration instructions below. Keep this file for API updates,
+redeployment, or moving the database to another Google account.
 
 > **The database stays where it is.** It lives in the organisers' account
 > **mandharetushar338@gmail.com**:
@@ -24,10 +24,14 @@ Google account (the last one is at the bottom of this file).
 > edit → Version: New version**). The deployed version and the sheet's headers
 > must match — the API verifies every header and fails closed when they do not.
 >
-> To apply both, redo steps 1–3 below with the current `google-apps-script/Code.gs` and
-> use **Deploy → Manage deployments → edit the deployment → Version: New version**. That
-> keeps the same `/exec` URL, so `public/google-sheets-config.js` needs no change and
-> the site needs no rebuild.
+> To apply both, redo steps 1–3 below with the current `google-apps-script/Code.gs`.
+> Before deploying, make a backup copy of the spreadsheet and run
+> `migrateLegacyStudentColumns()` once from the Apps Script editor. It verifies the old
+> headers and removes only the class/year and department/stream columns from the
+> Registration, Devibes AI, Prompt4Planet and EcoHype tabs. Then use **Deploy → Manage
+> deployments → edit the deployment → Version: New version**. That keeps the same `/exec`
+> URL, so `public/google-sheets-config.js` needs no change. The site assets can be
+> rebuilt/deployed separately.
 
 > **A second deployment exists but does not work, and the site must not be pointed at
 > it.** The deployment

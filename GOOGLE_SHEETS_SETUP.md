@@ -154,9 +154,7 @@ because that could write the same entry into two databases.
    opens that sheet by ID whenever the running account is allowed to edit it, so
    the same script serves the database from whichever Google account owns it —
    that is what makes moving the database between accounts a deployment change
-   rather than a rewrite. If the account cannot open it, the API falls back to
-   the spreadsheet the script is bound to, so an older deployment keeps working
-   instead of failing. If neither is available the API fails closed with
+   rather than a rewrite. If the account cannot open it, the API fails closed with
    "Database is not configured" and writes nothing. The ID identifies the sheet;
    it is not a credential — access still depends on the account running the
    deployment.
@@ -166,20 +164,22 @@ because that could write the same entry into two databases.
 
    `Registration`
    `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`, `College_Name`,
-   `Class_Year`, `Department_Stream`, `Devibes_AI_ID`, `Prompt4Planet_ID`,
-   `EcoHype_ID`, `Project_Expo_ID`, `Attending_Only`, `Registration_Date`,
-   `Registration_Status`, `Last_Updated`
+   `Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`,
+   `Attending_Only`, `Registration_Date`, `Registration_Status`, `Last_Updated`
 
    `Devibes AI`, `Prompt4Planet`, `EcoHype` (identical headers)
    `Event_ID`, `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`,
-   `College_Name`, `Class_Year`, `Department_Stream`, `Registration_Date`,
-   `Registration_Status`, `Last_Updated`
+   `College_Name`, `Registration_Date`, `Registration_Status`, `Last_Updated`
 
    `Project Expo`
    `Event_ID`, `Registration_ID`, `Team_Head_Name`, `Email_Address`, `College_Type`,
    `College_Name`, `Project_Name`, `Number_Of_Members`, `Member_1_Name`,
    `Member_2_Name`, `Member_3_Name`, `Member_4_Name`, `Registration_Date`,
    `Registration_Status`, `Last_Updated`
+
+   The bot and spreadsheet no longer collect or store a student's class/year or department/stream.
+
+   **Existing sheet migration:** make a backup copy of the spreadsheet first. In the updated Apps Script editor, run `migrateLegacyStudentColumns()` once and authorize it. It verifies the old headers before removing the two fields from `Registration`, `Devibes AI`, `Prompt4Planet`, and `EcoHype`, then verifies the new headers. `Project Expo` is unchanged. Afterward, deploy the script as a new web-app version so the public API uses the new layout and email-ID lookup action.
 
    `Registration_ID` is the student's short ID: `V1`, `V2`… for a visitor and
    `T1`, `T2`… for a competition participant. It is the second column of every
