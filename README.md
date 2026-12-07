@@ -53,6 +53,12 @@ stays reachable by typing it at that first question. Competition participants se
 of **Devibes AI**, **Prompt4Planet** and **EcoHype** and finish the selection with
 `Done` — there is no “No Event” option.
 
+Confirming a registration writes the row and every event row to the spreadsheet, which
+can take a few seconds: the chat immediately shows **"Your registration is being
+processed — please wait a moment. Do not close this page"**, clears the buttons so the
+tap cannot be repeated, and replaces that bubble with the confirmation when the
+backend answers.
+
 The textbox only appears while a typed answer is expected: at the pass, event and
 Project Expo questions, the college list and the summary it is replaced by the
 choices themselves, so a student cannot type an answer that is not accepted.

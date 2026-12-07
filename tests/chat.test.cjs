@@ -9,12 +9,13 @@ function setup(backend = {}, options = {}) {
     return {
       children: [], value: '', hidden: false, disabled: false, required: false,
       appendChild(x) { this.children.push(x); if (x.tagName === 'OPTION') this.children = this.children; },
-      replaceChildren() { this.children = []; },
+      replaceChildren(x) { this.children = x ? [x] : []; },
+      remove() { this.removed = true; },
+      classList: { add() {}, remove() {} },
       addEventListener(type, fn) { this.handlers = this.handlers || {}; this.handlers[type] = fn; },
       attributes: {},
       setAttribute(name, value) { this.attributes[name] = value; },
       removeAttribute(name) { delete this.attributes[name]; },
-      classList: { add() {} },
       focus() {},
     };
   }
@@ -441,6 +442,15 @@ test('details can be corrected before confirming', async () => {
   await send('Third year');
   assert.equal(vm.runInContext('data.year', context), 'Third year');
   assert.match(transcript(), /Please check your details/);
+});
+
+test('confirming shows a processing message while the slow request runs', async () => {
+  const chat = require('node:fs').readFileSync('public/registration-chat.js', 'utf8');
+  assert.match(chat, /Your registration is being processed/, 'the student is told the registration is running');
+  assert.match(chat, /Do not close this page/, 'and told not to close the page');
+  const confirm = chat.slice(chat.indexOf("lower === 'confirm registration'")).slice(0, 2000);
+  assert.ok(confirm.indexOf('pending(') !== -1, 'the message is shown before the backend is called');
+  assert.ok(confirm.indexOf('waiting.replace(confirmation') !== -1, 'and is replaced by the confirmation');
 });
 
 test('a failed save is never reported as success', async () => {
