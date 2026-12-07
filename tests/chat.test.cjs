@@ -85,11 +85,9 @@ test('registration asks one question at a time and never asks Student or Teacher
   await send('Alice Smith');
   assert.match(transcript(), /What is your email address\?/);
   await send('alice@example.com');
-  assert.match(transcript(), /Are you studying in a Degree College or a Junior College\?/);
-  assert.deepEqual(Array.from(replies()), ['Degree College', 'Junior College']);
-  await send('Degree College');
   assert.match(transcript(), /select your college from the list/);
   assert.equal(vm.runInContext('data.college', context), undefined);
+  assert.doesNotMatch(transcript(), /Degree College or a Junior College/, 'the college type is never asked for');
 
   // Choosing from the list is the official path.
   await send('Royal College of Science & Commerce');
@@ -105,17 +103,36 @@ test('registration asks one question at a time and never asks Student or Teacher
   assert.equal(calls.filter(call => call.action === 'register').length, 0);
 });
 
-test('the college list offers the official names plus Other College', async () => {
+test('the college list offers every official name plus Other College', async () => {
   const { send, elements } = setup();
   await send('Register for the Fest');
   await send('Alice');
   await send('a@b.co');
-  await send('Junior College');
   const options = elements['#college-select'].children.map(option => option.value);
-  assert.equal(options[1], 'New Girls School & Jr. College');
+  // Every college is offered in one list: the Degree College List, the junior
+  // schools, and the degree colleges the Degree College List does not repeat.
+  for (const expected of [
+    'Datta Meghe College Of Engineering',
+    'Anand Vishwa Gurukul Senior Night College',
+    'St Lawrence High School',
+    'New Girls School & Jr. College',
+    'Royal College of Science & Commerce',
+    'Arya Gurukul International College',
+  ]) {
+    assert.ok(options.includes(expected), expected);
+  }
   assert.ok(options.includes('Other College — Please enter your college name'));
-  assert.ok(options.includes('Arya Gurukul International College'));
   assert.equal(elements['#chat-input'].hidden, true, 'the message box steps aside for the list');
+});
+
+test('the dropdown shows the location next to each college', async () => {
+  const { send, elements } = setup();
+  await send('Register for the Fest');
+  await send('Alice');
+  await send('a@b.co');
+  const options = elements['#college-select'].children;
+  const labelled = options.find(option => option.value === 'Datta Meghe College Of Engineering');
+  assert.match(labelled.textContent, /Datta Meghe College Of Engineering — Airoli/);
 });
 
 test('Other College lets the student type any college name', async () => {
@@ -123,18 +140,18 @@ test('Other College lets the student type any college name', async () => {
   await send('Register for the Fest');
   await send('Alice');
   await send('a@b.co');
-  await send('Degree College');
   await send('Other College — Please enter your college name');
   assert.match(transcript(), /Please type your college name\./);
   assert.equal(elements['#chat-input'].hidden, false);
   await send('Vivekanand College, Chembur');
   assert.equal(vm.runInContext('data.college', context), 'Vivekanand College, Chembur');
+  assert.equal(vm.runInContext('data.collegeType', context), 'Other College');
 });
 
 test('several events can be chosen at once, or none', async () => {
   const { send, context, replies } = setup();
   await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Third year', 'BSc IT']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Third year', 'BSc IT']) await send(answer);
   assert.deepEqual(Array.from(replies()), ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo', 'No Event — Attending the fest only']);
   await send('Devibes AI, EcoHype');
   assert.deepEqual(Array.from(vm.runInContext('data.events', context)), ['Devibes AI', 'EcoHype']);
@@ -144,7 +161,7 @@ test('several events can be chosen at once, or none', async () => {
 test('attending only skips event questions and event IDs', async () => {
   const { send, context, transcript, lastSaid, calls } = setup({ register: () => ({ ok: true, result: { accessCode: 'b'.repeat(64), status: 'Confirmed', attendingOnly: true, events: [] } }) });
   await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Junior College', 'R J Thakur Jr College', 'First year', 'Commerce']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'R J Thakur Jr College', 'First year', 'Commerce']) await send(answer);
   await send('No Event — Attending the fest only');
   assert.deepEqual(Array.from(vm.runInContext('data.events', context)), []);
   assert.equal(vm.runInContext('state', context), 'confirm');
@@ -158,7 +175,7 @@ test('attending only skips event questions and event IDs', async () => {
 test('Project Expo asks only the Team Head for team details, maximum four', async () => {
   const { send, context, transcript, replies } = setup();
   await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Final year', 'CS', 'Project Expo']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Final year', 'CS', 'Project Expo']) await send(answer);
   assert.match(transcript(), /Are you the Team Head\?/);
   await send('Yes, I am the Team Head');
   assert.match(transcript(), /What is your project name\?/);
@@ -178,11 +195,12 @@ test('Project Expo asks only the Team Head for team details, maximum four', asyn
 test('the summary is shown and nothing saves until the student confirms', async () => {
   const { send, transcript, replies, calls, lastSaid } = setup({ register: () => registration() });
   await send('Register for the Fest');
-  for (const answer of ['Alice Smith', 'alice@example.com', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) await send(answer);
+  for (const answer of ['Alice Smith', 'alice@example.com', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) await send(answer);
   assert.match(transcript(), /Please check your details\. Would you like to confirm your registration or edit anything\?/);
-  for (const expected of ['Alice Smith', 'alice@example.com', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) {
+  for (const expected of ['Alice Smith', 'alice@example.com', 'Royal College of Science & Commerce', 'Second year', 'Computer Science', 'EcoHype']) {
     assert.ok(transcript().includes(expected), expected);
   }
+  assert.match(transcript(), /Degree College/, 'the derived college type is shown in the summary');
   assert.deepEqual(Array.from(replies()), ['Confirm registration', 'Edit details', 'Start over']);
   assert.equal(calls.filter(call => call.action === 'register').length, 0);
 
@@ -198,7 +216,7 @@ test('the summary is shown and nothing saves until the student confirms', async 
 test('details can be corrected before confirming', async () => {
   const { send, context, transcript } = setup();
   await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
   await send('stream: Information Technology');
   assert.equal(vm.runInContext('data.stream', context), 'Information Technology');
   await send('Edit details');
@@ -211,7 +229,7 @@ test('details can be corrected before confirming', async () => {
 test('a failed save is never reported as success', async () => {
   const { send, lastSaid } = setup({ register: () => ({ ok: false, error: 'Registration could not be completed. No confirmation was saved for you — please contact the organisers before trying again.' }) });
   await send('Register for the Fest');
-  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
   await send('Confirm registration');
   const said = lastSaid();
   assert.doesNotMatch(said, /confirmed! 🎉/);
@@ -271,7 +289,7 @@ test('without the sheets backend the bot shows steps but never saves or invents 
   await send('Register for the Fest');
   assert.match(transcript(), /cannot save anything/);
   assert.match(elements['#bot-status'].textContent, /Not connected/);
-  for (const answer of ['Alice', 'a@b.co', 'Degree College', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
+  for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Second year', 'CS', 'EcoHype']) await send(answer);
   assert.equal(vm.runInContext('state', context), 'confirm');
   await send('Confirm registration');
   assert.match(transcript(), /not connected.*Nothing has been saved and no event ID has been issued/s);
@@ -293,4 +311,34 @@ test('without the sheets backend the rulebooks still answer questions', async ()
   await send('Read full rules');
   assert.match(transcript(), /Image requirements/);
   assert.match(transcript(), /Aspect ratio: 3:4/);
+});
+
+test('the college type is derived from the college that was picked, never asked', async () => {
+  const { send, context, calls, transcript } = setup({ register: () => registration() });
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Datta Meghe College Of Engineering', 'Third year', 'CS', 'EcoHype']) await send(answer);
+  assert.equal(vm.runInContext('data.collegeType', context), 'Degree College');
+  await send('Confirm registration');
+  const payload = calls.find(call => call.action === 'register');
+  assert.equal(payload.data.collegeType, 'Degree College');
+  assert.doesNotMatch(transcript(), /Are you studying in a Degree College/);
+});
+
+test('a junior college from the list records a Junior College type', async () => {
+  const { send, context, calls } = setup({ register: () => registration() });
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'St Lawrence High School', 'First year', 'Commerce', 'EcoHype']) await send(answer);
+  assert.equal(vm.runInContext('data.collegeType', context), 'Junior College');
+  await send('Confirm registration');
+  assert.equal(calls.find(call => call.action === 'register').data.collegeType, 'Junior College');
+});
+
+test('the college type follows a correction to the college', async () => {
+  const { send, context } = setup({ register: () => registration() });
+  await send('Register for the Fest');
+  for (const answer of ['Alice', 'a@b.co', 'Royal College of Science & Commerce', 'Third year', 'CS', 'EcoHype']) await send(answer);
+  assert.equal(vm.runInContext('data.collegeType', context), 'Degree College');
+  await send('college: St Lawrence High School');
+  assert.equal(vm.runInContext('data.college', context), 'St Lawrence High School');
+  assert.equal(vm.runInContext('data.collegeType', context), 'Junior College');
 });

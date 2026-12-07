@@ -17,6 +17,11 @@ There is **no general registration ID**: the `Registration` tab holds one column
 event (`Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`) plus a
 private access code that keys the row for check, edit and cancel.
 
+`College_Type` is filled in automatically. The chat does **not** ask the student whether
+they are at a degree or a junior college: it derives the type from the college they pick
+in the official list (`Degree College`, `Junior College`). A college the student types in
+themselves is recorded as `Other College`, and the name is stored exactly as entered.
+
 That access code is **not shown to students**. It is written into the spreadsheet only;
 the API does not return it and the chat never displays it. Students are told their event
 IDs and told to contact the organising team for changes. An organiser can hand over the
