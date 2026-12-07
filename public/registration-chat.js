@@ -34,12 +34,11 @@ const rulebook = window.TECHNOHOLIC_EVENT_RULES;
 const collegeData = window.TECHNOHOLIC_COLLEGES;
 const collegeList = (collegeData && collegeData.list) || [];
 const OTHER_COLLEGE_TYPE = (collegeData && collegeData.otherType) || 'Other College';
-// The three technoholic events a student picks from. Project Expo is a
-// separate yes/no question, so it is not part of this list.
-const TECH_EVENTS = ['Devibes AI', 'Prompt4Planet', 'EcoHype'];
+// Project Expo is selected in the same multi-select list as the other events.
 const EXPO_EVENT = 'Project Expo';
-const EVENT_LIST = TECH_EVENTS.concat([EXPO_EVENT]);
-const MAIN_MENU = ['Register for the Fest', 'Event Information'];
+const TECH_EVENTS = ['Devibes AI', 'Prompt4Planet', 'EcoHype', EXPO_EVENT];
+const EVENT_LIST = TECH_EVENTS.slice();
+const MAIN_MENU = ['Register for the Fest', 'Event Information', 'Check Registration IDs'];
 const UNKNOWN = "I'm sorry, I don't have confirmed information about that yet. Please contact the TECHNOHOLIC 6.O organizing team.";
 const WELCOME = [
   'Welcome to TECHNOHOLIC 6.O! 🎉',
@@ -48,11 +47,11 @@ const WELCOME = [
   'How can I help you today?',
 ].join('\n');
 
-const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), status = document.querySelector('#bot-status');
+const messages = document.querySelector('#chat-messages'), form = document.querySelector('#chat-form'), input = document.querySelector('#chat-input'), quick = document.querySelector('#quick-replies'), secondaryQuick = document.querySelector('#secondary-replies'), status = document.querySelector('#bot-status');
 const collegeSelect = document.querySelector('#college-select');
 let state, data, events = [], busy = false;
 
-const labels = { name: 'full name', email: 'email address', college: 'college name', year: 'class / year', stream: 'department / stream' };
+const labels = { name: 'full name', email: 'email address', college: 'college name' };
 
 /* ------------------------------------------------------------------ output */
 
@@ -114,6 +113,7 @@ function hideTypingBox() {
 function buttons(items) {
   if (items.length) hideTypingBox(); else showTypingBox();
   quick.replaceChildren();
+  if (secondaryQuick) secondaryQuick.replaceChildren();
   quick.removeAttribute('role');
   quick.setAttribute('aria-label', 'Suggested replies');
   items.forEach(item => {
@@ -130,6 +130,7 @@ function buttons(items) {
 function radioChoices(items, label) {
   hideTypingBox();
   quick.replaceChildren();
+  if (secondaryQuick) secondaryQuick.replaceChildren();
   quick.setAttribute('role', 'radiogroup');
   quick.setAttribute('aria-label', label);
   items.forEach((item, index) => {
@@ -166,15 +167,14 @@ function showReview() {
   bubble.appendChild(title);
   const list = document.createElement('dl');
   list.className = 'review-list';
-  const reviewLabels = { registrationType: 'Registration type', name: 'Full name', email: 'Email address', collegeType: 'College type', college: 'College name', year: 'Class / year', stream: 'Department / stream', events: 'Selected events', expo: 'Project Expo team' };
+  const reviewLabels = { registrationType: 'Registration type', name: 'Full name', email: 'Email address', collegeType: 'College type', college: 'College name', events: 'Selected events', expo: 'Project Expo team' };
   // The college type is not asked about: it comes from the college that was picked.
   const values = {
     registrationType: data.registrationType,
     name: data.name, email: data.email, college: data.college,
     collegeType: data.collegeType && data.collegeType !== OTHER_COLLEGE_TYPE ? data.collegeType : null,
-    year: data.year, stream: data.stream,
     events: selectedEvents().length ? selectedEvents().join(', ') : (data.registrationType === 'Visitor' ? 'Visitor — attending the fest' : 'Attending the fest only'),
-    expo: expoComplete() ? data.expo.head + ' (Team Head) · ' + data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
+    expo: data.events && data.events.indexOf(EXPO_EVENT) !== -1 && expoComplete() ? data.expo.head + ' (Team Head) · ' + data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
   };
   Object.keys(values).forEach(key => {
     if (values[key] === null || values[key] === undefined) return;
@@ -191,7 +191,7 @@ function showReview() {
   bubble.appendChild(list);
   const hint = document.createElement('p');
   hint.className = 'review-hint';
-  hint.textContent = 'To change something, type a correction such as "year: Second year" or "email: you@example.com", or choose Edit details. Nothing is saved until you confirm.';
+  hint.textContent = 'To change something, type a correction such as "email: you@example.com", or choose Edit details. Nothing is saved until you confirm.';
   bubble.appendChild(hint);
   row.appendChild(bubble);
   messages.appendChild(row);
@@ -248,6 +248,29 @@ function backToMenu() {
   buttons(menuItems());
 }
 
+function checkRegistrationIds() {
+  state = 'lookupEmail';
+  say('Enter the email address you used to register, and I will check your active registration and event IDs.');
+  buttons([]);
+  showTypingBox();
+}
+function registrationLookupMessage(result) {
+  const records = result && Array.isArray(result.registrations) ? result.registrations : [];
+  if (!records.length) return 'No active registration was found for that email address. Please register for TECHNOHOLIC 6.O first.';
+  const lines = ['Your active registration IDs:'];
+  records.forEach((record, index) => {
+    if (records.length > 1) lines.push('', 'Registration ' + (index + 1) + ':');
+    if (record.registrationId) lines.push('Registration ID: ' + record.registrationId);
+    if (record.events && record.events.length) {
+      lines.push('Event IDs:');
+      record.events.forEach(entry => lines.push('• ' + entry.event + ': ' + entry.id));
+    } else {
+      lines.push('No competition event IDs are attached to this visitor registration.');
+    }
+  });
+  return lines.join('\n');
+}
+
 /* ---------------------------------------------------------- event information */
 
 function ruleEvent(name) { return rulebook ? rulebook.find(String(name)) : null; }
@@ -280,7 +303,7 @@ function askEvent() {
 /* ---------------------------------------------------------- registration flow */
 
 function requiredFields() {
-  const fields = ['name', 'email', 'college', 'year', 'stream'];
+  const fields = ['name', 'email', 'college'];
   return fields;
 }
 function nextMissing() {
@@ -295,9 +318,8 @@ function askNext() {
   if (!missing) {
     if (data.registrationType === 'Visitor') return showSummary();
     if (!Array.isArray(data.events)) return askEvents();
-    if (data.expoParticipating === null || data.expoParticipating === undefined) return askExpoParticipation();
-    if (data.expoParticipating && data.isTeamHead === null) return askExpoHead();
-    if (data.expoParticipating && !expoComplete()) return askExpoProject();
+    if (data.events.indexOf(EXPO_EVENT) !== -1 && data.isTeamHead !== true) return askExpoHead();
+    if (data.events.indexOf(EXPO_EVENT) !== -1 && !expoComplete()) return askExpoProject();
     return showSummary();
   }
   state = missing;
@@ -306,8 +328,6 @@ function askNext() {
   const questions = {
     name: 'What is your full name?',
     email: 'What is your email address?',
-    year: 'Which class or year are you in?',
-    stream: 'What is your department or stream?',
   };
   if (missing === 'college') {
     say('Please select your college from the list below.');
@@ -335,13 +355,21 @@ function askRegistrationType(options = {}) {
     say('Are you a visitor or a competition participant?');
   }
   radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
+  if (options.start && secondaryQuick) {
+    const lookup = document.createElement('button');
+    lookup.type = 'button';
+    lookup.className = 'quick-reply';
+    lookup.textContent = 'Check Registration IDs';
+    lookup.onclick = checkRegistrationIds;
+    secondaryQuick.appendChild(lookup);
+  }
 }
 function chooseRegistrationType(type) {
   data = data || {};
   data.registrationType = type;
   say(type === 'Visitor'
     ? 'Visitor pass it is. You are attending the fest; no competition event is needed.'
-    : 'Competition participant it is. You will be able to pick your events after your details.');
+    : 'Competition Participant - You can select your events after completing your registration details.');
   if (type === 'Visitor') {
     data.events = [];
     data.attendOnly = true;
@@ -350,7 +378,7 @@ function chooseRegistrationType(type) {
   } else {
     data.events = null;
     data.attendOnly = false;
-    data.expoParticipating = null;
+    data.expoParticipating = false;
     data.isTeamHead = null;
   }
   // A registration started from the opening radio has no backend warning yet.
@@ -386,38 +414,27 @@ function toggleEvent(name) {
   const picked = data.events;
   const index = picked.indexOf(name);
   if (index === -1) picked.push(name); else picked.splice(index, 1);
+  if (name === EXPO_EVENT) {
+    data.expoParticipating = index === -1;
+    data.isTeamHead = index === -1 ? null : false;
+    if (index !== -1) data.expo = null;
+  }
   data.attendOnly = false;
   renderEventChoices();
 }
 function doneChoosingEvents() {
-  if (data.expoParticipating === true) {
+  if (data.events.indexOf(EXPO_EVENT) !== -1) {
     if (data.isTeamHead === true && expoComplete()) return showSummary();
     return askExpoHead();
   }
-  return askExpoParticipation();
-}
-
-/* ------------------------------------------------------- project expo question */
-
-function askExpoParticipation() {
-  state = 'expoAsk';
-  say('Are you participating in Project Expo?');
-  radioChoices(['Yes', 'No'], 'Project Expo participation');
-}
-function noExpo() {
   data.expoParticipating = false;
   data.isTeamHead = false;
   data.expo = null;
-  data.attendOnly = !data.events.length;
-  if (data.attendOnly) data.registrationType = 'Visitor';
   return showSummary();
 }
-function yesExpo() {
-  data.expoParticipating = true;
-  data.attendOnly = false;
-  if (expoComplete()) return showSummary();
-  return askExpoHead();
-}
+
+/* ------------------------------------------------------ Project Expo team */
+
 function askExpoHead() {
   state = 'expoHeadAsk';
   say('Are you the Team Head? Only the Team Head can register the team for Project Expo.');
@@ -427,6 +444,7 @@ function noExpoHead() {
   data.expoParticipating = false;
   data.isTeamHead = false;
   data.expo = null;
+  data.events = (data.events || []).filter(name => name !== EXPO_EVENT);
   data.attendOnly = !data.events.length;
   if (data.attendOnly) data.registrationType = 'Visitor';
   say('Only the Team Head can register a Project Expo team. Please ask your Team Head to submit the team registration. We will continue without Project Expo.');
@@ -480,9 +498,7 @@ function validate(key, raw) {
   return value;
 }
 
-/* Parses the events a student names. Project Expo is not part of this list:
- * it is answered by its own yes/no question, so naming it here only turns the
- * project expo question on. */
+/* Parse event names from text as well as the multi-select buttons. */
 function parseEvents(raw) {
   const value = clean(raw).toLowerCase();
   if (!value) return { events: [] };
@@ -502,8 +518,6 @@ function parseEvents(raw) {
 const ALIASES = {
   name: 'name', 'full name': 'name', email: 'email', 'email address': 'email',
   college: 'college', 'college name': 'college',
-  year: 'year', class: 'year', 'class/year': 'year',
-  stream: 'stream', department: 'stream', 'department / stream': 'stream',
   events: 'events', event: 'events', project: 'project',
 };
 function applyPairs(message) {
@@ -526,7 +540,9 @@ function applyPairs(message) {
         const parsed = parseEvents(value);
         data.events = parsed.events;
         data.attendOnly = !parsed.events.length;
-        // Project Expo remains separate from the technoholic event selection.
+        data.expoParticipating = parsed.events.indexOf(EXPO_EVENT) !== -1;
+        if (!data.expoParticipating) { data.expo = null; data.isTeamHead = false; }
+        else if (!data.expo) data.isTeamHead = null;
       } else if (key === 'project') {
         if (!data.expoParticipating) throw Error('You are not participating in project expo, so there is no project to correct.');
         if (!data.expo) data.expo = { head: data.name, project: '', size: null, members: [data.name] };
@@ -605,12 +621,9 @@ async function loadEvents() {
     status.textContent = 'Connection unavailable';
   }
 }
-/* The events the student ends up with: the technoholic ones they ticked, plus
- * Project Expo when they answered yes to the project expo question. */
+/* Events selected from the shared multi-select list. */
 function selectedEvents() {
-  const picked = Array.isArray(data.events) ? data.events.slice() : [];
-  if (data.expoParticipating && picked.indexOf(EXPO_EVENT) === -1) picked.push(EXPO_EVENT);
-  return picked;
+  return Array.isArray(data.events) ? data.events.slice() : [];
 }
 /* True when the team details are complete enough to be sent to the backend. */
 function expoComplete() {
@@ -621,9 +634,9 @@ function expoComplete() {
 function submitPayload() {
   const payload = {
     name: data.name, email: data.email, collegeType: data.collegeType, college: data.college,
-    year: data.year, stream: data.stream, events: selectedEvents(),
+    events: selectedEvents(),
   };
-  if (data.expoParticipating && data.expo) {
+  if (selectedEvents().indexOf(EXPO_EVENT) !== -1 && data.expo) {
     payload.expo = { head: data.expo.head, project: data.expo.project, size: data.expo.members.length, members: data.expo.members };
   }
   return payload;
@@ -679,14 +692,31 @@ async function handle(raw) {
   try {
     if (value.toLowerCase() === 'start over') { reset(); return; }
 
+    if (state === 'lookupEmail') {
+      const email = validate('email', value);
+      if (!url) throw Error(NOT_CONNECTED);
+      busy = true;
+      const waiting = pending('Checking your registration — please wait a moment.');
+      buttons([]);
+      let result;
+      try { result = await request({ action: 'lookupEmail', email }); }
+      catch (error) { waiting.remove(); busy = false; throw error; }
+      busy = false;
+      waiting.replace(registrationLookupMessage(result));
+      backToMenu();
+      return;
+    }
+
     if (state === 'menu') {
       const lower = value.toLowerCase();
       if (lower === 'register' || lower === 'register for the fest' || lower === '1') {
         startRegistration();
       } else if (lower === 'event information' || lower === '2') {
         askEvent();
+      } else if (lower === 'check registration ids' || lower === 'check my registration' || lower === 'registered ids' || lower === '3') {
+        checkRegistrationIds();
       } else {
-        say(UNKNOWN + ' You can register for the fest or look up an event’s details.');
+        say(UNKNOWN + ' You can register, ask about an event, or check your registration IDs.');
         buttons(menuItems());
       }
       return;
@@ -716,6 +746,7 @@ async function handle(raw) {
       // The pass question comes first, but the event details stay reachable
       // without choosing one: the student can ask about an event instead.
       if (lower === 'event information' || lower === 'events' || lower === '2') return askEvent();
+      if (lower === 'check registration ids' || lower === 'check my registration' || lower === '3') return checkRegistrationIds();
       if (lower === 'main menu' || lower === 'menu') return backToMenu();
       say('Please choose Visitor or Competition Participant.');
       radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
@@ -727,19 +758,12 @@ async function handle(raw) {
       const parsed = parseEvents(value);
       parsed.events.forEach(name => { if (data.events.indexOf(name) === -1) data.events.push(name); });
       data.attendOnly = false;
+      data.expoParticipating = data.events.indexOf(EXPO_EVENT) !== -1;
+      if (data.expoParticipating && !data.expo) data.isTeamHead = null;
+      if (!data.expoParticipating) { data.expo = null; data.isTeamHead = false; }
       const chosen = data.events.slice();
-      if (data.expoParticipating && chosen.indexOf(EXPO_EVENT) === -1) chosen.push(EXPO_EVENT);
       say('Selected: ' + (chosen.length ? chosen.join(', ') : 'no events selected yet') + '. Choose Done when you are ready, or tap another event.');
       renderEventChoices();
-      return;
-    }
-
-    if (state === 'expoAsk') {
-      const lower = value.toLowerCase();
-      if (lower === 'yes' || lower === 'y') return yesExpo();
-      if (lower === 'no' || lower === 'n') return noExpo();
-      say('Please answer Yes or No for Project Expo participation.');
-      radioChoices(['Yes', 'No'], 'Project Expo participation');
       return;
     }
 
@@ -776,8 +800,8 @@ async function handle(raw) {
     if (state === 'confirm') {
       const lower = value.toLowerCase();
       if (lower === 'edit details') {
-        say('Which detail would you like to change? Type it as "field: value", for example "year: Second year" or "year: Second year". You can also type "events: EcoHype" to change your events.');
-        buttons(['Pass type', 'Name', 'Email', 'College', 'Class / year', 'Department / stream', 'Events', 'Project Expo', 'Back to summary']);
+        say('Which detail would you like to change? Type it as "field: value", for example "email: you@example.com". You can also type "events: EcoHype" to change your selection.');
+        buttons(['Pass type', 'Name', 'Email', 'College', 'Events', 'Project Expo', 'Back to summary']);
         state = 'editPick';
         return;
       }
@@ -806,11 +830,11 @@ async function handle(raw) {
         backToMenu();
         return;
       }
-      // Type-in corrections at the summary step: "year: Third year".
+      // Type-in corrections at the summary step.
       if (applyPairs(value)) {
         say('Updated. Here is your revised summary.');
         // A correction that turned project expo on still needs the team.
-        if (data.expoParticipating && !expoComplete()) return askExpoHead();
+        if (data.events && data.events.indexOf(EXPO_EVENT) !== -1 && !expoComplete()) return askExpoHead();
         return showSummary();
       }
       say('Please confirm your registration, edit your details, or start over. Nothing has been saved yet.');
@@ -821,14 +845,10 @@ async function handle(raw) {
     if (state === 'editPick') {
       const lower = value.toLowerCase();
       if (lower === 'back to summary' || lower === 'main menu') return showSummary();
-      const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', college: 'college', 'class / year': 'year', 'class/year': 'year', year: 'year', 'department / stream': 'stream', stream: 'stream', events: 'events', 'project expo': 'expo' };
+      const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', college: 'college', events: 'events', 'project expo': 'events' };
       const key = keys[lower];
-      if (!key) { say('Please choose one of the listed details, or type a correction like "year: Second year".'); return; }
+      if (!key) { say('Please choose one of the listed details, or type a correction like "email: you@example.com".'); return; }
       if (key === 'registrationType') return askRegistrationType();
-      if (key === 'expo') {
-        if (!data.expoParticipating) { say('You are not participating in project expo. Choose Events to change your selection.'); buttons(['Back to summary']); return; }
-        return askExpoHead();
-      }
       if (key === 'events') return askEvents();
       data[key] = '';
       return askNext();
@@ -839,7 +859,7 @@ async function handle(raw) {
     }
 
     /* One question at a time: the answer goes to the field currently asked. */
-    if (['name', 'email', 'year', 'stream'].indexOf(state) !== -1) {
+    if (['name', 'email'].indexOf(state) !== -1) {
       data[state] = validate(state, value);
       return askNext();
     }
@@ -874,13 +894,13 @@ function restoreButtons() {
   else if (state === 'menu') buttons(menuItems());
   else if (state === 'registrationType') radioChoices(['Visitor', 'Competition Participant'], 'Registration type');
   else if (state === 'events') renderEventChoices();
-  else if (state === 'expoAsk') radioChoices(['Yes', 'No'], 'Project Expo participation');
   else if (state === 'expoHeadAsk') radioChoices(['Yes', 'No'], 'Are you the Team Head?');
   else if (state === 'expoSize') { buttons(['1', '2', '3', '4']); showTypingBox(); }
   else if (state === 'editPick') buttons(['Back to summary']);
   else if (state === 'info') { buttons(['Register for the Fest', 'Main menu']); showTypingBox(); }
+  else if (state === 'lookupEmail') showTypingBox();
   else {
-    // A detail question (name, email, college, year, stream, project, member)
+    // A detail question (name, email, college, project, member)
     // is answered by typing, so the textbox is the only way in.
     buttons([]);
     showTypingBox();

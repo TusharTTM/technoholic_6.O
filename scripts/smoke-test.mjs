@@ -121,8 +121,6 @@ if (!registrationId) {
       email: TEST_EMAIL,
       collegeType: 'Degree College',
       college: 'Smoke Test College',
-      year: 'First year',
-      stream: 'Computer Science',
       events: [TEST_EVENT],
     },
   });

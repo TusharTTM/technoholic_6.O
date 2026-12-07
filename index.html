@@ -213,6 +213,7 @@
     .quick-reply.is-action { border-color: var(--accent); color: var(--accent-strong); font-weight: 500; }
     .quick-reply.is-action:hover { background: var(--accent-soft); }
     .quick-replies[role="radiogroup"] { gap: 10px; }
+    .secondary-replies { border-top: 0; padding-top: 0; }
     .quick-reply.radio-option { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 9px 14px; border-radius: 999px; color: var(--text); }
     .quick-reply.radio-option::before { content: ""; width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid var(--muted); border-radius: 50%; box-sizing: border-box; }
     .quick-reply.radio-option:hover::before { border-color: var(--accent); }
@@ -276,6 +277,6 @@
   <main><div class="workspace"><section class="panel" id="bot" aria-labelledby="bot-heading">
     <div class="panel-heading"><p class="eyebrow">Registration assistant</p><h1 id="bot-heading">How would you like to attend TECHNOHOLIC 6.O?</h1><p class="panel-intro">Choose Visitor or Competition Participant below to start your registration. Event details are a message away.</p></div>
     <div class="chat-card"><div class="chat-top"><div class="bot-identity"><div class="bot-avatar">T</div><div><p class="bot-title">Technoholic registration</p><p class="bot-status" id="bot-status" aria-live="polite">Checking connection…</p></div></div><button class="icon-button" id="reset-chat" type="button" aria-label="Start over">↻</button></div>
-    <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div><div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div>
+    <div class="chat-body" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div><div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div><div class="quick-replies secondary-replies" id="secondary-replies" aria-label="Registration tools"></div>
     <form class="chat-compose" id="chat-form"><input id="chat-input" type="text" autocomplete="off" maxlength="1000" placeholder="Type a message" aria-label="Chat message" required><select id="college-select" aria-label="Select your college" hidden disabled></select><button class="send-button" type="submit" aria-label="Send message">➜</button></form></div>
   </section></div></main><script src="./registration-chat.js"></script></body></html>
