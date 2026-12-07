@@ -2,8 +2,9 @@
 
 **Status: deployed and live.** The web app is running and
 `public/google-sheets-config.js` points at its `/exec` URL, so the site saves real
-registrations. Keep this file for the two cases where you need it again: the API code
-changes, or the deployment has to be recreated.
+registrations. Keep this file for the three cases where you need it again: the API code
+changes, the deployment has to be recreated, or the database is moved to another
+Google account (the last one is at the bottom of this file).
 
 > **One update is pending on the deployment.** The running deployment still has the
 > older code, which
@@ -92,3 +93,33 @@ student (use `+test` in the email so it is obvious):
 If a write or its verification fails, the API marks the entry `Incomplete`, tells the
 student nothing was saved, and leaves the rows for an organiser to reconcile. Never
 email a student an ID from an `Incomplete` row.
+
+## Moving the database to the new Google account
+
+A second spreadsheet has already been prepared in the newly connected Google account:
+
+https://docs.google.com/spreadsheets/d/13bF_R3VZpAAiI0pyltwyAHJKUyBKJOfTfW2Oo7ySp2I/edit
+
+It has the same six tabs (`Registration`, `Devibes AI`, `Prompt4Planet`, `EcoHype`,
+`Project Expo`, `Events`), the same exact headers the API verifies, the same four
+`Events` rows, and all eight registrations copied over with their event IDs and
+private access codes unchanged. Nothing needs to be copied by hand.
+
+To make it the live database:
+
+1. Open **that** spreadsheet and choose **Extensions → Apps Script**.
+2. Select all the existing code and delete it, paste `google-apps-script/Code.gs`, and
+   save. The script binds to whichever spreadsheet it is opened from, so no ID has to be
+   edited into it.
+3. **Deploy → New deployment → Web app**, **Execute as: Me**, **Who has access:
+   Anyone**. Copy the `/exec` URL. This is a *new* deployment, so the URL differs from
+   the current one — unlike the redeploy case above.
+4. In `public/google-sheets-config.js`, set `WEB_APP_URL` to that new `/exec` URL and
+   `SHEET_URL` to the new spreadsheet's URL.
+5. `npm run build`, push, and let Pages publish.
+6. Run the smoke test in section 5 against the new spreadsheet, then check that a row
+   appeared in the **new** sheet's `Registration` tab — not the old one.
+
+Keep the old spreadsheet until the new deployment has passed the smoke test. The two
+sheets share access codes, so a student can look up an entry in either; only the
+`WEB_APP_URL` decides which sheet receives new registrations.
