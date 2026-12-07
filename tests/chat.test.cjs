@@ -181,6 +181,36 @@ test('the pass type can be switched from the summary before confirming', async (
   assert.equal(calls.filter(call => call.action === 'register').length, 0, 'nothing saved yet');
 });
 
+test('the textbox exists only when a typed answer is expected', async () => {
+  const { send, elements, context } = setup();
+  const box = elements['#chat-input'];
+  const listed = elements['#college-select'];
+  // The opening pass question is a radio: no textbox.
+  assert.equal(box.hidden, true, 'no textbox while the pass radio is showing');
+  assert.equal(box.disabled, true);
+  await send('Competition Participant');
+  assert.equal(box.hidden, false, 'the full name is typed');
+  assert.equal(box.disabled, false);
+  await send('Alice');
+  await send('a@b.co');
+  assert.equal(vm.runInContext('state', context), 'college');
+  assert.equal(box.hidden, true, 'the college list replaces the textbox');
+  assert.equal(listed.hidden, false);
+  await send('DAV College');
+  assert.equal(box.hidden, false, 'the year is typed again');
+  assert.equal(listed.hidden, true);
+  await send('Third year');
+  await send('CS');
+  assert.equal(box.hidden, true, 'the events are chosen from buttons');
+  assert.equal(elements['#quick-replies'].children.length > 0, true);
+  await send('EcoHype');
+  await send('Done');
+  assert.equal(box.hidden, true, 'Project Expo is a yes/no radio');
+  await send('No');
+  assert.equal(vm.runInContext('state', context), 'confirm');
+  assert.equal(box.hidden, true, 'the summary is answered with buttons');
+});
+
 test('the college list offers every official name and nothing else', async () => {
   const { send, elements } = setup();
   await send('Alice');

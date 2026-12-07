@@ -53,6 +53,10 @@ stays reachable by typing it at that first question. Competition participants se
 of **Devibes AI**, **Prompt4Planet** and **EcoHype** and finish the selection with
 `Done` — there is no “No Event” option.
 
+The textbox only appears while a typed answer is expected: at the pass, event and
+Project Expo questions, the college list and the summary it is replaced by the
+choices themselves, so a student cannot type an answer that is not accepted.
+
 Project Expo is handled separately with **Yes/No** radio choices. If the participant
 answers **Yes**, they are asked whether they are the Team Head. Only a Team Head can
 submit the Project Expo team registration; a team member is told to ask their Team
