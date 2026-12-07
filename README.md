@@ -82,19 +82,34 @@ Technoholic 6.0 — Registrations
 1_abSi2wf46QK5CVKIgc9iM4hI29Ysf9DT5mDrLS9kpI
 ```
 
-That sheet is the one the running deployment is bound to, so the database never
-has to move: the same URL keeps serving registrations. It has the six tabs and
+That sheet is the one the deployment writes to, so the database never has to
+move: the same URL keeps serving registrations. It has the six tabs and
 headers the API verifies, the four `Events` rows, and every registration with its
 event IDs and private access codes. The access-code columns are protected ranges
 that only the owner account can edit. The API opens the sheet **by ID**
 (`SPREADSHEET_ID` in `google-apps-script/Code.gs`), so the same script serves it
-from whichever account owns it.
+from whichever account owns it, and it never falls back to "the sheet this
+script happens to be bound to" - this account holds several spreadsheets, and a
+registration written into the wrong one is lost to the student.
 
 **Updating the API does not move anything.** Redeploy with **Manage deployments →
 edit → Version: New version** in the owning account: the `/exec` URL stays the
 same, so `public/google-sheets-config.js` needs no change. `npm run
 check:deployment -- <exec-url>` proves with one request that a deployment really
 writes to this database in this account.
+
+Two things have to be right in the Apps Script editor, or the deployment answers
+but cannot read or write anything:
+
+- **Execute as: Me.** Under "User accessing the web app" the script runs as an
+  anonymous visitor with no spreadsheet scope.
+- **The manifest.** Paste `google-apps-script/appsscript.json` into the
+  `appsscript.json` tab (enable it in **Project Settings**) so the
+  `spreadsheets` scope is declared rather than inferred.
+
+The API reports both problems itself: its organiser-only `status` action answers
+with `reachable: false` and a plain-language `problem` instead of a bare Google
+permission error, and the checker prints that reason.
 
 If the site is ever pointed at a second endpoint, it tries the primary first and
 falls back only when the primary cannot be reached. A registration the API

@@ -62,14 +62,38 @@ Copy the whole of `google-apps-script/Code.gs` from this repository, paste it in
 `Code.gs` in the editor, and **Save** (⌘/Ctrl+S). The file has to be named `Code.gs`,
 which it already is by default.
 
+### 2a. Set the manifest
+
+The editor shows one file by default. To also set the manifest, open **Project
+Settings** and turn on **Show "appsscript.json" manifest file in editor**. A
+`appsscript.json` tab then appears beside `Code.gs`; open it and paste
+`google-apps-script/appsscript.json` from this repository over it, then **Save**.
+
+The manifest declares the one scope the API needs:
+
+```
+https://www.googleapis.com/auth/spreadsheets
+```
+
+This is worth doing by hand rather than leaving it to Google's inference. Without
+it, a deployment can come up with no spreadsheet scope at all, and it then fails with
+a bare permission error that reads like a broken spreadsheet rather than a missing
+permission. The manifest also pins the timezone to `Asia/Calcutta`, so the sheet and
+the script agree on when a registration happened.
+
 ## 3. Deploy as a web app
 
 1. **Deploy → New deployment**.
 2. Select type **Web app**.
 3. Description: `Technoholic 6.0 registration API`.
-4. **Execute as: Me** (the account that owns the spreadsheet).
+4. **Execute as: Me** (the account that owns the spreadsheet). This must be **Me**,
+   not **User accessing the web app**. Under the latter the script runs as an
+   anonymous visitor, who holds no granted spreadsheet scope, so every request fails
+   with `You do not have permission to call SpreadsheetApp.openById`. A deployment
+   set that way looks live — it answers — but it cannot read or write anything.
 5. **Who has access: Anyone**. This is required: students are not signed in to Google,
-   and "Anyone with a Google account" would break the site for them.
+   and "Anyone with a Google account" would break the site for them. Note that this
+   setting controls *who may call* the app; it does not change what the app runs as.
 6. **Deploy**, then **Authorize access** on the consent screen. Google shows
    "Google hasn't verified this app" because it is a personal script: choose
    **Advanced → Go to … (unsafe)** to continue. The script only ever touches this
@@ -128,14 +152,17 @@ The cause is almost always one of these:
 
 | Cause | Fix |
 | --- | --- |
-| The script was created as a standalone project (**File → New → Project**) instead of from the sheet, and it has no access to the spreadsheet. | Open the registration spreadsheet in **mandharetushar338@gmail.com**, choose **Extensions → Apps Script**, paste `google-apps-script/Code.gs` there, and deploy from that copy. A script opened from the sheet is bound to it and can always reach it. |
-| The deployment was made in a different Google account that has no access to the spreadsheet. | Share the spreadsheet with that account as an editor, or deploy from the account that owns it. |
+| The deployment runs as **User accessing the web app** instead of **Me**. The script then runs as an anonymous visitor with no spreadsheet scope. | **Deploy → Manage deployments → edit → Execute as: Me**, then create a new version. |
+| The manifest has no `spreadsheets` scope. | Turn on **Show "appsscript.json" manifest file in editor** and paste `google-apps-script/appsscript.json` from this repository, then redeploy. |
+| The deployment was made in a different Google account that cannot edit the spreadsheet. | Share the spreadsheet with that account as an editor, or deploy from **mandharetushar338@gmail.com**. |
 | The deployment runs an older version of the API (the checker says **Unknown request.**). | Redeploy the current `google-apps-script/Code.gs` with **Manage deployments → edit → Version: New version**. |
 
 A standalone project is not a dead end: the API opens the spreadsheet by ID, so
 a standalone project works as long as the account running it can edit that
 spreadsheet. What it cannot do is fall back to a bound sheet when the
-configured ID is unreachable.
+configured ID is unreachable — the organisers' account holds several
+spreadsheets, and a registration written into the wrong one is lost to the
+students. The API therefore fails loudly instead.
 
 ## Moving the database to another Google account
 

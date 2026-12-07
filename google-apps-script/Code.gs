@@ -109,40 +109,33 @@ var _book = null;
 /**
  * The spreadsheet the API writes to.
  *
- * The configured sheet is used whenever this account can open it. If it cannot
- * - an older deployment whose account has no access to the new sheet - the
- * spreadsheet the script is bound to is used instead, so an older deployment
- * keeps working rather than failing.
+ * There is exactly one registration database and it is opened by its ID. The
+ * script never falls back to "the sheet this script is bound to": the
+ * organisers' account holds several spreadsheets (the live database, an old
+ * duplicate, an old-schema copy and a scratch file), and a bound script can
+ * silently write registrations into the wrong one. Failing loudly is the only
+ * safe answer, so this refuses instead of guessing.
  *
- * A standalone project (File -> New -> Project) has no bound spreadsheet, so
- * when the configured sheet cannot be opened there is nothing to fall back to.
- * That is a deployment mistake, not a transient fault, so the reason is kept
- * for the organiser-only "status" action instead of being lost: a raw Google
- * scope error ("no permission to call getActiveSpreadsheet") tells them
- * nothing about what to change.
+ * The reason is kept for the organiser-only "status" action rather than being
+ * lost. A bare Google scope error ("no permission to call
+ * SpreadsheetApp.openById") tells an organiser nothing about what to change,
+ * so the message names the sheet, the account and the fix.
  */
 function book() {
   if (_book) return _book;
-  var byIdReason = '';
-  if (SPREADSHEET_ID) {
-    try {
-      var byId = SpreadsheetApp.openById(SPREADSHEET_ID);
-      if (byId) { _book = byId; return _book; }
-      byIdReason = 'the spreadsheet could not be opened';
-    } catch (err) {
-      byIdReason = err && err.message ? err.message : 'the spreadsheet could not be opened';
-    }
-  }
+  var reason = '';
   try {
-    var active = SpreadsheetApp.getActiveSpreadsheet();
-    if (active) { _book = active; return _book; }
+    var byId = SpreadsheetApp.openById(SPREADSHEET_ID);
+    if (byId) { _book = byId; return _book; }
+    reason = 'the spreadsheet could not be opened';
   } catch (err) {
-    // A standalone project has no bound spreadsheet; say so below.
+    reason = err && err.message ? err.message : 'the spreadsheet could not be opened';
   }
   var error = Error('Database is not configured: the registration spreadsheet is not reachable from this account. Please contact the organisers.');
   error.detail = 'The registration spreadsheet ' + SPREADSHEET_ID + ' could not be opened by the account running this deployment ('
-    + (accountEmail() || 'unknown account') + '): ' + byIdReason
-    + '. Deploy this script from the registration spreadsheet itself (Extensions -> Apps Script), or share the spreadsheet with the account running the deployment.';
+    + (accountEmail() || 'unknown account') + '): ' + reason
+    + '. Open the registration spreadsheet in mandharetushar338@gmail.com, choose Extensions -> Apps Script, and deploy that copy with "Execute as: Me" and access "Anyone". '
+    + 'A deployment set to "Execute as: User accessing the web app" runs as an anonymous visitor with no spreadsheet access, which is the usual cause.';
   throw error;
 }
 
