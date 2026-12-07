@@ -39,18 +39,23 @@ Two things, and nothing else:
 There is no FAQ and no rulebook browsing in the chat: the rule questions go to the
 organising team.
 
-The college list is one dropdown of the 50 official colleges, with the location next
-to each name. The college type is **derived from the list**, never asked for. A
-student must select a college from the list; there is no free-text or Other College option.
-An active registration with the same name, email address and college cannot be submitted twice, even for different events.
+The college dropdown offers the 50 official colleges, with the location next to each
+name, plus **Other College**. Choosing Other College opens a text field for the name.
+The college type is **derived from the list**, never asked for; typed college names are
+recorded as `Other College`. An active registration with the same name, email address
+and college cannot be submitted twice, even for different events.
 
 The page opens on the **Visitor** / **Competition Participant** radio choices — they
 are the first thing in the chat and under the page heading, with no menu, no other
 question and no personal detail before them. Choosing a pass starts the registration
-immediately. Visitors provide their details and register as fest
-attendees; they are not shown competition or Project Expo questions. Event Information
-stays reachable by typing it at that first question. Competition participants select one or more
-of **Devibes AI**, **Prompt4Planet** and **EcoHype** and finish the selection with
+immediately. Visitors provide their details and register as fest attendees; they are
+not shown competition or Project Expo questions. Competition participants are asked
+for their email first. An active match offers an update option; with no match, or after
+choosing No, the normal registration questions continue. Existing registrations can
+update their name, email address, and college through the bot; their event choices are
+not changed in this self-service update. Event Information stays reachable by typing it
+at that first question. Competition participants select one or more of **Devibes AI**,
+**Prompt4Planet**, **EcoHype**, and **Project Expo**, then finish the selection with
 `Done` — there is no “No Event” option.
 
 Confirming a registration writes the row and every event row to the spreadsheet, which

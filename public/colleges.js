@@ -79,7 +79,7 @@
     { name: 'Arya Gurukul International College', level: 'junior', location: 'Airoli' },
   ];
 
-  var OTHER_LABEL = 'Other College — Please enter your college name';
+  var OTHER_LABEL = 'Other College';
   var OTHER_TYPE = 'Other College';
 
   /** The label shown in the dropdown: name, plus the location when it is known. */
