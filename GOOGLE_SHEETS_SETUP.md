@@ -25,7 +25,7 @@ the student's registration.
 `College_Type` is filled in automatically. The chat does **not** ask the student whether
 they are at a degree or a junior college: it derives the type from the college they pick
 in the official list (`Degree College`, `Junior College`). A college the student types in
-themselves is recorded as `Other College`, and the name is stored exactly as entered.
+themselves is recorded as `Other College`, and the name is stored exactly as entered. The bot also requires a contact number; the API validates it and stores its digits in `Contact_Number` on the master and selected event rows.
 
 There is **no private access code**. The `Registration_ID` is printed on the
 student's confirmation, so it is not a secret and not a credential: a student who
@@ -163,23 +163,23 @@ because that could write the same entry into two databases.
    closed with "Database is not configured" if a tab or header is missing or renamed.
 
    `Registration`
-   `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`, `College_Name`,
-   `Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`,
+   `Registration_ID`, `Full_Name`, `Contact_Number`, `Email_Address`, `College_Type`,
+   `College_Name`, `Devibes_AI_ID`, `Prompt4Planet_ID`, `EcoHype_ID`, `Project_Expo_ID`,
    `Attending_Only`, `Registration_Date`, `Registration_Status`, `Last_Updated`
 
    `Devibes AI`, `Prompt4Planet`, `EcoHype` (identical headers)
-   `Event_ID`, `Registration_ID`, `Full_Name`, `Email_Address`, `College_Type`,
-   `College_Name`, `Registration_Date`, `Registration_Status`, `Last_Updated`
+   `Event_ID`, `Registration_ID`, `Full_Name`, `Contact_Number`, `Email_Address`,
+   `College_Type`, `College_Name`, `Registration_Date`, `Registration_Status`, `Last_Updated`
 
    `Project Expo`
-   `Event_ID`, `Registration_ID`, `Team_Head_Name`, `Email_Address`, `College_Type`,
-   `College_Name`, `Project_Name`, `Number_Of_Members`, `Member_1_Name`,
+   `Event_ID`, `Registration_ID`, `Team_Head_Name`, `Contact_Number`, `Email_Address`,
+   `College_Type`, `College_Name`, `Project_Name`, `Number_Of_Members`, `Member_1_Name`,
    `Member_2_Name`, `Member_3_Name`, `Member_4_Name`, `Registration_Date`,
    `Registration_Status`, `Last_Updated`
 
    The bot and spreadsheet no longer collect or store a student's class/year or department/stream.
 
-   **Existing sheet migration:** make a backup copy of the spreadsheet first. In the updated Apps Script editor, run `migrateLegacyStudentColumns()` once and authorize it. It verifies the old headers before removing the two fields from `Registration`, `Devibes AI`, `Prompt4Planet`, and `EcoHype`, then verifies the new headers. `Project Expo` is unchanged. Afterward, deploy the script as a new web-app version so the public API uses the new layout and email-ID lookup action.
+   **Existing sheet migration:** make a backup copy of the spreadsheet first. In the Apps Script editor, run `migrateLegacyStudentColumns()` if class/year and department/stream columns are still present, then run `migrateContactNumberColumns()` to place `Contact_Number` directly after the name column on `Registration`, `Devibes AI`, `Prompt4Planet`, `EcoHype`, and `Project Expo`. It moves an existing contact column when present or inserts one if missing, preserving the other columns and registration rows. Afterward, deploy the script as a new web-app version so the public API uses the current layout and contact-number field.
 
    `Registration_ID` is the student's short ID: `V1`, `V2`… for a visitor and
    `T1`, `T2`… for a competition participant. It is the second column of every

@@ -119,6 +119,7 @@ if (!registrationId) {
     data: {
       name: TEST_NAME,
       email: TEST_EMAIL,
+      contactNumber: '+91 98765 43210',
       collegeType: 'Degree College',
       college: 'Smoke Test College',
       events: [TEST_EVENT],

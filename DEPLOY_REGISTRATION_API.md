@@ -25,10 +25,11 @@ redeployment, or moving the database to another Google account.
 > must match — the API verifies every header and fails closed when they do not.
 >
 > To apply both, redo steps 1–3 below with the current `google-apps-script/Code.gs`.
-> Before deploying, make a backup copy of the spreadsheet and run
-> `migrateLegacyStudentColumns()` once from the Apps Script editor. It verifies the old
-> headers and removes only the class/year and department/stream columns from the
-> Registration, Devibes AI, Prompt4Planet and EcoHype tabs. Then use **Deploy → Manage
+> Before deploying, make a backup copy of the spreadsheet. Run
+> `migrateLegacyStudentColumns()` only if the old class/year and department/stream
+> columns are still present, then run `migrateContactNumberColumns()` from the Apps
+> Script editor. The latter moves `Contact_Number` next to the name column on the Registration,
+> Devibes AI, Prompt4Planet, EcoHype and Project Expo tabs, preserving existing data. Then use **Deploy → Manage
 > deployments → edit the deployment → Version: New version**. That keeps the same `/exec`
 > URL, so `public/google-sheets-config.js` needs no change. The site assets can be
 > rebuilt/deployed separately.
