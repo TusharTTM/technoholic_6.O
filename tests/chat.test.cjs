@@ -195,6 +195,35 @@ test('an active email match offers update and Yes saves edits through the update
   assert.match(chat.transcript(), /details have been updated successfully/);
 });
 
+test('an update can add and remove events, and selected events are stated before saving', async () => {
+  const existing = {
+    registrationId: 'T9', name: 'Alice Smith', email: 'alice@example.com', contactNumber: '+91 98765 43210',
+    collegeType: 'Degree College', college: 'Royal College of Science & Commerce',
+    attendingOnly: false, events: [{ event: 'EcoHype', id: 'E9' }], expo: null,
+  };
+  const chat = setup({
+    lookupEmail: () => ({ ok: true, result: { registrations: [{ registrationId: 'T9', events: existing.events }] } }),
+    lookup: () => ({ ok: true, result: existing }),
+    update: payload => ({ ok: true, result: { registrationId: payload.id, events: [{ event: 'Devibes AI', id: 'D10' }] } }),
+  });
+  await chat.send('Competition Participant');
+  await chat.send('alice@example.com');
+  await chat.tap(0);
+  await chat.tap(1);
+  await chat.tap(4);
+  assert.equal(vm.runInContext('state', chat.context), 'events');
+  await chat.tap(0);
+  assert.match(chat.transcript(), /Selected events: EcoHype, Devibes AI/);
+  await chat.tap(2);
+  assert.match(chat.transcript(), /Selected events: Devibes AI/);
+  await chat.tap(4);
+  assert.equal(vm.runInContext('state', chat.context), 'confirm');
+  await chat.tap(0);
+  const update = chat.calls.find(call => call.action === 'update');
+  assert.deepEqual(Array.from(update.data.events), ['Devibes AI']);
+  assert.match(chat.transcript(), /Devibes AI: D10/);
+});
+
 test('an active email match with No continues the new registration flow', async () => {
   const chat = setup({
     lookupEmail: () => ({ ok: true, result: { registrations: [{ registrationId: 'T9', name: 'Alice', email: 'alice@example.com', events: [] }] } }),

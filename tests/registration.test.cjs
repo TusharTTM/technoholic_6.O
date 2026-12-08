@@ -263,6 +263,55 @@ test('lookup, update and cancel by Registration_ID work across all tabs', async 
   assert.equal(post('lookup', { id: 'nope' }).ok, false);
 });
 
+test('event updates append new IDs, cancel removed entries, and preserve every existing ID', () => {
+  const { post, sheets } = setup();
+  const created = post('register', { data: person({ events: ['EcoHype'] }) }).result;
+  assert.equal(created.registrationId, 'T1');
+  assert.deepEqual(Array.from(created.events, event => [event.event, event.id]), [['EcoHype', 'E1']]);
+
+  const added = post('update', { id: 'T1', data: { events: ['EcoHype', 'Devibes AI'] } }).result;
+  assert.equal(added.registrationId, 'T1');
+  assert.deepEqual(Array.from(added.events, event => [event.event, event.id]), [['Devibes AI', 'D1'], ['EcoHype', 'E1']]);
+  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(sheets.Registration.rows[1][6], 'D1');
+  assert.equal(sheets.Registration.rows[1][8], 'E1');
+
+  const removed = post('update', { id: 'T1', data: { events: ['Devibes AI'] } }).result;
+  assert.deepEqual(Array.from(removed.events, event => [event.event, event.id]), [['Devibes AI', 'D1']]);
+  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(sheets.Registration.rows[1][6], 'D1');
+  assert.equal(sheets.Registration.rows[1][8], '');
+  assert.equal(sheets.EcoHype.rows[1][8], 'Cancelled');
+
+  const readded = post('update', { id: 'T1', data: { events: ['Devibes AI', 'EcoHype'] } }).result;
+  assert.deepEqual(Array.from(readded.events, event => [event.event, event.id]), [['Devibes AI', 'D1'], ['EcoHype', 'E2']]);
+  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(sheets.Registration.rows[1][6], 'D1');
+  assert.equal(sheets.Registration.rows[1][8], 'E2');
+  assert.equal(sheets.EcoHype.rows[2][0], 'E2');
+  assert.equal(sheets.Events.rows[3][4], 1);
+});
+
+test('Project Expo IDs keep increasing when an event is removed and added again', () => {
+  const { post, sheets } = setup();
+  const expo = { head: 'Alice Smith', project: 'Solar tracker', members: ['Alice Smith'] };
+  const created = post('register', { data: person({ events: ['Project Expo'], expo }) }).result;
+  assert.deepEqual(Array.from(created.events, event => [event.event, event.id]), [['Project Expo', 'H1']]);
+
+  const removed = post('update', { id: 'T1', data: { events: [] } }).result;
+  assert.deepEqual(Array.from(removed.events), []);
+  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(sheets.Registration.rows[1][9], '');
+  assert.equal(sheets['Project Expo'].rows[1][14], 'Cancelled');
+
+  const readded = post('update', { id: 'T1', data: { events: ['Project Expo'], expo: { ...expo, project: 'Solar tracker v2' } } }).result;
+  assert.deepEqual(Array.from(readded.events, event => [event.event, event.id]), [['Project Expo', 'H2']]);
+  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(sheets.Registration.rows[1][9], 'H2');
+  assert.equal(sheets['Project Expo'].rows[1][0], 'H1');
+  assert.equal(sheets['Project Expo'].rows[2][0], 'H2');
+});
+
 test('a failed event write never reports success and is marked Incomplete', () => {
   const { ctx, sheets, post } = setup();
   const target = sheets.EcoHype;

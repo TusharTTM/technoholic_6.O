@@ -272,6 +272,7 @@ completed, and the organisers must reconcile the tabs. Never let another tool or
 write to these tabs while registration is open — those writes bypass the lock.
 
 `Registration_Status` uses `Confirmed`, `Cancelled` and `Incomplete`. `Incomplete` rows
-are not counted and must be reviewed by an organiser. Students cannot change their event
-selection after registering: they should cancel and register again, or the organisers can
-adjust the row by hand.
+are not counted and must be reviewed by an organiser. A student can add open events or
+remove events through **Update details**. Removed event entries are marked `Cancelled`
+instead of being deleted; previously issued registration and event IDs stay unchanged,
+and a later re-addition receives the next event ID.
