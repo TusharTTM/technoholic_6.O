@@ -202,7 +202,7 @@ function showReview() {
   const hint = document.createElement('p');
   hint.className = 'review-hint';
   hint.textContent = data.updateId
-    ? 'To change your name, email address, contact number, or college, type a correction such as "email: you@example.com", or choose Edit details. You can also update your Project Expo project name if applicable. Existing event choices stay unchanged. Nothing is updated until you confirm.'
+    ? 'To change your name, email address, contact number, college, or event choices, choose Edit details. You can add events that are still open or remove events from this registration. Existing event IDs stay the same; newly added events receive the next ID. Nothing is updated until you confirm.'
     : 'To change something, type a correction such as "email: you@example.com", or choose Edit details. Nothing is saved until you confirm.';
   bubble.appendChild(hint);
   row.appendChild(bubble);
@@ -451,7 +451,10 @@ function offerExistingRegistration(records) {
 function askEvents() {
   state = 'events';
   if (!Array.isArray(data.events)) data.events = [];
-  say('Which events would you like to participate in? Tap each event you want — you can choose more than one — and then choose Done.');
+  say(data.updateId
+    ? 'Choose the events you want to keep. Tap a selected event to remove it, or tap another event to add it. Current event IDs will not change; new entries get the next ID. Choose Done when finished.'
+    : 'Which events would you like to participate in? Tap each event you want — you can choose more than one — and then choose Done.');
+  say('Selected events: ' + (data.events.length ? data.events.join(', ') : 'none'));
   renderEventChoices();
 }
 function renderEventChoices() {
@@ -473,7 +476,8 @@ function toggleEvent(name) {
     data.isTeamHead = index === -1 ? null : false;
     if (index !== -1) data.expo = null;
   }
-  data.attendOnly = false;
+  data.attendOnly = data.events.length === 0;
+  say('Selected events: ' + (data.events.length ? data.events.join(', ') : 'none'));
   renderEventChoices();
 }
 function doneChoosingEvents() {
@@ -595,7 +599,6 @@ function applyPairs(message) {
   try {
     parsed.forEach(([key, value]) => {
       if (key === 'events') {
-        if (data.updateId) throw Error('Event selections cannot be changed in this update. Please contact the TECHNOHOLIC 6.O organizing team for event changes.');
         const parsed = parseEvents(value);
         data.events = parsed.events;
         data.attendOnly = !parsed.events.length;
@@ -715,7 +718,13 @@ function confirmation(result) {
   return lines.join('\n');
 }
 function updateConfirmation(result) {
-  return 'Your registration details have been updated successfully. Your registration ID remains ' + (result.registrationId || data.updateId) + '.';
+  const lines = ['Your registration details have been updated successfully. Your registration ID remains ' + (result.registrationId || data.updateId) + '.'];
+  if (result.events && result.events.length) {
+    lines.push('Your current Event IDs: ' + result.events.map(entry => entry.event + ': ' + entry.id).join(', ') + '.');
+  } else {
+    lines.push('No competition event entries remain on this registration.');
+  }
+  return lines.join('\n');
 }
 /* ------------------------------------------------------------- registration */
 
@@ -895,10 +904,10 @@ async function handle(raw) {
       const lower = value.toLowerCase();
       if (lower === 'edit details') {
         say(data.updateId
-          ? 'Which detail would you like to change? For an update, you can edit your name, email address, contact number, or college. Event selections cannot be changed here.'
+          ? 'Which detail would you like to change? You can edit your name, email address, contact number, college, or event selections.'
           : 'Which detail would you like to change? Type it as "field: value", for example "email: you@example.com". You can also type "events: EcoHype" to change your selection.');
         buttons(data.updateId
-          ? ['Name', 'Email', 'Contact number', 'College'].concat(data.expoParticipating ? ['Project Expo'] : [], ['Back to summary'])
+          ? ['Name', 'Email', 'Contact number', 'College', 'Events'].concat(data.expoParticipating ? ['Project Expo'] : [], ['Back to summary'])
           : ['Pass type', 'Name', 'Email', 'Contact number', 'College', 'Events', 'Project Expo', 'Back to summary']);
         state = 'editPick';
         return;
@@ -965,7 +974,7 @@ async function handle(raw) {
       if (lower === 'back to summary' || lower === 'main menu') return showSummary();
       const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', 'contact number': 'contactNumber', phone: 'contactNumber', college: 'college', events: 'events', 'project expo': data.updateId ? 'project' : 'events' };
       const key = keys[lower];
-      const updateFieldAllowed = key === 'name' || key === 'email' || key === 'contactNumber' || key === 'college' || (key === 'project' && data.expoParticipating);
+      const updateFieldAllowed = key === 'name' || key === 'email' || key === 'contactNumber' || key === 'college' || key === 'events' || (key === 'project' && data.expoParticipating);
       if (!key || (data.updateId && !updateFieldAllowed)) {
         say('Please choose one of the listed details, or type a correction like "email: you@example.com".');
         return;
