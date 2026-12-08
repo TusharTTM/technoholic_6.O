@@ -266,6 +266,7 @@ test('visitor gets attendee-only summary and does not see event selection', asyn
   await chat.send('Confirm registration');
   assert.match(chat.transcript(), /Your registration ID: V1/);
   assert.match(chat.transcript(), /no competition event ID was issued/i);
+  assert.equal(chat.elements['#chat-messages'].children.some(row => row.children[0].children.some(child => child.className === 'whatsapp-invite-link')), false);
 });
 
 test('nothing is saved until confirmation and event IDs are printed after success', async () => {
@@ -278,6 +279,12 @@ test('nothing is saved until confirmation and event IDs are printed after succes
   assert.equal(chat.calls.filter(call => call.action === 'register').length, 1);
   assert.match(chat.transcript(), /Your registration for TECHNOHOLIC 6\.O is confirmed/);
   assert.match(chat.transcript(), /EcoHype: E7/);
+  const invite = chat.elements['#chat-messages'].children
+    .flatMap(row => row.children[0].children || [])
+    .find(child => child.className === 'whatsapp-invite-link');
+  assert.equal(invite.href, 'https://chat.whatsapp.com/FYUk0qscP7EK3hvNKSLmHb?s=sh&p=a&iam=2');
+  assert.equal(invite.target, '_blank');
+  assert.equal(invite.rel, 'noopener noreferrer');
 });
 
 test('email lookup is offered from the opening screen and returns registration plus event IDs', async () => {

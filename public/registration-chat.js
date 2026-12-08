@@ -58,6 +58,23 @@ function say(message, outgoing = false) {
   messages.appendChild(row);
   messages.scrollTop = messages.scrollHeight;
 }
+function sayCompetitionWhatsAppInvite() {
+  const row = document.createElement('div');
+  row.className = 'message-row bot';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = 'Join the competition participants WhatsApp group: ';
+  const link = document.createElement('a');
+  link.className = 'whatsapp-invite-link';
+  link.href = 'https://chat.whatsapp.com/FYUk0qscP7EK3hvNKSLmHb?s=sh&p=a&iam=2';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = 'Join WhatsApp group';
+  bubble.appendChild(link);
+  row.appendChild(bubble);
+  messages.appendChild(row);
+  messages.scrollTop = messages.scrollHeight;
+}
 /* A "working on it" bubble. It stays on screen while a slow request runs and
  * is replaced by the real answer, so a student never has to wonder whether the
  * tap registered. */
@@ -925,6 +942,7 @@ async function handle(raw) {
         }
         busy = false;
         waiting.replace(confirmation(result));
+        if (result.events && result.events.length) sayCompetitionWhatsAppInvite();
         backToMenu();
         return;
       }

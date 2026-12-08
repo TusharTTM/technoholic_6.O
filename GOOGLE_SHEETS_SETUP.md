@@ -190,11 +190,10 @@ because that could write the same entry into two databases.
    published schedule is the uploaded rulebooks (Devibes AI is on 19 December 2026 at
    2:00 PM). Create it only if you want the API to block an event: the API needs the
    headers `Event_ID`, `Event_Name`, `Eligibility`, `Registration_Status`,
-   `Maximum_Participants`, `Current_Registrations`, and `Registration_Deadline`, one row per
-   event with the exact event name, its ID prefix (`D`, `P`, `E`, or `H`),
-   `Registration_Status` set to `Open`, a blank
-   `Maximum_Participants` for no limit (or a positive integer) and a future
-   `Registration_Deadline` with a timezone. Anything else blocks that event.
+   `Current_Registrations`, and `Registration_Deadline`, one row per event with
+   the exact event name, its ID prefix (`D`, `P`, `E`, or `H`),
+   `Registration_Status` set to `Open`, and a future `Registration_Deadline`
+   with a timezone. Anything else blocks that event.
 
 3. In the spreadsheet choose **Extensions → Apps Script**, replace the script with
    `google-apps-script/Code.gs`, save, and deploy as a **Web app** executing as the

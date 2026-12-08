@@ -57,7 +57,7 @@ HEADERS[EXPO] = [
 // Organiser-controlled event status tab. Optional: without it every listed
 // event is open, because the rulebooks are the only published schedule.
 var EVENTS = 'Events';
-HEADERS[EVENTS] = ['Event_ID', 'Event_Name', 'Eligibility', 'Registration_Status', 'Maximum_Participants', 'Current_Registrations', 'Registration_Deadline'];
+HEADERS[EVENTS] = ['Event_ID', 'Event_Name', 'Eligibility', 'Registration_Status', 'Current_Registrations', 'Registration_Deadline'];
 
 /**
  * One-time migration for the previous sheet layout. Run this from the Apps
@@ -341,12 +341,9 @@ function availability(name, registrationRows, expoRows) {
   var e = findEvent(name);
   if (!e) return;
   var status = text(e[3]).toLowerCase();
-  var max = Number(e[4]);
-  var deadline = e[6] instanceof Date ? e[6] : new Date(e[6]);
-  var count = activeCount(name, registrationRows, expoRows);
+  var deadline = e[5] instanceof Date ? e[5] : new Date(e[5]);
   if (status !== 'open') throw Error(name + ' registration is not currently available. Please contact the organisers.');
-  if (text(e[4]) !== '' && (!Number.isInteger(max) || max < 1 || count >= max)) throw Error(name + ' registration is full. Please contact the organisers.');
-  if (!text(e[6]) || isNaN(deadline.getTime()) || deadline.getTime() < Date.now()) throw Error(name + ' registration has closed. Please contact the organisers.');
+  if (!text(e[5]) || isNaN(deadline.getTime()) || deadline.getTime() < Date.now()) throw Error(name + ' registration has closed. Please contact the organisers.');
 }
 
 function activeCount(name, registrationRows, expoRows) {
@@ -365,7 +362,7 @@ function updateCounts() {
     var name = text(e[1]);
     if (EVENT_SHEETS.indexOf(name) === -1) return;
     var count = activeCount(name, registrations, expo);
-    var range = es.getRange(i + 2, 6);
+    var range = es.getRange(i + 2, 5);
     range.setValue(count);
     SpreadsheetApp.flush();
     if (Number(range.getValue()) !== count) throw Error('Event counts could not be verified.');
@@ -722,7 +719,7 @@ function publicEvents() {
       name: name,
       eligibility: e ? text(e[2]) : '',
       status: e ? text(e[3]) : 'Open',
-      deadline: e ? iso(e[6]) : ''
+      deadline: e ? iso(e[5]) : ''
     };
   });
   return names;
