@@ -44,7 +44,7 @@ const messages = document.querySelector('#chat-messages'), form = document.query
 const collegeSelect = document.querySelector('#college-select');
 let state, data, events = [], busy = false;
 
-const labels = { name: 'full name', email: 'email address', college: 'college name' };
+const labels = { name: 'full name', email: 'email address', contactNumber: 'contact number', college: 'college name' };
 
 /* ------------------------------------------------------------------ output */
 
@@ -160,11 +160,11 @@ function showReview() {
   bubble.appendChild(title);
   const list = document.createElement('dl');
   list.className = 'review-list';
-  const reviewLabels = { registrationType: 'Registration type', name: 'Full name', email: 'Email address', collegeType: 'College type', college: 'College name', events: 'Selected events', expo: 'Project Expo team' };
+  const reviewLabels = { registrationType: 'Registration type', name: 'Full name', email: 'Email address', contactNumber: 'Contact number', collegeType: 'College type', college: 'College name', events: 'Selected events', expo: 'Project Expo team' };
   // The college type is not asked about: it comes from the college that was picked.
   const values = {
     registrationType: data.registrationType,
-    name: data.name, email: data.email, college: data.college,
+    name: data.name, contactNumber: data.contactNumber, email: data.email, college: data.college,
     collegeType: data.collegeType && data.collegeType !== OTHER_COLLEGE_TYPE ? data.collegeType : null,
     events: selectedEvents().length ? selectedEvents().join(', ') : (data.registrationType === 'Visitor' ? 'Visitor — attending the fest' : 'Attending the fest only'),
     expo: data.events && data.events.indexOf(EXPO_EVENT) !== -1 && expoComplete() ? data.expo.head + ' (Team Head) · ' + data.expo.project + ' · ' + data.expo.members.length + ' member(s): ' + data.expo.members.join(', ') : null,
@@ -185,7 +185,7 @@ function showReview() {
   const hint = document.createElement('p');
   hint.className = 'review-hint';
   hint.textContent = data.updateId
-    ? 'To change your name, email address, or college, type a correction such as "email: you@example.com", or choose Edit details. You can also update your Project Expo project name if applicable. Existing event choices stay unchanged. Nothing is updated until you confirm.'
+    ? 'To change your name, email address, contact number, or college, type a correction such as "email: you@example.com", or choose Edit details. You can also update your Project Expo project name if applicable. Existing event choices stay unchanged. Nothing is updated until you confirm.'
     : 'To change something, type a correction such as "email: you@example.com", or choose Edit details. Nothing is saved until you confirm.';
   bubble.appendChild(hint);
   row.appendChild(bubble);
@@ -286,7 +286,7 @@ function askEvent() {
 /* ---------------------------------------------------------- registration flow */
 
 function requiredFields() {
-  const fields = ['name', 'email', 'college'];
+  const fields = ['name', 'contactNumber', 'email', 'college'];
   return fields;
 }
 function nextMissing() {
@@ -311,6 +311,7 @@ function askNext() {
   const questions = {
     name: 'What is your full name?',
     email: 'What is your email address?',
+    contactNumber: 'What is your contact number? Include the country code if needed.',
   };
   if (missing === 'college') {
     say('Please select your college from the list below.');
@@ -404,6 +405,7 @@ function beginUpdate(record) {
   data.updateId = record.registrationId;
   data.name = record.name;
   data.email = record.email;
+  data.contactNumber = record.contactNumber;
   data.college = record.college;
   data.collegeType = record.collegeType;
   data.events = (record.events || []).map(entry => entry.event);
@@ -417,6 +419,7 @@ function beginUpdate(record) {
     members: record.expo.members.slice(),
   } : null;
   say('Your active registration ' + record.registrationId + ' is ready to update. Review your details and choose Edit details.');
+  if (!data.contactNumber) return askNext();
   showSummary();
 }
 function offerExistingRegistration(records) {
@@ -529,6 +532,9 @@ function validate(key, raw) {
   if (!value) throw Error('Please provide your ' + labels[key] + '.');
   if (value.length > 200) throw Error('Please keep your ' + labels[key] + ' under 200 characters.');
   if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw Error('Please provide a valid email address.');
+  if (key === 'contactNumber' && (!/^\+?[\d\s().-]+$/.test(value) || value.replace(/\D/g, '').length < 7 || value.replace(/\D/g, '').length > 15)) {
+    throw Error('Please provide a valid contact number with 7 to 15 digits.');
+  }
   return value;
 }
 
@@ -551,6 +557,7 @@ function parseEvents(raw) {
 
 const ALIASES = {
   name: 'name', 'full name': 'name', email: 'email', 'email address': 'email',
+  phone: 'contactNumber', 'phone number': 'contactNumber', 'contact number': 'contactNumber',
   college: 'college', 'college name': 'college',
   events: 'events', event: 'events', project: 'project',
 };
@@ -660,7 +667,8 @@ function expoComplete() {
 }
 function submitPayload() {
   const payload = {
-    name: data.name, email: data.email, collegeType: data.collegeType, college: data.college,
+    name: data.name, email: data.email, contactNumber: data.contactNumber,
+    collegeType: data.collegeType, college: data.college,
     events: selectedEvents(),
   };
   if (selectedEvents().indexOf(EXPO_EVENT) !== -1 && data.expo) {
@@ -870,11 +878,11 @@ async function handle(raw) {
       const lower = value.toLowerCase();
       if (lower === 'edit details') {
         say(data.updateId
-          ? 'Which detail would you like to change? For an update, you can edit your name, email address, or college. Event selections cannot be changed here.'
+          ? 'Which detail would you like to change? For an update, you can edit your name, email address, contact number, or college. Event selections cannot be changed here.'
           : 'Which detail would you like to change? Type it as "field: value", for example "email: you@example.com". You can also type "events: EcoHype" to change your selection.');
         buttons(data.updateId
-          ? ['Name', 'Email', 'College'].concat(data.expoParticipating ? ['Project Expo'] : [], ['Back to summary'])
-          : ['Pass type', 'Name', 'Email', 'College', 'Events', 'Project Expo', 'Back to summary']);
+          ? ['Name', 'Email', 'Contact number', 'College'].concat(data.expoParticipating ? ['Project Expo'] : [], ['Back to summary'])
+          : ['Pass type', 'Name', 'Email', 'Contact number', 'College', 'Events', 'Project Expo', 'Back to summary']);
         state = 'editPick';
         return;
       }
@@ -937,9 +945,9 @@ async function handle(raw) {
     if (state === 'editPick') {
       const lower = value.toLowerCase();
       if (lower === 'back to summary' || lower === 'main menu') return showSummary();
-      const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', college: 'college', events: 'events', 'project expo': data.updateId ? 'project' : 'events' };
+      const keys = { 'pass type': 'registrationType', 'pass': 'registrationType', 'registration type': 'registrationType', name: 'name', email: 'email', 'contact number': 'contactNumber', phone: 'contactNumber', college: 'college', events: 'events', 'project expo': data.updateId ? 'project' : 'events' };
       const key = keys[lower];
-      const updateFieldAllowed = key === 'name' || key === 'email' || key === 'college' || (key === 'project' && data.expoParticipating);
+      const updateFieldAllowed = key === 'name' || key === 'email' || key === 'contactNumber' || key === 'college' || (key === 'project' && data.expoParticipating);
       if (!key || (data.updateId && !updateFieldAllowed)) {
         say('Please choose one of the listed details, or type a correction like "email: you@example.com".');
         return;
@@ -974,7 +982,7 @@ async function handle(raw) {
     }
 
     /* One question at a time: the answer goes to the field currently asked. */
-    if (['name', 'email'].indexOf(state) !== -1) {
+    if (['name', 'email', 'contactNumber'].indexOf(state) !== -1) {
       data[state] = validate(state, value);
       return askNext();
     }

@@ -50,9 +50,10 @@ are the first thing in the chat and under the page heading, with no menu, no oth
 question and no personal detail before them. Choosing a pass starts the registration
 immediately. Visitors provide their details and register as fest attendees; they are
 not shown competition or Project Expo questions. Competition participants are asked
-for their email first. An active match offers an update option; with no match, or after
-choosing No, the normal registration questions continue. Existing registrations can
-update their name, email address, and college through the bot; their event choices are
+for their email first. After their name, they are asked for a contact number. An active
+match offers an update option; with no match, or after choosing No, the normal
+registration questions continue. Existing registrations can
+update their name, email address, contact number, and college through the bot; their event choices are
 not changed in this self-service update. Event Information stays reachable by typing it
 at that first question. Competition participants select one or more of **Devibes AI**,
 **Prompt4Planet**, **EcoHype**, and **Project Expo**, then finish the selection with
