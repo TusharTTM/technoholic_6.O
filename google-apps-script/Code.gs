@@ -57,7 +57,7 @@ HEADERS[EXPO] = [
 // Organiser-controlled event status tab. Optional: without it every listed
 // event is open, because the rulebooks are the only published schedule.
 var EVENTS = 'Events';
-HEADERS[EVENTS] = ['Event_ID', 'Event_Name', 'Event_Description', 'Event_Date', 'Event_Time', 'Venue', 'Eligibility', 'Registration_Status', 'Maximum_Participants', 'Current_Registrations', 'Available_Seats', 'Registration_Deadline'];
+HEADERS[EVENTS] = ['Event_ID', 'Event_Name', 'Event_Date', 'Event_Time', 'Venue', 'Eligibility', 'Registration_Status', 'Maximum_Participants', 'Current_Registrations', 'Available_Seats', 'Registration_Deadline'];
 
 /**
  * One-time migration for the previous sheet layout. Run this from the Apps
@@ -340,13 +340,13 @@ function findEvent(name) {
 function availability(name, registrationRows, expoRows) {
   var e = findEvent(name);
   if (!e) return;
-  var status = text(e[7]).toLowerCase();
-  var max = Number(e[8]);
-  var deadline = e[11] instanceof Date ? e[11] : new Date(e[11]);
+  var status = text(e[6]).toLowerCase();
+  var max = Number(e[7]);
+  var deadline = e[10] instanceof Date ? e[10] : new Date(e[10]);
   var count = activeCount(name, registrationRows, expoRows);
   if (status !== 'open') throw Error(name + ' registration is not currently available. Please contact the organisers.');
-  if (text(e[8]) !== '' && (!Number.isInteger(max) || max < 1 || count >= max)) throw Error(name + ' registration is full. Please contact the organisers.');
-  if (!text(e[11]) || isNaN(deadline.getTime()) || deadline.getTime() < Date.now()) throw Error(name + ' registration has closed. Please contact the organisers.');
+  if (text(e[7]) !== '' && (!Number.isInteger(max) || max < 1 || count >= max)) throw Error(name + ' registration is full. Please contact the organisers.');
+  if (!text(e[10]) || isNaN(deadline.getTime()) || deadline.getTime() < Date.now()) throw Error(name + ' registration has closed. Please contact the organisers.');
 }
 
 function activeCount(name, registrationRows, expoRows) {
@@ -365,9 +365,9 @@ function updateCounts() {
     var name = text(e[1]);
     if (EVENT_SHEETS.indexOf(name) === -1) return;
     var count = activeCount(name, registrations, expo);
-    var max = Number(e[8]);
-    var seats = text(e[8]) !== '' && Number.isInteger(max) && max >= 0 ? Math.max(0, max - count) : '';
-    var range = es.getRange(i + 2, 10, 1, 2);
+    var max = Number(e[7]);
+    var seats = text(e[7]) !== '' && Number.isInteger(max) && max >= 0 ? Math.max(0, max - count) : '';
+    var range = es.getRange(i + 2, 9, 1, 2);
     range.setValues([[count, seats]]);
     SpreadsheetApp.flush();
     if (!sameRow(range.getValues()[0], [count, seats])) throw Error('Event counts could not be verified.');
@@ -722,13 +722,12 @@ function publicEvents() {
     var e = findEvent(name);
     return {
       name: name,
-      description: e ? text(e[2]) : '',
-      date: e ? iso(e[3]) : '',
-      time: e ? iso(e[4]) : '',
-      venue: e ? text(e[5]) : '',
-      eligibility: e ? text(e[6]) : '',
-      status: e ? text(e[7]) : 'Open',
-      deadline: e ? iso(e[11]) : ''
+      date: e ? iso(e[2]) : '',
+      time: e ? iso(e[3]) : '',
+      venue: e ? text(e[4]) : '',
+      eligibility: e ? text(e[5]) : '',
+      status: e ? text(e[6]) : 'Open',
+      deadline: e ? iso(e[10]) : ''
     };
   });
   return names;
