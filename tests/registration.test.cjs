@@ -12,7 +12,7 @@ const CODE_PATH = process.env.CODE_PATH || 'google-apps-script/Code.gs';
 /* Minimal in-memory SpreadsheetApp matching the API Code.gs relies on. */
 function setup(options = {}) {
   class Sheet {
-    constructor(rows) { this.rows = rows; }
+    constructor(rows) { this.rows = rows; this.formulas = new Map(); }
     getLastRow() { return this.rows.length; }
     getLastColumn() { return Math.max(...this.rows.map(r => r.length)); }
     deleteColumns(start, count) { this.rows.forEach(row => row.splice(start - 1, count)); }
@@ -28,18 +28,43 @@ function setup(options = {}) {
     getMaxRows() { return Math.max(1000, this.rows.length); }
     getRange(row, col, height = 1, width = 1) {
       const self = this;
+      const formulaKey = (r, c) => `${r}:${c}`;
+      const formulaValue = formula => {
+        if (formula === '=COUNTIF(\'Project Expo\'!O2:O,"Confirmed")') {
+          return sheets['Project Expo'].rows.slice(1).filter(entry => String(entry[14] || '').toLowerCase() === 'confirmed').length;
+        }
+        const match = formula.match(/^=COUNTIFS\(Registration!M2:M,"Confirmed",Registration!([GHI])2:\1,"<>"\)$/);
+        if (!match) throw Error(`Unsupported test formula: ${formula}`);
+        const idColumn = match[1].charCodeAt(0) - 65;
+        return sheets.Registration.rows.slice(1).filter(entry => String(entry[12] || '').toLowerCase() === 'confirmed' && String(entry[idColumn] || '') !== '').length;
+      };
+      const cellValue = (r, c) => {
+        const formula = self.formulas.get(formulaKey(r, c));
+        return formula ? formulaValue(formula) : self.rows[r]?.[c] ?? '';
+      };
       return {
         getColumn() { return col; },
         getNumColumns() { return width; },
         getValues() {
-          return Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => self.rows[row - 1 + i]?.[col - 1 + j] ?? ''));
+          return Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => cellValue(row - 1 + i, col - 1 + j)));
         },
         getValue() { return this.getValues()[0][0]; },
         setValues(values) {
           for (let i = 0; i < height; i += 1) {
             self.rows[row - 1 + i] ||= [];
-            for (let j = 0; j < width; j += 1) self.rows[row - 1 + i][col - 1 + j] = values[i][j];
+            for (let j = 0; j < width; j += 1) {
+              self.formulas.delete(formulaKey(row - 1 + i, col - 1 + j));
+              self.rows[row - 1 + i][col - 1 + j] = values[i][j];
+            }
           }
+          return this;
+        },
+        setFormula(formula) {
+          const r = row - 1;
+          const c = col - 1;
+          self.rows[r] ||= [];
+          self.formulas.set(formulaKey(r, c), formula);
+          self.rows[r][c] = formulaValue(formula);
           return this;
         },
         setValue(value) { return this.setValues([[value]]); },
@@ -125,6 +150,27 @@ test('one registration writes the master row and one row per selected event', ()
   assert.equal(sheets.Prompt4Planet.rows.length, 1, 'an unselected event gets no row');
   assert.equal(master.length, 14, 'the sheet excludes class and department and includes contact number');
   assert.equal(master[0], 'T1', 'a competition participant gets a T ID');
+});
+
+test('Events tab counts stay formula-driven for API and direct sheet changes', () => {
+  const { post, sheets } = setup();
+  const response = post('register', {
+    data: person({
+      events: ['Devibes AI', 'Project Expo'],
+      expo: { head: 'Alice Smith', project: 'Solar tracker', members: ['Alice Smith'] },
+    }),
+  });
+  assert.equal(response.ok, true);
+  assert.equal(sheets.Events.getRange(2, 5).getValue(), 1);
+  assert.equal(sheets.Events.getRange(5, 5).getValue(), 1);
+  assert.equal(sheets.Events.formulas.get('1:4'), '=COUNTIFS(Registration!M2:M,"Confirmed",Registration!G2:G,"<>")');
+  assert.equal(sheets.Events.formulas.get('4:4'), '=COUNTIF(\'Project Expo\'!O2:O,"Confirmed")');
+
+  sheets.Registration.rows[1][12] = 'Cancelled';
+  assert.equal(sheets.Events.getRange(2, 5).getValue(), 0, 'direct master-row edits recalculate participant event counts');
+
+  sheets['Project Expo'].rows[1][14] = 'Cancelled';
+  assert.equal(sheets.Events.getRange(5, 5).getValue(), 0, 'direct event-row edits recalculate Project Expo counts');
 });
 
 test('each event keeps its own independent counter', () => {

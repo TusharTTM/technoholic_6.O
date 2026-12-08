@@ -230,6 +230,11 @@ function activeCount(name, registrationRows, expoRows) {
   if (name === EXPO) return expoRows.filter(function (r) { return text(r[14]).toLowerCase() === 'confirmed'; }).length;
   return registrationRows.filter(function (r) { return text(r[12]).toLowerCase() === 'confirmed' && text(r[column]) !== ''; }).length;
 }
+function eventCountFormula(name) {
+  if (name === EXPO) return '=COUNTIF(\'Project Expo\'!O2:O,"Confirmed")';
+  var column = name === DEVIBES ? 'G' : name === PROMPT ? 'H' : 'I';
+  return '=COUNTIFS(Registration!M2:M,"Confirmed",Registration!' + column + '2:' + column + ',"<>")';
+}
 function updateCounts() {
   var es = optionalSheet(EVENTS);
   if (!es) return;
@@ -241,7 +246,7 @@ function updateCounts() {
     if (EVENT_SHEETS.indexOf(name) === -1) return;
     var count = activeCount(name, registrations, expo);
     var range = es.getRange(i + 2, 5);
-    range.setValue(count);
+    range.setFormula(eventCountFormula(name));
     SpreadsheetApp.flush();
     if (Number(range.getValue()) !== count) throw Error('Event counts could not be verified.');
   });
