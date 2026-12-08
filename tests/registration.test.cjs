@@ -82,7 +82,8 @@ function setup(options = {}) {
   for (const name of Object.keys(ctx.HEADERS)) sheets[name] = new Sheet([Array.from(ctx.HEADERS[name])]);
   if (options.events !== false) {
     for (const name of ctx.EVENT_SHEETS) {
-      sheets.Events.rows.push(['', name, 'Description', '', '', '', 'Open to students', 'Open', options.max || '', '', '', options.deadline || '2099-12-31T23:59:59Z']);
+      const eventPrefix = { 'Devibes AI': 'D', Prompt4Planet: 'P', EcoHype: 'E', 'Project Expo': 'H' }[name];
+      sheets.Events.rows.push([eventPrefix, name, '', '', '', 'Open to students', 'Open', options.max || '', '', '', options.deadline || '2099-12-31T23:59:59Z']);
     }
   }
   if (options.events === false) delete sheets.Events;
@@ -120,6 +121,8 @@ test('one registration writes the master row and one row per selected event', ()
   assert.equal(sheets['Devibes AI'].rows[1][1], 'T1', 'the event tab keys its row by Registration_ID');
   assert.equal(sheets['Devibes AI'].rows[1][3], '919876543210');
   assert.equal(sheets.EcoHype.rows[1][0], 'E1');
+  assert.equal(sheets.Events.rows.find(row => row[1] === 'Devibes AI')[8], 1, 'event counts use the compact Events schema');
+  assert.equal(sheets.Events.rows.find(row => row[1] === 'Devibes AI')[9], '', 'unlimited events have no seat limit');
   assert.equal(sheets.Prompt4Planet.rows.length, 1, 'an unselected event gets no row');
   assert.equal(master.length, 14, 'the sheet excludes class and department and includes contact number');
   assert.equal(master[0], 'T1', 'a competition participant gets a T ID');
@@ -303,7 +306,7 @@ test('email lookup returns only active registration and per-event IDs, or an emp
 
 test('closed, full and expired organiser status blocks registration', () => {
   const closed = setup();
-  closed.sheets.Events.rows.filter(row => row[1] === 'EcoHype')[0][7] = 'Closed';
+  closed.sheets.Events.rows.filter(row => row[1] === 'EcoHype')[0][6] = 'Closed';
   assert.match(closed.post('register', { data: person({ events: ['EcoHype'] }) }).error, /not currently available/);
 
   const full = setup({ max: 1 });
@@ -353,6 +356,11 @@ test('the API needs exactly the five Registration tabs plus optional organisers 
   }
   assert.equal(new Set(ctx.HEADERS.Registration).size, 14, 'no duplicate Registration headers');
   assert.equal(ctx.HEADERS.Registration[2], 'Contact_Number');
+  assert.deepEqual(Array.from(ctx.HEADERS.Events), [
+    'Event_ID', 'Event_Name', 'Event_Date', 'Event_Time', 'Venue', 'Eligibility',
+    'Registration_Status', 'Maximum_Participants', 'Current_Registrations', 'Available_Seats', 'Registration_Deadline',
+  ]);
+  assert.ok(!ctx.HEADERS.Events.includes('Event_Description'));
   assert.ok(!ctx.HEADERS.Registration.some(header => /general/i.test(header)), 'no general registration ID column');
 });
 
