@@ -311,7 +311,7 @@ function askNext() {
   const questions = {
     name: 'What is your full name?',
     email: 'What is your email address?',
-    contactNumber: 'What is your contact number? Include the country code if needed.',
+    contactNumber: 'What is your contact number?',
   };
   if (missing === 'college') {
     say('Please select your college from the list below.');
