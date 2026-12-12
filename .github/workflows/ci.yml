@@ -1,0 +1,37 @@
+# Runs the test suite on every pull request and on every branch push, so a
+# change is checked before it reaches main. Pushes to main are covered by
+# deploy.yml, which runs the same suite before it publishes.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      # The deploy builds the site itself, but a pull request that breaks the
+      # build should say so here rather than after it is merged.
+      - run: npm run build

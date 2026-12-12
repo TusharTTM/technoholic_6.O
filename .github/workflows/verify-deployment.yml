@@ -16,8 +16,8 @@ on:
         description: 'The /exec URL of the deployment to check'
         required: true
         type: string
-      access-code:
-        description: 'Access code of the test row, to finish the lookup and cancel steps'
+      registration-id:
+        description: 'Registration_ID of the test row, to finish the lookup and cancel steps'
         required: false
         type: string
       event:
@@ -32,12 +32,13 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       - run: npm ci
 
@@ -48,27 +49,34 @@ jobs:
       # A deployment on the older code has no status action, so it cannot be
       # checked this way. That is a warning, not a failure: the smoke test
       # below still proves that it writes, reads back and cancels.
+      #
+      # The URL arrives through the environment and is quoted, so it is one
+      # argument to the script and never part of the script itself.
       - name: Check the database the deployment uses
+        env:
+          EXEC_URL: ${{ inputs.exec-url }}
         run: |
           set +e
-          output=$(node scripts/check-deployment.mjs "${{ inputs.exec-url }}" 2>&1)
+          output=$(node scripts/check-deployment.mjs "$EXEC_URL" 2>&1)
           code=$?
-          echo "$output"
-          if [ $code -ne 0 ] && echo "$output" | grep -q "without the status action"; then
+          printf '%s\n' "$output"
+          if [ "$code" -ne 0 ] && printf '%s' "$output" | grep -q "without the status action"; then
             echo "::warning::This deployment runs the older code, which has no status action, so it cannot report its database. The smoke test below still proves it writes."
-          elif [ $code -ne 0 ]; then
+          elif [ "$code" -ne 0 ]; then
             exit 1
           fi
 
       # Writes one clearly-marked test row, then reads it back and cancels it.
-      # Run it once without the access code to create the row, read the code
-      # from column A of the Registration tab, and run it again with the code.
+      # Run it once without the Registration_ID to create the row, read the ID
+      # from column A of the Registration tab, and run it again with the ID.
       - name: Smoke test the deployment
         env:
+          EXEC_URL: ${{ inputs.exec-url }}
+          REGISTRATION_ID: ${{ inputs.registration-id }}
           SMOKE_TEST_EVENT: ${{ inputs.event }}
         run: |
-          if [ -n "${{ inputs.access-code }}" ]; then
-            node scripts/smoke-test.mjs "${{ inputs.exec-url }}" "${{ inputs.access-code }}"
+          if [ -n "$REGISTRATION_ID" ]; then
+            node scripts/smoke-test.mjs "$EXEC_URL" "$REGISTRATION_ID"
           else
-            node scripts/smoke-test.mjs "${{ inputs.exec-url }}"
+            node scripts/smoke-test.mjs "$EXEC_URL"
           fi

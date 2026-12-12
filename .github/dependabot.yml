@@ -1,0 +1,20 @@
+# Keeps the pinned actions and the one build dependency current, so a workflow
+# does not sit on a runtime GitHub has retired.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dependencies:
+        patterns: ['*']
