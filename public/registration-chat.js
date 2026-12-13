@@ -662,6 +662,23 @@ async function request(payload) {
   }
   throw lastError || Error('The service could not be reached. Please contact the organisers.');
 }
+/**
+ * Asks the registration service whether an active registration already uses this
+ * phone number. If the service cannot be reached the answer is "no": the number
+ * is checked again, for good, when the registration is saved.
+ */
+async function phoneAlreadyRegistered(phone) {
+  if (!url) return false;
+  busy = true;
+  const waiting = pending('Checking your contact number — please wait a moment.');
+  buttons([]);
+  let result = null;
+  try { result = await request({ action: 'checkPhone', phone }); }
+  catch (error) { result = null; }
+  busy = false;
+  waiting.remove();
+  return Boolean(result && result.exists);
+}
 async function loadEvents() {
   for (const endpoint of urls) {
     try {
@@ -1010,7 +1027,18 @@ async function handle(raw) {
     }
 
     /* One question at a time: the answer goes to the field currently asked. */
-    if (['name', 'email', 'contactNumber'].indexOf(state) !== -1) {
+    if (state === 'contactNumber') {
+      const phone = validate(state, value);
+      if (!data.updateId && await phoneAlreadyRegistered(phone)) {
+        say('A registration with this contact number already exists. If that is you, please do not register again: choose Start over, pick Register, enter the email address you used the first time and choose Yes to update your existing registration. If it is someone else, please enter a different contact number or contact the organisers.');
+        buttons(['Start over']);
+        return;
+      }
+      data.contactNumber = phone;
+      return askNext();
+    }
+
+    if (['name', 'email'].indexOf(state) !== -1) {
       data[state] = validate(state, value);
       return askNext();
     }
