@@ -234,6 +234,17 @@ test('a second registration with the same phone number is refused and points to 
   assert.equal(sheets.Registration.rows.length, 2);
 });
 
+test('checkPhone answers only yes or no, ignores formatting and ignores cancelled registrations', () => {
+  const { post } = setup();
+  const id = post('register', { data: person({ events: ['Devibes AI'] }) }).result.registrationId;
+  assert.deepEqual(JSON.parse(JSON.stringify(post('checkPhone', { phone: '98765 43210' }).result)), { exists: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(post('checkPhone', { phone: '+91 98765-43210' }).result)), { exists: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(post('checkPhone', { phone: '90000 11111' }).result)), { exists: false });
+  assert.equal(post('checkPhone', { phone: 'abc' }).ok, false);
+  post('cancel', { id });
+  assert.deepEqual(JSON.parse(JSON.stringify(post('checkPhone', { phone: '9876543210' }).result)), { exists: false });
+});
+
 test('a cancelled registration frees its phone number', () => {
   const { post } = setup();
   const first = post('register', { data: person({ events: ['Devibes AI'] }) }).result.registrationId;

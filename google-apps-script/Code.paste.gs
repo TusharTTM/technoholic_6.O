@@ -416,6 +416,13 @@ function lookupEmail(email) {
     })
   };
 }
+function checkPhone(phone) {
+  var key = phoneKey(cleanContactNumber(phone));
+  var exists = rows(sheet(REGISTRATION), HEADERS[REGISTRATION].length).some(function (r) {
+    return text(r[12]).toLowerCase() === 'confirmed' && phoneKey(r[2]) === key;
+  });
+  return { exists: exists };
+}
 function cancel(registrationId) {
   var found = findRegistration(registrationId);
   if (text(found.row[12]) !== 'Confirmed') throw Error('This registration is not active.');
@@ -614,6 +621,7 @@ function doPost(e) {
     if (payload.action === 'register') result = register(payload.data);
     else if (payload.action === 'lookup') result = lookup(payload.id);
     else if (payload.action === 'lookupEmail') result = lookupEmail(payload.email);
+    else if (payload.action === 'checkPhone') result = checkPhone(payload.phone);
     else if (payload.action === 'update') result = update(payload.id, payload.data);
     else if (payload.action === 'cancel') result = cancel(payload.id);
     else if (payload.action === 'status') result = status();

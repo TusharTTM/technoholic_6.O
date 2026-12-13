@@ -383,3 +383,33 @@ test('registration request payload contains neither class nor department fields'
   assert.ok(!('class' in payload));
   assert.ok(!('department' in payload));
 });
+
+test('a phone number that is already registered is refused as soon as it is typed', async () => {
+  const chat = setup({
+    lookupEmail: () => ({ ok: true, result: { registrations: [] } }),
+    checkPhone: payload => ({ ok: true, result: { exists: payload.phone === '9833099331' } }),
+  });
+  await chat.send('Competition Participant');
+  await chat.send('tushar@example.com');
+  await chat.send('Tushar');
+  await chat.send('9833099331');
+  assert.match(chat.transcript(), /A registration with this contact number already exists/);
+  assert.match(chat.transcript(), /enter the email address you used the first time/);
+  assert.equal(vm.runInContext('state', chat.context), 'contactNumber');
+  assert.equal(chat.calls.find(call => call.action === 'checkPhone').phone, '9833099331');
+  assert.doesNotMatch(chat.transcript(), /select your college/);
+  await chat.send('9000011111');
+  assert.match(chat.transcript(), /select your college/);
+});
+
+test('if the phone check cannot be reached the chat carries on and the save still decides', async () => {
+  const chat = setup({
+    lookupEmail: () => ({ ok: true, result: { registrations: [] } }),
+    checkPhone: () => ({ ok: false, error: 'Unknown request.' }),
+  });
+  await chat.send('Competition Participant');
+  await chat.send('tushar@example.com');
+  await chat.send('Tushar');
+  await chat.send('9833099331');
+  assert.match(chat.transcript(), /select your college/);
+});
