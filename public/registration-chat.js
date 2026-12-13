@@ -395,6 +395,7 @@ function chooseRegistrationType(type) {
 
 function askParticipantEmail() {
   state = 'participantEmail';
+  say('Already registered? Enter the same email address you used before and you can update your existing registration. Please do not register a second time with a different email.');
   say('What is your email address?');
   buttons([]);
   showTypingBox();

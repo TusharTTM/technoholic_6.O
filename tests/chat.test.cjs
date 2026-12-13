@@ -96,6 +96,7 @@ test('opening starts with Visitor/Competition Participant radios; exact particip
   await chat.send('Competition Participant');
   assert.match(chat.transcript(), /Competition Participant - You can select your events after completing your registration details\./);
   assert.match(chat.transcript(), /What is your email address\?/);
+  assert.match(chat.transcript(), /same email address you used before and you can update your existing registration/);
   assert.equal(vm.runInContext('state', chat.context), 'participantEmail');
 });
 

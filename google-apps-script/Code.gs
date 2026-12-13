@@ -162,6 +162,11 @@ function cleanContactNumber(v) {
   if (!/^\+?[\d\s().-]+$/.test(s) || digits.length < 7 || digits.length > 15) throw Error('Please provide a valid contact number with 7 to 15 digits.');
   return digits;
 }
+/** Comparison key for a phone number: its last ten digits, so +91 and 0 prefixes do not hide a repeat. */
+function phoneKey(v) {
+  var d = text(v).replace(/\D/g, '');
+  return d.length > 10 ? d.slice(-10) : d;
+}
 function iso(v) { return v instanceof Date ? v.toISOString() : text(v); }
 function sameRow(actual, expected) { return expected.every(function (v, i) { return String(actual[i] == null ? '' : actual[i]) === String(v == null ? '' : v); }); }
 
@@ -453,6 +458,10 @@ function register(data) {
       text(r[5]).toLowerCase() === person.college.toLowerCase();
   });
   if (already) throw Error('An active registration already exists for this name, email address and college. Please contact the organisers.');
+  var phoneTaken = all.some(function (r) {
+    return text(r[12]).toLowerCase() === 'confirmed' && phoneKey(r[2]) === phoneKey(person.contactNumber);
+  });
+  if (phoneTaken) throw Error('A registration with this contact number already exists. Please do not register again: start over, choose Register, enter the email address you used the first time and choose Yes to update your existing registration. If you do not remember that email address, please contact the organisers.');
   events.forEach(function (name) { availability(name, all, expoRows); });
 
   var now = new Date().toISOString();
@@ -618,6 +627,9 @@ function update(registrationId, data) {
       text(r[3]).toLowerCase() === person.email &&
       text(r[5]).toLowerCase() === person.college.toLowerCase();
   })) throw Error('Another active registration already uses this name, email address and college.');
+  if (all.some(function (r) {
+    return text(r[0]) !== key && text(r[12]).toLowerCase() === 'confirmed' && phoneKey(r[2]) === phoneKey(person.contactNumber);
+  })) throw Error('Another active registration already uses this contact number.');
   var expoSheet = sheet(EXPO);
   var expoRows = rows(expoSheet, HEADERS[EXPO].length);
   added.forEach(function (name) { availability(name, all, expoRows); });

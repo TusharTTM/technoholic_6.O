@@ -130,7 +130,7 @@ test('one registration writes the master row and one row per selected event', ()
 test('each event keeps its own independent counter', () => {
   const { post } = setup();
   const a = post('register', { data: person({ events: ['Devibes AI', 'Prompt4Planet', 'EcoHype'] }) }).result;
-  const b = post('register', { data: person({ email: 'bob@example.com', events: ['Devibes AI', 'EcoHype'] }) }).result;
+  const b = post('register', { data: person({ email: 'bob@example.com', contactNumber: '90000 11111', events: ['Devibes AI', 'EcoHype'] }) }).result;
   const ids = result => Object.fromEntries(result.events.map(e => [e.event, e.id]));
   assert.deepEqual(ids(a), { 'Devibes AI': 'D1', Prompt4Planet: 'P1', EcoHype: 'E1' });
   assert.deepEqual(ids(b), { 'Devibes AI': 'D2', EcoHype: 'E2' });
@@ -147,16 +147,16 @@ test('a visitor gets a V ID from V1 and no event row', () => {
   for (const name of ['Devibes AI', 'Prompt4Planet', 'EcoHype', 'Project Expo']) assert.equal(sheets[name].rows.length, 1);
 
   // The V series counts up on its own.
-  const second = post('register', { data: person({ email: 'bob@example.com', events: [] }) }).result;
+  const second = post('register', { data: person({ email: 'bob@example.com', contactNumber: '90000 11111', events: [] }) }).result;
   assert.equal(second.registrationId, 'V2');
 });
 
 test('visitors count from V1 and participants from T1 without consuming each other', () => {
   const { post, sheets } = setup();
   assert.equal(post('register', { data: person({ events: [] }) }).result.registrationId, 'V1');
-  assert.equal(post('register', { data: person({ email: 'p@example.com', events: ['Devibes AI'] }) }).result.registrationId, 'T1');
-  assert.equal(post('register', { data: person({ email: 'v@example.com', events: [] }) }).result.registrationId, 'V2');
-  assert.equal(post('register', { data: person({ email: 'q@example.com', events: ['EcoHype'] }) }).result.registrationId, 'T2');
+  assert.equal(post('register', { data: person({ email: 'p@example.com', contactNumber: '90000 22222', events: ['Devibes AI'] }) }).result.registrationId, 'T1');
+  assert.equal(post('register', { data: person({ email: 'v@example.com', contactNumber: '90000 33333', events: [] }) }).result.registrationId, 'V2');
+  assert.equal(post('register', { data: person({ email: 'q@example.com', contactNumber: '90000 44444', events: ['EcoHype'] }) }).result.registrationId, 'T2');
   assert.deepEqual(
     sheets.Registration.rows.slice(1).map(row => row[0]),
     ['V1', 'T1', 'V2', 'T2'],
@@ -219,8 +219,36 @@ test('matching name, email and college cannot register twice, even for different
   const { post, sheets } = setup();
   assert.equal(post('register', { data: person({ events: ['EcoHype'] }) }).ok, true);
   assert.match(post('register', { data: person({ name: ' ALICE SMITH ', email: 'ALICE@EXAMPLE.COM', college: 'royal college of science & commerce', events: ['Devibes AI'] }) }).error, /already exists/);
-  assert.equal(post('register', { data: person({ name: 'Another Person', events: ['EcoHype'] }) }).ok, true);
+  assert.equal(post('register', { data: person({ name: 'Another Person', contactNumber: '90000 22222', events: ['EcoHype'] }) }).ok, true);
   assert.equal(sheets.Registration.rows.length, 3);
+});
+
+test('a second registration with the same phone number is refused and points to the email update flow', () => {
+  const { post, sheets } = setup();
+  assert.equal(post('register', { data: person({ events: ['Devibes AI'] }) }).ok, true);
+  const again = post('register', { data: person({ email: 'second@example.com', contactNumber: '9876543210', events: ['Project Expo'], expo: { head: 'Alice Smith', project: 'P', members: ['Alice Smith'] } }) });
+  assert.equal(again.ok, false);
+  assert.match(again.error, /contact number already exists/);
+  assert.match(again.error, /email address you used the first time/);
+  assert.match(again.error, /update your existing registration/);
+  assert.equal(sheets.Registration.rows.length, 2);
+});
+
+test('a cancelled registration frees its phone number', () => {
+  const { post } = setup();
+  const first = post('register', { data: person({ events: ['Devibes AI'] }) }).result.registrationId;
+  assert.equal(post('cancel', { id: first }).ok, true);
+  assert.equal(post('register', { data: person({ email: 'new@example.com', events: ['Devibes AI'] }) }).ok, true);
+});
+
+test('an update cannot move a registration onto another active phone number', () => {
+  const { post } = setup();
+  post('register', { data: person({ events: ['Devibes AI'] }) });
+  const other = post('register', { data: person({ name: 'Bob', email: 'bob@example.com', contactNumber: '90000 22222', events: ['Devibes AI'] }) }).result.registrationId;
+  const blocked = post('update', { id: other, data: { contactNumber: '+91 98765 43210' } });
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /already uses this contact number/);
+  assert.equal(post('update', { id: other, data: { contactNumber: '90000 33333' } }).ok, true);
 });
 
 test('attending-only duplicates are rejected', () => {
