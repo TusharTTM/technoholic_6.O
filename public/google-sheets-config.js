@@ -43,7 +43,7 @@
 // as "anyone with the link".
 // ---------------------------------------------------------------------------
 window.TECHNOHOLIC_SHEETS_CONFIG = {
-  WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzPpvvm3QEkw3lRwYfUbdJmiZNFJFB_O7X2ZlJME3lZYqvfuNbJcdmfhwZ3rX5fYr_G/exec',
+  WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzclOWak2XZwvG3DKqljQpnNHN3Svinxfco3j63TNRA_a0E_1w3CF77RZV7eZdalGgZ/exec',
   FALLBACK_WEB_APP_URL: '',
   SHEET_URL: ''
 };
