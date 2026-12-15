@@ -247,6 +247,21 @@ event. Only the IDs changed: the registration keys, the students' details, the
 Every registration was copied into the new-account spreadsheet with its IDs
 unchanged, so switching the site over loses nobody.
 
+**Duplicate removed and IDs reassigned from the start, on 15 December 2026.** A
+double submission by Sangeeta Maurya had left two rows: a failed first attempt
+(`T20` on `Registration`, `P9` on `Prompt4Planet`, status `Incomplete`) and the
+confirmed retry (`T21`, `P10`, `Confirmed`). The failed duplicate row was deleted
+from both tabs. Every remaining entry was then renumbered in row order from 1,
+in a single pass: `Registration_ID` per series (`T1`–`T28`, `V1`–`V3`) and each
+event tab from its own letter (`D1`–`D10`, `P1`–`P16`, `E1`–`E5`, `H1`–`H10`),
+updated in both the event tabs (`Event_ID`, `Registration_ID`) and the
+`Registration` master's event-ID columns. Only the IDs changed: names, contact
+details, colleges, dates and statuses are as they were. The next IDs issued are
+therefore `T29`, `V4`, `D11`, `P17`, `E6` and `H11`. The Prompt4Planet count on
+`Events` was corrected to 16. A full copy of every tab taken before the change is
+in the spreadsheet **"Technoholic 6.0 Registrations Backup — Before Renumber —
+2026-12-15"** (`1H_dTJNDnCuDsRHZHwoBXysjIDizNIzjGFw8TGCMCxl0`).
+
 ## Operations and security
 
 The database is owned by **mandharetushar338@gmail.com**. The API resolves it by ID,
