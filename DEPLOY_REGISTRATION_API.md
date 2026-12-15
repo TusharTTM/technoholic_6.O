@@ -101,11 +101,18 @@ Settings** and turn on **Show "appsscript.json" manifest file in editor**. A
 `appsscript.json` tab then appears beside `Code.gs`; open it and paste
 `google-apps-script/appsscript.json` from this repository over it, then **Save**.
 
-The manifest declares the one scope the API needs:
+The manifest declares the scopes the API needs:
 
 ```
 https://www.googleapis.com/auth/spreadsheets
+https://www.googleapis.com/auth/userinfo.email
+https://www.googleapis.com/auth/script.scriptapp
 ```
+
+The first two are for the spreadsheet and the `status` check. The third is for the
+hourly Registration_ID sheet check (`installRegistrationIdTrigger`); a deployment that
+never installs the trigger still works without it, but the editor run of
+`installRegistrationIdTrigger()` fails until the scope is in the manifest.
 
 This is worth doing by hand rather than leaving it to Google's inference. Without
 it, a deployment can come up with no spreadsheet scope at all, and it then fails with
@@ -193,9 +200,17 @@ student (use `+test` in the email so it is obvious):
    edit and then cancel the entry. It is the same ID the student was shown.
 5. Delete (or cancel) the test rows afterwards.
 
-If a write or its verification fails, the API marks the entry `Incomplete`, tells the
-student nothing was saved, and leaves the rows for an organiser to reconcile. Never
-email a student an ID from an `Incomplete` row.
+If a write or its verification fails, the API clears the rows that attempt had written,
+tells the student nothing was saved, and consumes no ID: the next confirmed registration
+gets the same numbers. Nothing is left in the sheet for an organiser to reconcile.
+
+After deploying this version, run `installRegistrationIdTrigger()` once from the Apps
+Script editor. It installs the hourly `checkRegistrationIds()` trigger (it re-checks the
+Registration_ID prefix against the events, clears anything an older version left
+`Incomplete`, retires IDs that must not be reused, and corrects the `Events` counts).
+The manifest now asks for `https://www.googleapis.com/auth/script.scriptapp` for that
+trigger; approve the permission prompt the first time. `removeRegistrationIdTrigger()`
+removes it again.
 
 ## When the checker says the database is not reachable
 

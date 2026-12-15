@@ -63,6 +63,10 @@ function setup(options = {}) {
           getId: () => ctx.SPREADSHEET_ID,
           getName: () => 'Technoholic 6.0 — Registrations',
           getSheetByName: n => sheets[n],
+          insertSheet: n => {
+            sheets[n] = new Sheet([Array.from(ctx.HEADERS[n] || [])]);
+            return sheets[n];
+          },
         };
       },
       flush() {},
@@ -74,6 +78,16 @@ function setup(options = {}) {
       getActiveUser: () => ({ getEmail: () => options.activeUser || '' }),
     },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock() { return true }, releaseLock() {} }) },
+    ScriptApp: {
+      triggers: [],
+      getProjectTriggers() { return this.triggers; },
+      deleteTrigger(trigger) { this.triggers = this.triggers.filter(t => t !== trigger); },
+      newTrigger(handler) {
+        const trigger = { handler, hours: null, getHandlerFunction() { return handler; } };
+        this.triggers.push(trigger);
+        return { timeBased() { return { everyHours(h) { trigger.hours = h; return { create() { return trigger; } }; } }; } };
+      },
+    },
     console,
   };
   vm.createContext(ctx);
@@ -291,9 +305,10 @@ test('lookup, update and cancel by Registration_ID work across all tabs', async 
   assert.equal(sheets['Project Expo'].rows[1][7], 'New name');
   assert.equal(sheets['Project Expo'].rows[1][8], 2);
 
-  // Event IDs must never change on update.
+  // Event IDs must never change on update, and a participant who still has an
+  // event keeps the same Registration_ID.
   assert.equal(sheets.Registration.rows[1][6], 'D1');
-  assert.equal(sheets.Registration.rows[1][0], 'T1', 'the Registration_ID never changes on update');
+  assert.equal(sheets.Registration.rows[1][0], 'T1', 'a participant with an event keeps the T ID');
 
   assert.equal(post('cancel', { id: registrationId }).ok, true);
   assert.equal(post('lookup', { id: registrationId }).result.status, 'Cancelled');
@@ -302,7 +317,7 @@ test('lookup, update and cancel by Registration_ID work across all tabs', async 
   assert.equal(post('lookup', { id: 'nope' }).ok, false);
 });
 
-test('event updates append new IDs, cancel removed entries, and preserve every existing ID', () => {
+test('event updates append new IDs, cancel removed entries, and preserve every event ID', () => {
   const { post, sheets } = setup();
   const created = post('register', { data: person({ events: ['EcoHype'] }) }).result;
   assert.equal(created.registrationId, 'T1');
@@ -317,6 +332,7 @@ test('event updates append new IDs, cancel removed entries, and preserve every e
 
   const removed = post('update', { id: 'T1', data: { events: ['Devibes AI'] } }).result;
   assert.deepEqual(Array.from(removed.events, event => [event.event, event.id]), [['Devibes AI', 'D1']]);
+  assert.equal(removed.registrationId, 'T1', 'still a participant, so the T ID stays');
   assert.equal(sheets.Registration.rows[1][0], 'T1');
   assert.equal(sheets.Registration.rows[1][6], 'D1');
   assert.equal(sheets.Registration.rows[1][8], '');
@@ -331,6 +347,60 @@ test('event updates append new IDs, cancel removed entries, and preserve every e
   assert.equal(sheets.Events.rows[3][4], 1);
 });
 
+test('removing the last event reissues a V ID, updates every tab, and retires the T ID for good', () => {
+  const { post, sheets } = setup();
+  const created = post('register', { data: person({ events: ['EcoHype'] }) }).result;
+  assert.equal(created.registrationId, 'T1');
+  const visitor = post('update', { id: 'T1', data: { events: [] } }).result;
+  assert.equal(visitor.registrationId, 'V1', 'no events left, so the ID comes from the V series');
+  assert.equal(visitor.attendingOnly, true);
+  assert.equal(sheets.Registration.rows[1][0], 'V1');
+  assert.equal(sheets.Registration.rows[1][8], '', 'the cancelled event column is cleared');
+  assert.equal(sheets.Registration.rows[1][10], 'Yes');
+  assert.equal(sheets.EcoHype.rows[1][1], 'V1', 'the cancelled event row carries the current Registration_ID');
+  assert.equal(sheets.EcoHype.rows[1][8], 'Cancelled');
+  assert.deepEqual(Array.from(sheets['Retired IDs'].rows.slice(1), r => [r[0], r[1]]), [['T1', 'V1']]);
+
+  // The old ID is retired, not recycled: the next participant is T2, never T1.
+  const next = post('register', { data: person({ email: 'bob@example.com', contactNumber: '90000 11111', events: ['Devibes AI'] }) }).result;
+  assert.equal(next.registrationId, 'T2');
+  // And the old T1 still resolves to the person's current record.
+  const lookupOld = post('lookup', { id: 'T1' }).result;
+  assert.equal(lookupOld.registrationId, 'V1');
+  assert.equal(lookupOld.previousRegistrationId, 'T1');
+});
+
+test('adding a first event reissues a T ID from the next free number and retires the V ID', () => {
+  const { post, sheets } = setup();
+  const a = post('register', { data: person({ events: [] }) }).result;
+  const b = post('register', { data: person({ email: 'bob@example.com', contactNumber: '90000 11111', events: [] }) }).result;
+  assert.equal(a.registrationId, 'V1');
+  assert.equal(b.registrationId, 'V2');
+
+  const participant = post('update', { id: 'V1', data: { events: ['Devibes AI'] } }).result;
+  assert.equal(participant.registrationId, 'T1');
+  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(sheets.Registration.rows[1][6], 'D1');
+  assert.equal(sheets.Registration.rows[1][10], 'No');
+  assert.equal(sheets['Devibes AI'].rows[1][1], 'T1');
+
+  // A new visitor gets V3: V1 is retired and is never issued again.
+  const visitor = post('register', { data: person({ email: 'cara@example.com', contactNumber: '90000 22222', events: [] }) }).result;
+  assert.equal(visitor.registrationId, 'V3');
+});
+
+test('an ID keeps its prefix when a participant swaps one event for another', () => {
+  const { post, sheets } = setup();
+  post('register', { data: person({ events: ['Devibes AI'] }) });
+  const swapped = post('update', { id: 'T1', data: { events: ['EcoHype'] } }).result;
+  assert.equal(swapped.registrationId, 'T1');
+  assert.equal(sheets.Registration.rows[1][6], '');
+  assert.equal(sheets.Registration.rows[1][8], 'E1');
+  assert.equal(sheets['Devibes AI'].rows[1][8], 'Cancelled');
+  assert.equal(sheets['Devibes AI'].rows[1][1], 'T1');
+  assert.equal(sheets.EcoHype.rows[1][1], 'T1');
+});
+
 test('Project Expo IDs keep increasing when an event is removed and added again', () => {
   const { post, sheets } = setup();
   const expo = { head: 'Alice Smith', project: 'Solar tracker', members: ['Alice Smith'] };
@@ -339,20 +409,25 @@ test('Project Expo IDs keep increasing when an event is removed and added again'
 
   const removed = post('update', { id: 'T1', data: { events: [] } }).result;
   assert.deepEqual(Array.from(removed.events), []);
-  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(removed.registrationId, 'V1', 'no events left, so the ID switches to V');
+  assert.equal(sheets.Registration.rows[1][0], 'V1');
   assert.equal(sheets.Registration.rows[1][9], '');
   assert.equal(sheets['Project Expo'].rows[1][14], 'Cancelled');
+  assert.equal(sheets['Project Expo'].rows[1][1], 'V1');
 
-  const readded = post('update', { id: 'T1', data: { events: ['Project Expo'], expo: { ...expo, project: 'Solar tracker v2' } } }).result;
+  const readded = post('update', { id: 'V1', data: { events: ['Project Expo'], expo: { ...expo, project: 'Solar tracker v2' } } }).result;
   assert.deepEqual(Array.from(readded.events, event => [event.event, event.id]), [['Project Expo', 'H2']]);
-  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(readded.registrationId, 'T2', 'the old T1 is retired, so this is the next T number');
+  assert.equal(sheets.Registration.rows[1][0], 'T2');
   assert.equal(sheets.Registration.rows[1][9], 'H2');
   assert.equal(sheets['Project Expo'].rows[1][0], 'H1');
+  assert.equal(sheets['Project Expo'].rows[1][1], 'T2', 'the cancelled team row follows the current Registration_ID');
   assert.equal(sheets['Project Expo'].rows[2][0], 'H2');
+  assert.equal(sheets['Project Expo'].rows[2][1], 'T2');
 });
 
-test('a failed event write never reports success and is marked Incomplete', () => {
-  const { ctx, sheets, post } = setup();
+test('a failed write leaves no row behind, consumes no ID, and never reports success', () => {
+  const { sheets, post } = setup();
   const target = sheets.EcoHype;
   let writes = 0;
   const getRange = target.getRange.bind(target);
@@ -372,9 +447,102 @@ test('a failed event write never reports success and is marked Incomplete', () =
   const response = post('register', { data: person({ events: ['EcoHype'] }) });
   assert.equal(response.ok, false);
   assert.match(response.error, /could not be completed/i);
-  assert.equal(sheets.Registration.rows[1][12], 'Incomplete', 'the master row must not be reported as Confirmed');
-  const check = ctx.doPost({ postData: { contents: JSON.stringify({ action: 'lookup', id: sheets.Registration.rows[1][0] }) } });
-  assert.equal(check.result.status, 'Incomplete', 'the lookup must show an incomplete entry, never a confirmed one');
+  // The master row the attempt managed to write is cleared again: the sheet
+  // holds no trace of the failed registration and no ID was issued for it.
+  assert.deepEqual(sheets.Registration.rows.slice(1).filter(row => row.some(v => v !== '')), [], 'no registration row is left behind');
+  assert.deepEqual(sheets.EcoHype.rows.slice(1).filter(row => row.some(v => v !== '')), [], 'no event row is left behind');
+  assert.equal(sheets.Events.rows.find(row => row[1] === 'EcoHype')[4], 0);
+
+  // The next confirmed registration is T1/E1: the failed attempt consumed nothing.
+  const retry = post('register', { data: person({ events: ['EcoHype'] }) });
+  assert.equal(retry.ok, true);
+  assert.equal(retry.result.registrationId, 'T1');
+  assert.equal(retry.result.events[0].id, 'E1');
+});
+
+test('a failed update is rolled back completely, including an ID switch', () => {
+  const { sheets, post } = setup();
+  post('register', { data: person({ events: ['EcoHype'] }) });
+  const target = sheets.EcoHype;
+  const getRange = target.getRange.bind(target);
+  let failNext = false;
+  target.getRange = (row, col, height, width) => {
+    const range = getRange(row, col, height, width);
+    if (row > 1) {
+      const setValues = range.setValues.bind(range);
+      range.setValues = values => {
+        if (failNext) { failNext = false; throw new Error('quota exceeded'); }
+        return setValues(values);
+      };
+    }
+    return range;
+  };
+  failNext = true;
+  const response = post('update', { id: 'T1', data: { events: [] } });
+  assert.equal(response.ok, false);
+  // Rolled back: still T1 with its EcoHype entry, no retired row, no V issued.
+  assert.equal(sheets.Registration.rows[1][0], 'T1');
+  assert.equal(sheets.Registration.rows[1][8], 'E1');
+  assert.equal(sheets.EcoHype.rows[1][1], 'T1');
+  assert.equal(sheets.EcoHype.rows[1][8], 'Confirmed');
+  const retireRows = sheets['Retired IDs'] ? sheets['Retired IDs'].rows.slice(1) : [];
+  assert.ok(retireRows.every(row => row.every(v => v === '')), 'no retired-ID row is kept from the failed attempt');
+  const ok = post('update', { id: 'T1', data: { events: [] } }).result;
+  assert.equal(ok.registrationId, 'V1');
+});
+
+test('the sheet check fixes a wrong prefix, retires the old ID and updates the organiser counts', () => {
+  const { ctx, sheets, post } = setup();
+  post('register', { data: person({ events: ['EcoHype'] }) }); // T1, E1
+  post('register', { data: person({ email: 'bob@example.com', contactNumber: '90000 11111', events: [] }) }); // V1
+  // Simulate the bug: a visitor's row gains an event ID by hand but keeps V1.
+  sheets.Registration.rows[2][8] = 'E9';
+  const check = ctx.checkRegistrationIds();
+  assert.deepEqual(JSON.parse(JSON.stringify(check.reissued)), [{ from: 'V1', to: 'T2' }]);
+  assert.equal(sheets.Registration.rows[2][0], 'T2');
+  assert.equal(sheets.Registration.rows[2][8], 'E9');
+  // V1 is retired: the next visitor is V2, not V1.
+  const nextVisitor = post('register', { data: person({ email: 'cara@example.com', contactNumber: '90000 22222', events: [] }) }).result;
+  assert.equal(nextVisitor.registrationId, 'V2', 'V1 is retired, so the next visitor is V2');
+  // The organiser count for EcoHype now includes the fixed row.
+  const check2 = ctx.checkRegistrationIds();
+  assert.deepEqual(JSON.parse(JSON.stringify(check2.reissued)), []);
+  assert.equal(sheets.Events.rows.find(row => row[1] === 'EcoHype')[4], 2);
+});
+
+test('the sheet check clears rows left Incomplete by older code and retires their IDs', () => {
+  const { ctx, sheets, post } = setup();
+  post('register', { data: person({ events: ['Devibes AI'] }) }); // T1, D1
+  // An old incomplete row and its event row.
+  sheets.Registration.rows.push(['T2', 'Old Attempt', '9000000000', 'old@example.com', 'Degree College', 'Some College', 'D2', '', '', '', 'No', 'today', 'Incomplete', 'today']);
+  sheets['Devibes AI'].rows.push(['D2', 'T2', 'Old Attempt', '9000000000', 'old@example.com', 'Degree College', 'Some College', 'today', 'Incomplete', 'today']);
+  const check = ctx.checkRegistrationIds();
+  assert.equal(check.clearedRows, 1);
+  assert.ok(sheets.Registration.rows[2].every(v => v === ''), 'the incomplete master row is cleared');
+  assert.ok(sheets['Devibes AI'].rows[2].every(v => v === ''), 'the incomplete event row is cleared');
+  // The event ID it held is retired, so the next Devibes entry is D3.
+  const next = post('register', { data: person({ email: 'bob@example.com', contactNumber: '90000 11111', events: ['Devibes AI'] }) }).result;
+  assert.equal(next.events[0].id, 'D3');
+});
+
+test('the hourly trigger runs the sheet check and replaces itself on reinstall', () => {
+  const { ctx } = setup();
+  ctx.installRegistrationIdTrigger();
+  ctx.installRegistrationIdTrigger();
+  const triggers = ctx.ScriptApp.getProjectTriggers();
+  assert.equal(triggers.length, 1, 'installing twice leaves one trigger');
+  assert.equal(triggers[0].getHandlerFunction(), 'checkRegistrationIds');
+  assert.equal(triggers[0].hours, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.removeRegistrationIdTrigger())), { removed: 1 });
+  assert.equal(ctx.ScriptApp.getProjectTriggers().length, 0);
+});
+
+test('status reports a registration whose ID prefix does not match its events', () => {
+  const { post, sheets } = setup();
+  post('register', { data: person({ events: [] }) }); // V1, no events
+  sheets.Registration.rows[1][6] = 'D1'; // hand-edited: now has an event but still a V ID
+  const result = post('status').result;
+  assert.deepEqual(Array.from(result.anomalies), ['Registration row 2: V1 should start with T']);
 });
 
 test('email lookup returns only active registration and per-event IDs, or an empty list', () => {

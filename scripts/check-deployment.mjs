@@ -63,13 +63,18 @@ if (!payload || payload.ok !== true || !payload.result) {
   process.exit(1);
 }
 
-const { spreadsheetId, spreadsheetTitle, account, registrations, counts, reachable, problem, configuredSpreadsheetId } = payload.result;
+const { spreadsheetId, spreadsheetTitle, account, registrations, counts, reachable, problem, configuredSpreadsheetId, anomalies } = payload.result;
 console.log(`deployment  ${url}`);
 console.log(`spreadsheet ${spreadsheetId || '(none reachable)'}`);
 console.log(`title       ${spreadsheetTitle || '(none reachable)'}`);
 console.log(`account     ${account || '(not reported)'}`);
 console.log(`confirmed   ${registrations}`);
 for (const [event, count] of Object.entries(counts || {})) console.log(`  ${event.padEnd(14)} ${count}`);
+// The Registration_ID prefix rule: a Confirmed row whose ID does not match its
+// events (T for a participant, V for a visitor). The hourly sheet check fixes
+// these; they are shown here so an organiser can see that one is pending.
+for (const anomaly of anomalies || []) console.log(`prefix      ! ${anomaly}`);
+if ((anomalies || []).length) console.log('            the hourly sheet check (checkRegistrationIds) will reissue these IDs');
 
 const problems = [];
 if (reachable === false) {

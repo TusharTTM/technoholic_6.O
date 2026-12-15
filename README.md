@@ -96,6 +96,19 @@ the first participant is `T1`, each counting up on its own. The IDs are issued b
 the Apps Script backend, never by the chat, and a student can enter several events
 in one registration and get one ID per event.
 
+The prefix always matches what the person is doing: `V…` while they have no
+competition event, `T…` once they have at least one. If a confirmed student adds
+a first event or removes their last one, their `Registration_ID` is reissued from
+the next free number of the other series (`V4`, `T29`…) and the old ID is retired
+for good — it is never given to another person, and `lookup`, `update` and
+`cancel` still accept it. Event IDs are different: they keep their own letter and
+number for life, are locked to the student once confirmed, and are never reused
+even after an entry is removed. An ID is issued only for a write that is
+confirmed and verified; a failed write is rolled back, so it takes no ID and
+leaves no row. An hourly Apps Script check (`installRegistrationIdTrigger`)
+re-checks the prefix rule across the whole sheet; see
+[GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md#registration_id-lifecycle-from-15-december-2026).
+
 There is **no private access code**. The `Registration_ID` is the only key: the
 chat prints it to the student, so it is not a secret and it is not treated as a
 credential. A student who needs an entry checked, changed or cancelled contacts

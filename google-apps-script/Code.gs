@@ -19,9 +19,18 @@
  * Every ID is issued here, never by the chat:
  *
  *   - Registration_ID is the student's own short ID, one series per kind of
- *     student: V1, V2... for a visitor and T1, T2... for a competition
- *     participant;
- *   - each event tab counts its own IDs (D1, P1, E1, H1...).
+ *     student: V1, V2... for a visitor (no event) and T1, T2... for a
+ *     competition participant (one or more events). The prefix always matches
+ *     what the person is doing: if a confirmed student adds a first event or
+ *     removes a last one, their Registration_ID is reissued from the other
+ *     series and the old ID is retired for good;
+ *   - each event tab counts its own IDs (D1, P1, E1, H1...). Event IDs are
+ *     locked to the person once confirmed and never change or get reused.
+ *
+ * An ID is only ever issued for a write that is confirmed and verified: a
+ * failed write is rolled back, so it consumes no ID and leaves no row. IDs
+ * that have been issued are never given to another person; retired ones are
+ * listed on the organiser "Retired IDs" tab.
  *
  * Every response is JSON: {ok:true, result:...} or {ok:false, error:'...'}.
  * Errors are written for students to read. There is no private access code:
@@ -58,6 +67,11 @@ HEADERS[EXPO] = [
 // event is open, because the rulebooks are the only published schedule.
 var EVENTS = 'Events';
 HEADERS[EVENTS] = ['Event_ID', 'Event_Name', 'Eligibility', 'Registration_Status', 'Current_Registrations', 'Registration_Deadline'];
+// Retired Registration_IDs. Optional organiser tab: the API creates it the
+// first time an ID is retired. Every Registration_ID ever issued to a confirmed
+// registration is counted here, so an old ID is never given to someone else.
+var RETIRED = 'Retired IDs';
+HEADERS[RETIRED] = ['Retired_ID', 'Replaced_By', 'Retired_On'];
 
 /**
  * One-time migration for the previous sheet layout. Run this from the Apps
@@ -169,6 +183,16 @@ function phoneKey(v) {
 }
 function iso(v) { return v instanceof Date ? v.toISOString() : text(v); }
 function sameRow(actual, expected) { return expected.every(function (v, i) { return String(actual[i] == null ? '' : actual[i]) === String(v == null ? '' : v); }); }
+/** Empties one row of a tab, so a failed write leaves nothing behind. */
+function clearRow(s, index, width) {
+  var empty = [];
+  for (var i = 0; i < width; i += 1) empty.push('');
+  s.getRange(index, 1, 1, width).setValues([empty]);
+}
+/** True when every cell of a row is empty. */
+function rowIsBlank(r) {
+  return r.every(function (v) { return text(v) === ''; });
+}
 
 /**
  * The registration spreadsheet.
@@ -374,31 +398,92 @@ function updateCounts() {
   });
 }
 
+/**
+ * What the organiser "Events" tab says each event's count should be, from the
+ * confirmed rows. Empty when the tab is absent. Never writes.
+ */
+function expectedCounts(registrations, expo) {
+  var es = optionalSheet(EVENTS);
+  if (!es) return [];
+  return rows(es, HEADERS[EVENTS].length).map(function (e, i) {
+    var name = text(e[1]);
+    if (EVENT_SHEETS.indexOf(name) === -1) return null;
+    return { row: i + 2, name: name, expected: activeCount(name, registrations, expo), current: Number(e[4]) };
+  }).filter(Boolean);
+}
+
 /* ------------------------------------------------------------- identifiers */
 
-/** Next ID for an event, from that event tab's own counter. */
-function nextEventId(name, eventRowsForTab) {
+/**
+ * Next ID for an event, from that event tab's own counter. An event ID that
+ * has been issued is never reused, even after its entry is cancelled and its
+ * row cleared by the background check, so the retired list is counted as well.
+ */
+function nextEventId(name, eventRowsForTab, retiredList) {
   var prefix = ID_PREFIX[name];
   var max = 0;
-  eventRowsForTab.forEach(function (r) {
-    var match = text(r[0]).toUpperCase().match(/^([A-Z])(\d+)$/);
+  function count(id) {
+    var match = text(id).toUpperCase().match(/^([A-Z])(\d+)$/);
+    if (match && match[1] === prefix) max = Math.max(max, Number(match[2]));
+  }
+  eventRowsForTab.forEach(function (r) { count(r[0]); });
+  (retiredList || []).forEach(function (r) { count(r[0]); });
+  return prefix + (max + 1);
+}
+
+/**
+ * Registration_IDs that have already been issued and must never be issued
+ * again: those on the master tab and those on the "Retired IDs" tab.
+ */
+function retiredIdSet(registrationRows, retiredRows) {
+  var seen = {};
+  registrationRows.forEach(function (r) { var id = text(r[0]).toUpperCase(); if (id) seen[id] = true; });
+  (retiredRows || []).forEach(function (r) { var id = text(r[0]).toUpperCase(); if (id) seen[id] = true; });
+  return seen;
+}
+
+/**
+ * Next Registration_ID, from the master tab and the retired list.
+ * Visitors count up from V1 and competition participants from T1; each series
+ * is counted on its own, so the two never consume each other's numbers. An ID
+ * that has ever been issued is skipped, so a removed or switched ID is never
+ * given to anyone else.
+ */
+function nextRegistrationId(registrationRows, prefix, retiredList) {
+  var max = 0;
+  var seen = retiredIdSet(registrationRows, retiredList);
+  Object.keys(seen).forEach(function (id) {
+    var match = id.match(/^([A-Z])(\d+)$/);
     if (match && match[1] === prefix) max = Math.max(max, Number(match[2]));
   });
   return prefix + (max + 1);
 }
 
-/**
- * Next Registration_ID, from the master tab's own Registration_ID column.
- * Visitors count up from V1 and competition participants from T1; each series
- * is counted on its own, so the two never consume each other's numbers.
- */
-function nextRegistrationId(registrationRows, prefix) {
-  var max = 0;
-  registrationRows.forEach(function (r) {
-    var match = text(r[0]).toUpperCase().match(/^([A-Z])(\d+)$/);
-    if (match && match[1] === prefix) max = Math.max(max, Number(match[2]));
-  });
-  return prefix + (max + 1);
+/** The rows of the organiser "Retired IDs" tab, or [] when it does not exist yet. */
+function retiredRows() {
+  var s = optionalSheet(RETIRED);
+  return s ? rows(s, HEADERS[RETIRED].length) : [];
+}
+
+/** Adds the "Retired IDs" tab when the organiser sheet is missing. */
+function ensureRetiredSheet() {
+  var existing = optionalSheet(RETIRED);
+  if (existing) return existing;
+  var created = book().insertSheet(RETIRED);
+  created.getRange(1, 1, 1, HEADERS[RETIRED].length).setValues([HEADERS[RETIRED]]);
+  SpreadsheetApp.flush();
+  return created;
+}
+
+/** The prefix a confirmed registration's ID must carry: T with an event, V without. */
+function wantedPrefix(row) {
+  return personEvents(row).length ? PARTICIPANT_PREFIX : VISITOR_PREFIX;
+}
+
+/** The Registration_ID prefix of a row, in upper case (T or V). */
+function idPrefix(registrationId) {
+  var match = text(registrationId).toUpperCase().match(/^([A-Z])\d+$/);
+  return match ? match[1] : '';
 }
 
 /**
@@ -409,13 +494,34 @@ function nextRegistrationId(registrationRows, prefix) {
  * accepted as a credential — the organisers make changes on a student's behalf.
  */
 function findRegistration(registrationId) {
-  registrationId = text(registrationId).toUpperCase();
-  if (!/^[VT]\d+$/.test(registrationId)) throw Error('Registration not found. Please check your Registration ID.');
+  var wanted = text(registrationId).toUpperCase();
+  if (!/^[VT]\d+$/.test(wanted)) throw Error('Registration not found. Please check your Registration ID.');
   var s = sheet(REGISTRATION);
-  var index = rowIndexFor(s, 1, registrationId);
+  var index = rowIndexFor(s, 1, wanted);
+  if (index < 0) {
+    // An ID that was replaced when the student switched between visitor and
+    // participant still finds the registration: follow the retired chain.
+    var seen = {};
+    var retired = retiredRows();
+    for (var hop = 0; hop < 20; hop += 1) {
+      if (seen[wanted]) break;
+      seen[wanted] = true;
+      // The newest retirement of an ID wins: a one-time global renumber can
+      // leave an old ID with more than one history row.
+      var match = null;
+      for (var k = retired.length - 1; k >= 0; k -= 1) {
+        if (text(retired[k][0]).toUpperCase() === wanted) { match = retired[k]; break; }
+      }
+      if (!match) break;
+      wanted = text(match[1]).toUpperCase();
+      if (!/^[VT]\d+$/.test(wanted)) break;
+      index = rowIndexFor(s, 1, wanted);
+      if (index >= 0) break;
+    }
+  }
   if (index < 0) throw Error('Registration not found. Please check your Registration ID.');
   var row = s.getRange(index, 1, 1, HEADERS[REGISTRATION].length).getValues()[0];
-  return { sheet: s, index: index, row: row };
+  return { sheet: s, index: index, row: row, requestedId: text(registrationId).toUpperCase() };
 }
 
 /** Status and Last_Updated columns differ: the Expo tab has team columns first. */
@@ -465,11 +571,13 @@ function register(data) {
   events.forEach(function (name) { availability(name, all, expoRows); });
 
   var now = new Date().toISOString();
+  var retired = retiredRows();
   var ids = {};
-  events.forEach(function (name) { ids[name] = nextEventId(name, eventRowsFor(name)); });
+  events.forEach(function (name) { ids[name] = nextEventId(name, eventRowsFor(name), retired); });
   // Registration_ID comes first in the row: V1, V2... for a visitor, T1, T2...
-  // for a competition participant.
-  var registrationId = nextRegistrationId(all, events.length ? PARTICIPANT_PREFIX : VISITOR_PREFIX);
+  // for a competition participant. IDs are only allocated here, after every
+  // check has passed and just before the rows are written.
+  var registrationId = nextRegistrationId(all, events.length ? PARTICIPANT_PREFIX : VISITOR_PREFIX, retired);
 
   var registrationRow = [
     registrationId, safe(person.name), safe(person.contactNumber), safe(person.email), person.collegeType, safe(person.college),
@@ -511,23 +619,26 @@ function register(data) {
     updateCounts();
     SpreadsheetApp.flush();
   } catch (err) {
-    // Mark what may have been written as Incomplete so it is never counted, and
-    // never report success. Do not delete rows: organisers reconcile them.
+    // Nothing is kept from a write that failed: the rows already written by
+    // this attempt are cleared, so the registration stays unconfirmed, takes no
+    // ID with it and leaves no trace in the sheet. No counter is stored, so the
+    // numbers this attempt reserved are simply reused by the next confirmed one.
     try {
-      if (text(registrationSheet.getRange(registrationRowIndex, 1).getValue()) === registrationId) registrationSheet.getRange(registrationRowIndex, 13).setValue('Incomplete');
+      written.forEach(function (w) { clearRow(w.sheet, w.index, w.row.length); });
       events.forEach(function (name) {
         if (name === EXPO) return;
         var target = book().getSheetByName(name);
         if (!target) return;
         var index = rowIndexFor(target, 2, registrationId);
-        if (index > 0) target.getRange(index, statusColumns(name).status).setValue('Incomplete');
+        if (index > 0) clearRow(target, index, HEADERS[name].length);
       });
       var expoSheetElse = book().getSheetByName(EXPO);
       if (expoRow && expoSheetElse) {
         var expoIndexElse = rowIndexFor(expoSheetElse, 2, registrationId);
-        if (expoIndexElse > 0) expoSheetElse.getRange(expoIndexElse, 15).setValue('Incomplete');
+        if (expoIndexElse > 0) clearRow(expoSheetElse, expoIndexElse, HEADERS[EXPO].length);
       }
       updateCounts();
+      SpreadsheetApp.flush();
     } catch (ignored) { /* nothing more we can safely do */ }
     var detail = err && err.message ? err.message : '';
     if (detail && detail.indexOf('Please') === 0) throw Error(detail);
@@ -546,13 +657,17 @@ function lookup(registrationId) {
   var found = findRegistration(registrationId);
   var row = found.row;
   var expo = expoFor(text(row[0]));
+  var currentId = text(row[0]);
+  var requested = text(registrationId).toUpperCase();
   return {
     name: text(row[1]),
     email: text(row[3]),
     contactNumber: text(row[2]),
     collegeType: text(row[4]),
     college: text(row[5]),
-    registrationId: text(row[0]),
+    registrationId: currentId,
+    // Set only when the caller asked with an ID that has since been replaced.
+    previousRegistrationId: requested && requested !== currentId.toUpperCase() ? requested : undefined,
     attendingOnly: text(row[10]) === 'Yes',
     status: text(row[12]),
     events: personEvents(row),
@@ -615,9 +730,12 @@ function cancel(registrationId) {
 }
 
 function update(registrationId, data) {
+  // A student may still hold the ID they were shown before a prefix switch, so
+  // an old ID resolves to the registration it was replaced by.
   var found = findRegistration(registrationId);
   if (text(found.row[12]) !== 'Confirmed') throw Error('This registration is not active.');
-  var current = lookup(registrationId);
+  var currentId = text(found.row[0]);
+  var current = lookup(currentId);
   var merged = Object.assign({}, {
     name: current.name, email: current.email, contactNumber: current.contactNumber,
     collegeType: current.collegeType, college: current.college
@@ -628,11 +746,10 @@ function update(registrationId, data) {
   var person = clean.person;
   var existingEvents = current.events.map(function (e) { return e.event; });
   var added = clean.events.filter(function (name) { return existingEvents.indexOf(name) === -1; });
-  var removed = existingEvents.filter(function (name) { return clean.events.indexOf(name) === -1; });
   if (added.indexOf(EXPO) !== -1 && text(clean.expo.head).toLowerCase() !== text(person.name).toLowerCase()) throw Error('Only the Team Head can add a Project Expo team.');
   var registrationColumns = {};
   EVENT_SHEETS.forEach(function (name, index) { registrationColumns[name] = 7 + index; });
-  var key = text(found.row[0]);
+  var key = currentId;
   var all = rows(found.sheet, HEADERS[REGISTRATION].length);
   if (all.some(function (r) {
     return text(r[0]) !== key && text(r[12]).toLowerCase() === 'confirmed' &&
@@ -648,7 +765,20 @@ function update(registrationId, data) {
   added.forEach(function (name) { availability(name, all, expoRows); });
 
   var now = new Date().toISOString();
+  var retired = retiredRows();
+  // The Registration_ID prefix follows what the person is doing: T with at
+  // least one event, V with none. When that changes, the ID is reissued from
+  // the next free number of the other series and the old one is retired for
+  // good — never reused, never handed to another person. Event IDs do not
+  // change: they stay with the person, and removed entries keep theirs on a
+  // Cancelled row.
+  var wantPrefix = clean.events.length ? PARTICIPANT_PREFIX : VISITOR_PREFIX;
+  var idChanged = idPrefix(key) !== wantPrefix;
+  if (idChanged && idPrefix(key) !== VISITOR_PREFIX && idPrefix(key) !== PARTICIPANT_PREFIX) throw Error('This registration has an unrecognised Registration_ID. Please contact the organisers.');
+  var newId = idChanged ? nextRegistrationId(all, wantPrefix, retired) : key;
+
   var row = found.row.slice();
+  row[0] = newId;
   row[1] = safe(person.name); row[2] = safe(person.contactNumber); row[3] = safe(person.email);
   row[4] = person.collegeType; row[5] = safe(person.college); row[10] = clean.events.length ? 'No' : 'Yes'; row[13] = now;
   var eventUpdates = [], eventAdds = [];
@@ -662,6 +792,7 @@ function update(registrationId, data) {
       if (index < 0) throw Error('An event entry is missing from the ' + name + ' tab. Please contact the organisers.');
       var oldValues = target.getRange(index, 1, 1, HEADERS[name].length).getValues()[0];
       var values = oldValues.slice();
+      values[1] = newId;
       if (selected) {
         values[2] = safe(person.name); values[3] = safe(person.contactNumber); values[4] = safe(person.email);
         values[5] = person.collegeType; values[6] = safe(person.college);
@@ -674,9 +805,9 @@ function update(registrationId, data) {
       }
       eventUpdates.push({ sheet: target, index: index, row: values, previous: oldValues });
     } else if (selected) {
-      var eventId = nextEventId(name, eventRowsFor(name));
+      var eventId = nextEventId(name, eventRowsFor(name), retired);
       row[registrationColumns[name] - 1] = eventId;
-      var eventRow = [eventId, key, safe(person.name), safe(person.contactNumber), safe(person.email), person.collegeType, safe(person.college), now, 'Confirmed', now];
+      var eventRow = [eventId, newId, safe(person.name), safe(person.contactNumber), safe(person.email), person.collegeType, safe(person.college), now, 'Confirmed', now];
       eventAdds.push({ sheet: target, index: target.getLastRow() + 1, row: eventRow, statusColumn: statusColumns(name).status });
     }
   });
@@ -689,6 +820,7 @@ function update(registrationId, data) {
   if (hadExpo && wantsExpo) {
     var expoValues = existingExpo.row.slice();
     var members = clean.expo.members;
+    expoValues[1] = newId;
     expoValues[2] = safe(clean.expo.head); expoValues[3] = safe(person.contactNumber); expoValues[4] = safe(person.email);
     expoValues[5] = person.collegeType; expoValues[6] = safe(person.college);
     expoValues[7] = safe(clean.expo.project); expoValues[8] = members.length;
@@ -697,23 +829,56 @@ function update(registrationId, data) {
     expoUpdate = { sheet: existingExpo.sheet, index: existingExpo.index, row: expoValues, previous: existingExpo.row };
   } else if (hadExpo && !wantsExpo) {
     var cancelledExpo = existingExpo.row.slice();
+    cancelledExpo[1] = newId;
     cancelledExpo[14] = 'Cancelled'; cancelledExpo[15] = now;
     expoUpdate = { sheet: existingExpo.sheet, index: existingExpo.index, row: cancelledExpo, previous: existingExpo.row };
     row[registrationColumns[EXPO] - 1] = '';
   } else if (!hadExpo && wantsExpo) {
-    var expoId = nextEventId(EXPO, eventRowsFor(EXPO));
+    var expoId = nextEventId(EXPO, eventRowsFor(EXPO), retired);
     row[registrationColumns[EXPO] - 1] = expoId;
     var team = clean.expo.members;
-    var newExpoRow = [expoId, key, safe(clean.expo.head), safe(person.contactNumber), safe(person.email), person.collegeType, safe(person.college), safe(clean.expo.project),
+    var newExpoRow = [expoId, newId, safe(clean.expo.head), safe(person.contactNumber), safe(person.email), person.collegeType, safe(person.college), safe(clean.expo.project),
       team.length, safe(team[0]), safe(team[1]), safe(team[2]), safe(team[3]), now, 'Confirmed', now];
     expoAdd = { sheet: expoSheet, index: expoSheet.getLastRow() + 1, row: newExpoRow, statusColumn: 15 };
   }
+
+  // An ID change also reaches the person's older rows — entries they removed
+  // earlier, now Cancelled — so every row on every tab carries the current ID.
+  if (idChanged) {
+    EVENT_SHEETS.forEach(function (name) {
+      var target = sheet(name);
+      var last = target.getLastRow();
+      if (last < 2) return;
+      var values = target.getRange(2, 1, last - 1, HEADERS[name].length).getValues();
+      values.forEach(function (line, i) {
+        if (text(line[1]) !== key) return;
+        var index = i + 2;
+        var scheduled = eventUpdates.concat(eventAdds, expoUpdate ? [expoUpdate] : [], expoAdd ? [expoAdd] : [])
+          .some(function (entry) { return entry.sheet === target && entry.index === index; });
+        if (scheduled) return;
+        var changed = line.slice();
+        changed[1] = newId;
+        eventUpdates.push({ sheet: target, index: index, row: changed, previous: line });
+      });
+    });
+  }
+  var retireRow = idChanged ? [key, newId, now] : null;
+  var retiredSheet = null;
+  var retireIndex = 0;
+
   try {
     found.sheet.getRange(found.index, 1, 1, row.length).setValues([row]);
     eventUpdates.forEach(function (entry) { entry.sheet.getRange(entry.index, 1, 1, entry.row.length).setValues([entry.row]); });
     eventAdds.forEach(function (entry) { entry.sheet.getRange(entry.index, 1, 1, entry.row.length).setValues([entry.row]); });
     if (expoUpdate) expoUpdate.sheet.getRange(expoUpdate.index, 1, 1, expoUpdate.row.length).setValues([expoUpdate.row]);
     if (expoAdd) expoAdd.sheet.getRange(expoAdd.index, 1, 1, expoAdd.row.length).setValues([expoAdd.row]);
+    if (retireRow) {
+      // Created only now, once the other writes have gone through, so a failed
+      // update leaves no new tab behind either.
+      retiredSheet = ensureRetiredSheet();
+      retireIndex = retiredSheet.getLastRow() + 1;
+      retiredSheet.getRange(retireIndex, 1, 1, retireRow.length).setValues([retireRow]);
+    }
     SpreadsheetApp.flush();
     if (!sameRow(found.sheet.getRange(found.index, 1, 1, row.length).getValues()[0], row)) throw Error('Update could not be verified.');
     eventUpdates.concat(eventAdds).forEach(function (entry) {
@@ -721,20 +886,214 @@ function update(registrationId, data) {
     });
     if (expoUpdate && !sameRow(expoUpdate.sheet.getRange(expoUpdate.index, 1, 1, expoUpdate.row.length).getValues()[0], expoUpdate.row)) throw Error('Update could not be verified.');
     if (expoAdd && !sameRow(expoAdd.sheet.getRange(expoAdd.index, 1, 1, expoAdd.row.length).getValues()[0], expoAdd.row)) throw Error('Update could not be verified.');
+    if (retireRow && !sameRow(retiredSheet.getRange(retireIndex, 1, 1, retireRow.length).getValues()[0], retireRow)) throw Error('Update could not be verified.');
     updateCounts();
   } catch (err) {
     try {
       found.sheet.getRange(found.index, 1, 1, found.row.length).setValues([found.row]);
       eventUpdates.forEach(function (entry) { entry.sheet.getRange(entry.index, 1, 1, entry.previous.length).setValues([entry.previous]); });
       if (expoUpdate) expoUpdate.sheet.getRange(expoUpdate.index, 1, 1, expoUpdate.previous.length).setValues([expoUpdate.previous]);
-      eventAdds.forEach(function (entry) { entry.sheet.getRange(entry.index, entry.statusColumn).setValue('Incomplete'); });
-      if (expoAdd) expoAdd.sheet.getRange(expoAdd.index, expoAdd.statusColumn).setValue('Incomplete');
+      eventAdds.forEach(function (entry) { clearRow(entry.sheet, entry.index, entry.row.length); });
+      if (expoAdd) clearRow(expoAdd.sheet, expoAdd.index, expoAdd.row.length);
+      if (retireRow) clearRow(retiredSheet, retireIndex, retireRow.length);
       updateCounts();
       SpreadsheetApp.flush();
     } catch (ignored) { /* organisers must reconcile */ }
     throw Error('Update could not be verified. Please contact the organisers.');
   }
-  return lookup(registrationId);
+  return lookup(newId);
+}
+
+/* ------------------------------------------------------------ sheet checks */
+
+/**
+ * One pass over the whole spreadsheet, run from the Apps Script editor, by the
+ * hourly trigger (installRegistrationIdTrigger) and after register/update:
+ *
+ *   - every Confirmed registration's Registration_ID carries the right prefix:
+ *     T when the person has at least one event, V when they have none. A row
+ *     that does not match is reissued from the next free number of the other
+ *     series; its master row and every event-tab row (including older
+ *     Cancelled ones) are updated to the new ID and the old ID is retired;
+ *   - rows left with the Incomplete status by an older version are cleared, so
+ *     only the current registrations are in the sheet, and every event ID such
+ *     a row held is retired rather than reissued;
+ *   - the organiser Events counts are brought back in line with the rows;
+ *   - anything an organiser should look at (an active event row whose
+ *     Registration_ID has no Confirmed registration) is reported, never
+ *     silently changed.
+ *
+ * Returns a small summary; a fixable row never makes it throw.
+ */
+function checkRegistrationIds() {
+  var master = sheet(REGISTRATION);
+  var all = rows(master, HEADERS[REGISTRATION].length);
+  var retired = retiredRows();
+  var now = new Date().toISOString();
+  var summary = { checked: 0, reissued: [], clearedRows: 0, retiredEventIds: [], countFixes: 0, anomalies: [] };
+  var masterUpdates = [], eventUpdates = [], eventClears = [], retiredAdds = [];
+
+  // Every ID ever issued — on the master tab or in the retired list — is taken.
+  var taken = {};
+  all.forEach(function (r) { var id = text(r[0]).toUpperCase(); if (id) taken[id] = true; });
+  retired.forEach(function (r) { var id = text(r[0]).toUpperCase(); if (id) taken[id] = true; });
+
+  // The ID each Confirmed row will carry once this pass is written.
+  var confirmedIds = {};
+  var finalId = {};
+
+  all.forEach(function (r, i) {
+    var index = i + 2;
+    var status = text(r[12]).toLowerCase();
+    if (!status) return;
+    if (status === 'incomplete') {
+      masterUpdates.push({ sheet: master, index: index, width: HEADERS[REGISTRATION].length });
+      if (text(r[0])) retiredAdds.push([text(r[0]), '(row cleared by sheet check)', now]);
+      summary.clearedRows += 1;
+      return;
+    }
+    if (status !== 'confirmed') return;
+    summary.checked += 1;
+    var id = text(r[0]);
+    var want = wantedPrefix(r);
+    if (idPrefix(id) === want) {
+      confirmedIds[id.toUpperCase()] = true;
+      finalId[index] = id;
+      return;
+    }
+    // Next free number in the wanted series, skipping anything taken earlier
+    // in this same pass.
+    var max = 0;
+    Object.keys(taken).forEach(function (used) {
+      var match = used.match(/^([A-Z])(\d+)$/);
+      if (match && match[1] === want) max = Math.max(max, Number(match[2]));
+    });
+    var newId = want + (max + 1);
+    taken[newId.toUpperCase()] = true;
+    taken[id.toUpperCase()] = true;
+    confirmedIds[newId.toUpperCase()] = true;
+    finalId[index] = newId;
+    retiredAdds.push([id, newId, now]);
+    summary.reissued.push({ from: id, to: newId });
+    masterUpdates.push({ sheet: master, index: index, col: 1, value: newId });
+    EVENT_SHEETS.forEach(function (name) {
+      var target = sheet(name);
+      var last = target.getLastRow();
+      if (last < 2) return;
+      var values = target.getRange(2, 1, last - 1, HEADERS[name].length).getValues();
+      values.forEach(function (line, j) {
+        if (text(line[1]) !== id) return;
+        var changed = line.slice();
+        changed[1] = newId;
+        eventUpdates.push({ sheet: target, index: j + 2, row: changed });
+      });
+    });
+  });
+
+  // Rows a failed write under an older version left as Incomplete (or with a
+  // Registration_ID that never became a Confirmed registration): clear them,
+  // and retire any event ID they carried so that number is never reused.
+  EVENT_SHEETS.forEach(function (name) {
+    var target = sheet(name);
+    var last = target.getLastRow();
+    if (last < 2) return;
+    var values = target.getRange(2, 1, last - 1, HEADERS[name].length).getValues();
+    values.forEach(function (line, j) {
+      if (rowIsBlank(line)) return;
+      var status = text(line[statusColumns(name).status - 1]).toLowerCase();
+      var id = text(line[1]).toUpperCase();
+      var scheduled = eventUpdates.some(function (u) { return u.sheet === target && u.index === j + 2; });
+      if (status === 'incomplete') {
+        if (text(line[0])) {
+          retiredAdds.push([text(line[0]), '(row cleared by sheet check)', now]);
+          summary.retiredEventIds.push(text(line[0]));
+        }
+        eventClears.push({ sheet: target, index: j + 2, width: HEADERS[name].length });
+        return;
+      }
+      if (scheduled || status === 'cancelled') return;
+      // An entry row for someone whose registration was never confirmed: clear
+      // it if the master tab has no row for that ID at all (an orphan of a
+      // failed write); otherwise leave it and report it.
+      if (id && !confirmedIds[id] && !taken[id]) {
+        if (text(line[0])) {
+          retiredAdds.push([text(line[0]), '(row cleared by sheet check)', now]);
+          summary.retiredEventIds.push(text(line[0]));
+        }
+        eventClears.push({ sheet: target, index: j + 2, width: HEADERS[name].length });
+      }
+    });
+  });
+
+  masterUpdates.forEach(function (u) {
+    if (u.value !== undefined) u.sheet.getRange(u.index, u.col, 1, 1).setValue(u.value);
+    else clearRow(u.sheet, u.index, u.width);
+  });
+  eventUpdates.forEach(function (u) { u.sheet.getRange(u.index, 1, 1, u.row.length).setValues([u.row]); });
+  eventClears.forEach(function (u) { clearRow(u.sheet, u.index, u.width); });
+  if (retiredAdds.length) {
+    var retiredSheet = ensureRetiredSheet();
+    var startRow = retiredSheet.getLastRow() + 1;
+    retiredSheet.getRange(startRow, 1, retiredAdds.length, HEADERS[RETIRED].length).setValues(retiredAdds);
+  }
+  SpreadsheetApp.flush();
+
+  // Anything still active on an event tab that does not belong to a Confirmed
+  // registration is an organiser question, not something to overwrite.
+  EVENT_SHEETS.forEach(function (name) {
+    var target = sheet(name);
+    var last = target.getLastRow();
+    if (last < 2) return;
+    var values = target.getRange(2, 1, last - 1, HEADERS[name].length).getValues();
+    values.forEach(function (line, j) {
+      if (rowIsBlank(line)) return;
+      var status = text(line[statusColumns(name).status - 1]).toLowerCase();
+      if (status === 'cancelled') return;
+      var id = text(line[1]).toUpperCase();
+      var cleared = eventClears.some(function (u) { return u.sheet === target && u.index === j + 2; });
+      if (!cleared && id && !confirmedIds[id]) {
+        summary.anomalies.push(name + ' row ' + (j + 2) + ': Registration_ID "' + text(line[1]) + '" has no Confirmed registration');
+      }
+    });
+  });
+
+  var registrations = rows(master, HEADERS[REGISTRATION].length);
+  var expo = rows(sheet(EXPO), HEADERS[EXPO].length);
+  var es = optionalSheet(EVENTS);
+  if (es) {
+    expectedCounts(registrations, expo).forEach(function (entry) {
+      if (entry.expected === entry.current) return;
+      es.getRange(entry.row, 5).setValue(entry.expected);
+      summary.countFixes += 1;
+    });
+    SpreadsheetApp.flush();
+  }
+  return summary;
+}
+
+/**
+ * Installs (or refreshes) the hourly time-driven trigger that runs
+ * checkRegistrationIds(), so the Registration_ID prefix rule is re-checked
+ * against the whole sheet without anyone having to remember. The same trigger
+ * is replaced each time; run this once from the Apps Script editor after
+ * deploying, and approve the Apps Script trigger permission when asked.
+ */
+function installRegistrationIdTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === 'checkRegistrationIds') ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger('checkRegistrationIds').timeBased().everyHours(1).create();
+  checkRegistrationIds();
+  return { installed: true, hours: 1 };
+}
+
+/** Removes the hourly sheet check, for organisers who prefer manual runs. */
+function removeRegistrationIdTrigger() {
+  var removed = 0;
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === 'checkRegistrationIds') { ScriptApp.deleteTrigger(trigger); removed += 1; }
+  });
+  return { removed: removed };
 }
 
 /* -------------------------------------------------------------- public API */
@@ -766,7 +1125,8 @@ function status() {
     registrations: 0,
     counts: {},
     reachable: false,
-    problem: ''
+    problem: '',
+    anomalies: []
   };
   var b;
   try {
@@ -782,6 +1142,15 @@ function status() {
   var expo = rows(sheet(EXPO), HEADERS[EXPO].length);
   EVENT_SHEETS.forEach(function (name) { base.counts[name] = activeCount(name, registrations, expo); });
   base.registrations = registrations.filter(function (r) { return text(r[12]).toLowerCase() === 'confirmed'; }).length;
+  // The same prefix rule the sheet check enforces, read-only: a Confirmed row
+  // whose ID does not match its events is listed, and fixed by the next check.
+  registrations.forEach(function (r, i) {
+    if (text(r[12]).toLowerCase() !== 'confirmed') return;
+    var id = text(r[0]);
+    var want = wantedPrefix(r);
+    if (idPrefix(id) === want) return;
+    base.anomalies.push('Registration row ' + (i + 2) + ': ' + id + ' should start with ' + want);
+  });
   return base;
 }
 
@@ -809,11 +1178,11 @@ function doPost(e) {
     var payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     lock.waitLock(20000);
     var result;
-    if (payload.action === 'register') result = register(payload.data);
+    if (payload.action === 'register') { result = register(payload.data); checkRegistrationIds(); }
     else if (payload.action === 'lookup') result = lookup(payload.id);
     else if (payload.action === 'lookupEmail') result = lookupEmail(payload.email);
     else if (payload.action === 'checkPhone') result = checkPhone(payload.phone);
-    else if (payload.action === 'update') result = update(payload.id, payload.data);
+    else if (payload.action === 'update') { result = update(payload.id, payload.data); checkRegistrationIds(); }
     else if (payload.action === 'cancel') result = cancel(payload.id);
     else if (payload.action === 'status') result = status();
     else throw Error('Unknown request.');

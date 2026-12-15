@@ -209,8 +209,10 @@ because that could write the same entry into two databases.
    **Yes**, and a team member answering **No** to the Team Head question. Then test
    a correction through a code you read from the spreadsheet and cancel the entry.
    Confirm the event IDs are `D…`/`P…`/`E…`/`H…`, that a visitor is `V…` and a
-   competition participant is `T…`, that they never change on edits, and that the
-   `Registration` tab stays consistent with each event tab.
+   competition participant is `T…`, and that the `Registration` tab stays
+   consistent with each event tab. Event IDs never change; the `Registration_ID`
+   prefix follows the events (see *Registration_ID lifecycle* below), so removing
+   the last event or adding the first one reissues the ID and retires the old one.
 
 ## The old database
 
@@ -262,6 +264,54 @@ therefore `T29`, `V4`, `D11`, `P17`, `E6` and `H11`. The Prompt4Planet count on
 in the spreadsheet **"Technoholic 6.0 Registrations Backup — Before Renumber —
 2026-12-15"** (`1H_dTJNDnCuDsRHZHwoBXysjIDizNIzjGFw8TGCMCxl0`).
 
+**Registration_ID lifecycle, from 15 December 2026.** The `Registration_ID`
+prefix always says what the person is: `V…` when they have no competition event
+and `T…` when they have at least one. A confirmed registrant who removes their
+last event gets the next `V` number; one who adds a first event gets the next
+`T` number. The old ID goes on the **Retired IDs** tab (`Retired_ID`,
+`Replaced_By`, `Retired_On`), every event-tab row for the person (including old
+`Cancelled` rows) is updated to the new ID, and the old ID is never issued to
+anyone else. Event IDs keep their letter and number for life. `lookup`, `update`
+and `cancel` still accept a retired ID and follow it to the current one.
+
+The rule is checked in three places:
+
+- **On every `register` and `update`** — the write always issues the right
+  prefix, and the whole sheet is re-checked inside the same script lock after the
+  write; a Confirmed row with the wrong prefix is reissued and listed in the
+  result.
+- **Hourly, by an Apps Script time-driven trigger** — run
+  `installRegistrationIdTrigger()` once from the Apps Script editor after
+  deploying. It calls `checkRegistrationIds()`, which re-checks every Confirmed
+  row, clears rows an older version left `Incomplete` (retiring any ID they
+  held), corrects the organiser `Events` counts, and reports anything odd. It
+  needs the `https://www.googleapis.com/auth/script.scriptapp` scope declared in
+  `appsscript.json`; approve the permission prompt the first time. Remove the
+  trigger with `removeRegistrationIdTrigger()`, or run `checkRegistrationIds()`
+  by hand whenever you like.
+- **Read-only, in `status`** — a Confirmed row whose prefix does not match its
+  events is listed under `anomalies`, and `npm run check:deployment` prints it.
+
+Nothing is kept from a write that fails: the row is cleared again, no ID is
+consumed (the numbers are recomputed from the sheet on the next write, never
+stored in a counter), and the student is told the registration did not go
+through. Only `Confirmed` registrations exist in the sheet.
+
+**Registration_ID prefix renumbered from the start, on 15 December 2026.**
+`V1` (Sanchit narayan Dalvi) was confirmed with Project Expo `H3` — a
+participant holding a `V` ID. Every Confirmed row was therefore renumbered in
+row order in one pass so participants are `T1`–`T29` and visitors `V1`–`V2`:
+`Registration!A2:A32` and the `Registration_ID` column (B) of every event tab
+(`Devibes AI`, `Prompt4Planet`, `EcoHype`, `Project Expo`) were rewritten
+together. Event IDs were **not** touched: they keep their letter and number for
+life (`D1`–`D10`, `P1`–`P16`, `E1`–`E5`, `H1`–`H10`). The counts are unchanged
+(10 / 16 / 5 / 10 entries, 37 participants, 2 visitors, 39 people). The
+`Retired IDs` tab (headers only for now) was created for future ID switches.
+The next IDs issued are `T30`, `V3`, `D11`, `P17`, `E6` and `H11`. A full copy
+of the sheet before this renumber is **"Technoholic 6.0 Registrations Backup —
+Before Prefix Renumber — 2026-12-15"**
+(`195j6sYXnEEJrqYK1BN5pjpp7seociHOkBlDSMVAQ4ng`).
+
 ## Operations and security
 
 The database is owned by **mandharetushar338@gmail.com**. The API resolves it by ID,
@@ -282,12 +332,14 @@ the deployment runs as, and the event counts — never a name or an email addres
 
 The Apps Script serialises its own writes with a script lock, recalculates organiser
 counts after every write and verifies each row it wrote. If any write or verification
-fails, the entry is marked `Incomplete`, the student is told the registration was not
-completed, and the organisers must reconcile the tabs. Never let another tool or person
+fails, everything that attempt wrote is cleared again, the student is told the
+registration was not completed, and no ID is issued. Never let another tool or person
 write to these tabs while registration is open — those writes bypass the lock.
 
-`Registration_Status` uses `Confirmed`, `Cancelled` and `Incomplete`. `Incomplete` rows
-are not counted and must be reviewed by an organiser. A student can add open events or
+`Registration_Status` uses `Confirmed` and `Cancelled` (rows an older version left
+`Incomplete` are cleared by the hourly sheet check). A student can add open events or
 remove events through **Update details**. Removed event entries are marked `Cancelled`
-instead of being deleted; previously issued registration and event IDs stay unchanged,
-and a later re-addition receives the next event ID.
+instead of being deleted and keep their event ID; a later re-addition receives the
+next event ID. The `Registration_ID` changes prefix only when the student's events go
+from none to some or from some to none, as described under *Registration_ID
+lifecycle*.

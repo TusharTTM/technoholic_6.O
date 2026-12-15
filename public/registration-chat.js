@@ -453,7 +453,7 @@ function askEvents() {
   state = 'events';
   if (!Array.isArray(data.events)) data.events = [];
   say(data.updateId
-    ? 'Choose the events you want to keep. Tap a selected event to remove it, or tap another event to add it. Current event IDs will not change; new entries get the next ID. Choose Done when finished.'
+    ? 'Choose the events you want to keep. Tap a selected event to remove it, or tap another event to add it. Current event IDs will not change; new entries get the next ID. If you have no event left, or this is your first event, your Registration ID is reissued from the next number of the V (visitor) or T (participant) series and the old ID is retired. Choose Done when finished.'
     : 'Which events would you like to participate in? Tap each event you want — you can choose more than one — and then choose Done.');
   say('Selected events: ' + (data.events.length ? data.events.join(', ') : 'none'));
   renderEventChoices();
@@ -736,7 +736,14 @@ function confirmation(result) {
   return lines.join('\n');
 }
 function updateConfirmation(result) {
-  const lines = ['Your registration details have been updated successfully. Your registration ID remains ' + (result.registrationId || data.updateId) + '.'];
+  const previous = data.updateId;
+  const current = result.registrationId || previous;
+  // A visitor's ID starts with V and a participant's with T. When the edit
+  // changes which of the two the student is, the backend issues a new ID from
+  // the other series and retires the old one, so the confirmation says so.
+  const lines = current !== previous
+    ? ['Your registration details have been updated successfully. Your Registration ID has changed from ' + previous + ' to ' + current + '. The old ID, ' + previous + ', is retired and will not be used again. Please use ' + current + ' from now on.']
+    : ['Your registration details have been updated successfully. Your registration ID remains ' + current + '.'];
   if (result.events && result.events.length) {
     lines.push('Your current Event IDs: ' + result.events.map(entry => entry.event + ': ' + entry.id).join(', ') + '.');
   } else {
@@ -943,7 +950,9 @@ async function handle(raw) {
           throw error;
         }
         busy = false;
-        waiting.replace(updateConfirmation(result));
+        const message = updateConfirmation(result);
+        if (result && result.registrationId) data.updateId = result.registrationId;
+        waiting.replace(message);
         backToMenu();
         return;
       }
